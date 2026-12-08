@@ -81,7 +81,7 @@
   figure { margin:0; }
   .shot { margin:1.6rem 0 0; border:1px solid var(--line-2); border-radius:8px; overflow:hidden; background:#000;
            }
-  .shot img { display:block; width:100%; height:auto; aspect-ratio:1576/640; object-fit:cover; object-position:top; }
+  .shot img { display:block; width:100%; height:auto; }
   .shot figcaption, .gal figcaption { font:.82rem var(--sans); color:var(--muted); padding:.5rem .8rem; border-top:1px solid var(--line); background:var(--panel); }
 
   /* how it works */
@@ -104,7 +104,6 @@
   .gal figure { border:1px solid var(--line); border-radius:8px; overflow:hidden; background:#000; display:flex; flex-direction:column; }
   .gal figure.wide { grid-column:1 / -1; }
   .gal img { display:block; width:100%; height:auto; }
-  .gal figure:not(.wide) img { aspect-ratio:16/9; object-fit:cover; object-position:top; }
   .gal figcaption { margin-top:auto; }
 
   /* install */
@@ -136,6 +135,16 @@
     .grid, .gal, .install { grid-template-columns:minmax(0,1fr); }
     .cta { grid-template-columns:minmax(0,1fr); max-width:none; } .btn { min-width:0; }
   }
+  /* click an image to see it large */
+  .shot img, .gal img { cursor:zoom-in; }
+  .shot img:focus-visible, .gal img:focus-visible { outline:2px solid var(--accent, #00ff41); outline-offset:-2px; }
+  #lightbox { position:fixed; inset:0; z-index:1000; display:none; place-items:center; padding:2vh 2vw;
+              background:rgba(0,0,0,.9); cursor:zoom-out; }
+  #lightbox.open { display:grid; }
+  #lightbox img { max-width:96vw; max-height:92vh; width:auto; height:auto; border:1px solid var(--line-2);
+                  border-radius:6px; box-shadow:0 10px 60px rgba(0,0,0,.8); }
+  #lightbox button { position:fixed; top:1rem; right:1.2rem; background:none; border:0; color:#cfe; font:2rem/1 var(--sans);
+                     cursor:pointer; padding:.2rem .5rem; }
 </style>
 <script type="application/ld+json">
 {"@context":"https://schema.org","@type":"SoftwareApplication","name":"Hydra Torrent","alternateName":"Hydra Torrent client","applicationCategory":"MultimediaApplication","operatingSystem":"Windows, Linux, Docker","description":"A free, open-source BitTorrent client for Plex and Jellyfin with automatic library filing, RSS rules, Jackett search and a VPN kill switch.","url":"https://delctrlalt33.github.io/hydra-torrent/","downloadUrl":"https://github.com/DelCtrlAlt33/hydra-torrent/releases/latest","codeRepository":"https://github.com/DelCtrlAlt33/hydra-torrent","license":"https://opensource.org/licenses/MIT","offers":{"@type":"Offer","price":"0","priceCurrency":"USD"}}
@@ -197,8 +206,8 @@
 
 <h2>Screenshots</h2>
 <div class="gal">
-  <figure><img src="img/VPN.gif" loading="lazy" width="1100" height="700" alt="The VPN tunnel drops mid-download: the badge turns to VPN down, downloads paused, every transfer pauses, and both resume when the tunnel returns"><figcaption>The kill switch, recorded for real: the tunnel drops, everything pauses, and it all resumes when the VPN is back.</figcaption></figure>
-  <figure><img src="img/Search.gif" loading="lazy" width="1100" height="340" alt="Searching through Jackett"><figcaption>Searching through your Jackett.</figcaption></figure>
+  <figure class="wide"><img src="img/VPN.gif" loading="lazy" width="1100" height="700" alt="The VPN tunnel drops mid-download: the badge turns to VPN down, downloads paused, every transfer pauses, and both resume when the tunnel returns"><figcaption>The kill switch, recorded for real: the tunnel drops, everything pauses, and it all resumes when the VPN is back.</figcaption></figure>
+  <figure class="wide"><img src="img/Search.gif" loading="lazy" width="1100" height="340" alt="Searching through Jackett"><figcaption>Searching through your Jackett.</figcaption></figure>
   <figure class="wide"><img src="img/Title.gif" loading="lazy" width="1000" height="374" alt="The live world map of connected peers"><figcaption>The live swarm map.</figcaption></figure>
   <figure class="wide"><img src="img/Passport.png" loading="lazy" width="1360" height="625" alt="The passport map: countries Hydra has traded with are lit up, with a hover card for the United Kingdom"><figcaption>The passport: every country you've traded with, and what people there use.</figcaption></figure>
 </div>
@@ -409,6 +418,45 @@ sudo bash install.sh</pre></div>
     busy = true;
     setTimeout(function(){ decrypt(0, ART.length-1, 1900, function(){ busy = false; setTimeout(glitch, 2500); }); }, 300);
   }
+})();
+</script>
+<div id="lightbox" role="dialog" aria-modal="true" aria-label="Enlarged screenshot">
+  <button type="button" aria-label="Close">&times;</button>
+  <img alt="">
+</div>
+<script>
+// Click (or Enter on) any screenshot to see it large; click, Esc or the x closes it.
+(function () {
+  var box = document.getElementById('lightbox');
+  var big = box.querySelector('img');
+  var opener = null;
+  function open(img) {
+    opener = img;
+    big.src = img.currentSrc || img.src;
+    big.alt = img.alt;
+    box.classList.add('open');
+    document.body.style.overflow = 'hidden';
+    box.querySelector('button').focus();
+  }
+  function close() {
+    box.classList.remove('open');
+    document.body.style.overflow = '';
+    big.removeAttribute('src');
+    if (opener) opener.focus();
+  }
+  document.querySelectorAll('.shot img, .gal img').forEach(function (img) {
+    img.tabIndex = 0;
+    img.setAttribute('role', 'button');
+    img.setAttribute('aria-label', 'Enlarge: ' + img.alt);
+    img.addEventListener('click', function () { open(img); });
+    img.addEventListener('keydown', function (e) {
+      if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); open(img); }
+    });
+  });
+  box.addEventListener('click', close);
+  document.addEventListener('keydown', function (e) {
+    if (e.key === 'Escape' && box.classList.contains('open')) close();
+  });
 })();
 </script>
 </body>
