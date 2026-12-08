@@ -23,9 +23,21 @@ class MediaOrganizer:
         r'Season[\s._]*\d+',            # Season 1, Season.2, Season_3
         r'Episode[\s._]*\d+',           # Episode 5, Episode.05
         r'\bE\d{2,3}\b',               # E01, E001 (standalone, no S prefix)
-        r'^\[.+?\]',                    # [SubGroup] prefix → fansub anime TV
+        # [SubGroup] Show Name - 05: fansub anime. A leading [tag] alone is
+        # not enough: release sites prefix movies with one too
+        # ("[ OxTorrent ] Dune Part Two 2024"), which used to file them as TV.
+        r'^\[[^\]]+\]\s*.+?\s-\s\d{1,4}\b',
         r'[\s._-](?!720|480|360|240|576)\d{3}[\s._\[]',  # .359. .107. (3-digit episode, not a resolution)
     ]
+
+    # Removed before matching: codec tags and file sizes contain 3-digit
+    # numbers the episode pattern above would otherwise read as an episode
+    # ("Oppenheimer.2023.2160p.WEB.H.265.10bit", "Remastered 4K 300 MB").
+    _NOT_EPISODE_NUMBERS = re.compile(
+        r'\b[hx]\.?26[4-6]\b'                       # H.264, x265, H266
+        r'|\b\d+(?:[.,]\d+)?\s*[kmgt]i?b\b',        # 300 MB, 1.4GB, 700MiB
+        re.IGNORECASE,
+    )
 
     # Common movie patterns (year in filename)
     MOVIE_PATTERNS = [
@@ -69,14 +81,15 @@ class MediaOrganizer:
         Checks filename first, then torrent_name as fallback context.
         Returns: 'tv' or 'movie'
         """
-        for candidate in filter(None, [filename, torrent_name]):
+        candidates = [self._NOT_EPISODE_NUMBERS.sub(' ', c) for c in filter(None, [filename, torrent_name])]
+        for candidate in candidates:
             for pattern in self.TV_PATTERNS:
                 if re.search(pattern, candidate, re.IGNORECASE):
                     logger.info(f"Detected TV show: {filename} (matched in '{candidate}')")
                     return 'tv'
 
         # Year in filename is a strong movie indicator
-        for candidate in filter(None, [filename, torrent_name]):
+        for candidate in candidates:
             if re.search(r'\b(19|20)\d{2}\b', candidate):
                 logger.info(f"Detected movie: {filename}")
                 return 'movie'
@@ -203,7 +216,7 @@ class MediaOrganizer:
         os.makedirs(movie_dir, exist_ok=True)
         return os.path.join(movie_dir, filename)
 
-    def move_to_plex(self, filename, source_path=None, torrent_name=None):
+    def move_to_plex(self, filename, source_path=None, torrent_name=None, notify=True):
         """
         Automatically categorize and move a completed download to Plex media folder.
 
@@ -213,6 +226,10 @@ class MediaOrganizer:
                           torrents are downloaded and stay there until moved out).
             torrent_name: Name of the parent torrent - used as context when the
                           individual filename is ambiguous (e.g. "01.mkv").
+            notify:       Ask Plex/Jellyfin to scan after the move. A caller
+                          moving several files of one torrent passes False and
+                          calls notify_libraries() once at the end, instead of
+                          one full scan of every library per episode.
 
         Returns:
             (success: bool, dest_path: str, error: str)
@@ -275,8 +292,8 @@ class MediaOrganizer:
 
             shutil.move(source_path, dest_path)
             logger.info(f"Moved OK: {dest_path}")
-            self.notify_plex()
-            self.notify_jellyfin()
+            if notify:
+                self.notify_libraries()
             return True, dest_path, None
 
         except Exception as e:
@@ -361,6 +378,11 @@ class MediaOrganizer:
         logger.info(f"Moved to general downloads: {dest_path}")
         return True, dest_path, None
 
+    def notify_libraries(self):
+        """Ask Plex and Jellyfin (whichever are configured) to scan."""
+        self.notify_plex()
+        self.notify_jellyfin()
+
     def notify_plex(self):
         """
         Trigger Plex library scan (optional).
@@ -428,7 +450,7 @@ class MediaOrganizer:
 
 
 # Convenience function
-def auto_move_completed_download(filename, source_path=None, torrent_name=None):
+def auto_move_completed_download(filename, source_path=None, torrent_name=None, notify=True):
     """
     Convenience function to auto-move a completed download.
     torrent_name is the libtorrent torrent name - used as context when
@@ -436,7 +458,12 @@ def auto_move_completed_download(filename, source_path=None, torrent_name=None):
     Returns: (success: bool, dest_path: str, error: str)
     """
     organizer = MediaOrganizer()
-    return organizer.move_to_plex(filename, source_path, torrent_name=torrent_name)
+    return organizer.move_to_plex(filename, source_path, torrent_name=torrent_name, notify=notify)
+
+
+def notify_libraries():
+    """Ask Plex/Jellyfin to scan once, e.g. after moving every file of a torrent."""
+    MediaOrganizer().notify_libraries()
 
 
 # Plain module-level classification - no self.config/load_config() needed

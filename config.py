@@ -1,8 +1,14 @@
 import os
 import sys
+import copy
 import json
+import time
+import shutil
 import ctypes
 import logging
+import threading
+
+import atomic_file
 from logging.handlers import RotatingFileHandler
 
 # ----------------------------------------------------------------------
@@ -30,7 +36,7 @@ BASE_DIR = get_base_dir()
 # whatever a stray print statement elsewhere might claim. Bump this as
 # part of cutting each release, alongside the git tag.
 # ----------------------------------------------------------------------
-VERSION = "1.4.36"
+VERSION = "1.4.37"
 REPO_SLUG = "DelCtrlAlt33/hydra-torrent"   # owner/name on GitHub (see updater.py)
 
 # ----------------------------------------------------------------------
@@ -70,7 +76,13 @@ def _default_download_dir():
     return os.path.join(BASE_DIR, 'downloads')
 
 
-_cfg_dirs = json.load(open(CONFIG_FILE)) if os.path.exists(CONFIG_FILE) else {}
+try:
+    with open(CONFIG_FILE, encoding='utf-8') as _f:
+        _cfg_dirs = json.load(_f)
+except (OSError, ValueError):
+    # Missing, or unreadable: start with the defaults rather than refuse to
+    # start at all (load_config()/save_config_values() handle the rest).
+    _cfg_dirs = {}
 DOWNLOAD_DIR_INCOMPLETE = _cfg_dirs.get('download_dir_incomplete', _default_download_dir())
 
 # Legacy support
@@ -154,14 +166,59 @@ def hide_console():
 # ----------------------------------------------------------------------
 # Config load / save  (standalone, no self)
 # ----------------------------------------------------------------------
+_cfg_cache = {'key': None, 'data': {}}
+_cfg_cache_lock = threading.Lock()
+
+
 def load_config():
-    if os.path.exists(CONFIG_FILE):
+    """The config as a fresh dict (callers may change it freely).
+
+    Parsed again only when the file changes: every seeding torrent, the VPN
+    watcher and most requests call this, often every few seconds.
+
+    If the file cannot be read or parsed, this returns the last config that
+    could be, not {}. An empty dict reads as "kill switch off, no API key, no
+    Plex", and the next save_config() used to write that emptiness back over
+    every setting.
+    """
+    path = CONFIG_FILE
+    try:
+        st = os.stat(path)
+    except OSError:
+        return {}
+    key = (path, st.st_mtime_ns, st.st_size)
+    with _cfg_cache_lock:
+        if _cfg_cache['key'] == key:
+            return copy.deepcopy(_cfg_cache['data'])
+    try:
+        with open(path, 'r', encoding='utf-8') as f:
+            data = json.load(f)
+        if not isinstance(data, dict):
+            raise ValueError("not a JSON object")
+    except Exception:
+        with _cfg_cache_lock:
+            return copy.deepcopy(_cfg_cache['data']) if _cfg_cache['key'] and _cfg_cache['key'][0] == path else {}
+    with _cfg_cache_lock:
+        _cfg_cache['key'] = key
+        _cfg_cache['data'] = data
+    return copy.deepcopy(data)
+
+
+def _keep_unreadable_config():
+    """Before overwriting a config file that exists but cannot be parsed, keep
+    a copy of it: whatever is still readable in it is the user's settings."""
+    try:
+        with open(CONFIG_FILE, 'r', encoding='utf-8') as f:
+            json.load(f)
+    except FileNotFoundError:
+        return
+    except Exception:
         try:
-            with open(CONFIG_FILE, 'r', encoding='utf-8') as f:
-                return json.load(f)
-        except Exception:
+            backup = f"{CONFIG_FILE}.unreadable-{int(time.time())}"
+            shutil.copy2(CONFIG_FILE, backup)
+            logger.error(f"hydra_config.json could not be read; kept a copy at {backup}")
+        except OSError:
             pass
-    return {}
 
 
 def restrict_to_owner(path):
@@ -176,12 +233,27 @@ def restrict_to_owner(path):
         pass
 
 
+def save_config_values(values=None, remove=()):
+    """Change some keys of the config file and leave every other key alone.
+
+    The read, change and write happen under one lock, so two saves at once
+    cannot undo each other, and the file is replaced in one step
+    (atomic_file), so nothing ever reads half of it. Returns the new config.
+    """
+    with atomic_file.lock_for(CONFIG_FILE):
+        if not _cfg_cache['key']:
+            _keep_unreadable_config()
+        config = load_config()
+        config.update(values or {})
+        for key in remove:
+            config.pop(key, None)
+        atomic_file.write_json(CONFIG_FILE, config, indent=2)
+        restrict_to_owner(CONFIG_FILE)
+        return config
+
+
 def save_config(key, value):
-    config = load_config()
-    config[key] = value
-    with open(CONFIG_FILE, 'w', encoding='utf-8') as f:
-        json.dump(config, f)
-    restrict_to_owner(CONFIG_FILE)
+    save_config_values({key: value})
 
 
 # Plex/Jellyfin media directories - configurable via hydra_config.json,

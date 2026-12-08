@@ -17,6 +17,7 @@ import threading
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from typing import Optional
 
+import atomic_file
 from config import BASE_DIR, load_config, logger
 from search import search_jackett
 
@@ -352,10 +353,14 @@ class RssPoller:
                 logger.error(f"RssPoller._load failed: {e}")
 
     def _save(self) -> None:
-        with self._lock:
-            data = list(self._rules.values())
+        # Up to four add threads save at once. Snapshot inside the file's lock
+        # so an older snapshot can't be written last, and replace the file in
+        # one step so a crash never leaves a cut-off rules file (which loads
+        # as "no rules", and the next save makes that permanent).
         try:
-            with open(self._path, 'w', encoding='utf-8') as f:
-                json.dump(data, f, indent=2)
+            with atomic_file.lock_for(self._path):
+                with self._lock:
+                    data = list(self._rules.values())
+                atomic_file.write_json(self._path, data, indent=2)
         except Exception as e:
             logger.error(f"RssPoller._save failed: {e}")

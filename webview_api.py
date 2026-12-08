@@ -21,8 +21,32 @@ WS_THICKFRAME = 0x00040000
 WS_CAPTION = 0x00C00000
 HTCAPTION = 2
 HTCLIENT = 1
-TITLEBAR_HEIGHT = 33           # px - must match .titlebar height in index.html
+TITLEBAR_HEIGHT = 41           # px - must match .titlebar height in index.html
 TITLEBAR_CONTROLS_WIDTH = 138  # px - space reserved for min/max/close buttons
+
+# Clickable spans inside the title bar (tabs, update badge, VPN badge), as
+# [start, end] fractions of the window width, reported by the page through
+# set_titlebar_hits(). The title bar is otherwise a Windows caption (drag
+# area), which would swallow clicks on anything the page puts there.
+# Fractions, not pixels, so they stay right at any display scaling.
+_titlebar_click_spans = []
+_revealed = False
+_titlebar_height_frac = None
+
+
+def is_titlebar_click(local_x, local_y, win_w, win_h):
+    """True when a point in the title bar band is over something clickable."""
+    if win_w <= 0:
+        return False
+    fx = local_x / win_w
+    return any(a <= fx <= b for a, b in _titlebar_click_spans)
+
+
+def in_titlebar_band(local_y, win_h):
+    if _titlebar_height_frac is not None and win_h > 0:
+        return local_y / win_h < _titlebar_height_frac
+    return local_y < TITLEBAR_HEIGHT
+
 
 # ── Win32 function signatures (64-bit) ───────────────────────────────────────
 
@@ -55,6 +79,7 @@ SW_RESTORE = 9
 SWP_NOZORDER = 0x0004
 SWP_NOACTIVATE = 0x0010
 SWP_SHOWWINDOW = 0x0040
+SWP_NOMOVE = 0x0002
 SM_XVIRTUALSCREEN, SM_YVIRTUALSCREEN, SM_CXVIRTUALSCREEN, SM_CYVIRTUALSCREEN = 76, 77, 78, 79
 SPI_GETWORKAREA = 48
 WINDOW_TITLE = 'Hydra Torrent'
@@ -88,13 +113,16 @@ def _virtual_screen():
     return (left, top, left + gm(SM_CXVIRTUALSCREEN), top + gm(SM_CYVIRTUALSCREEN))
 
 
-def ensure_on_screen():
+def ensure_on_screen(include_hidden=False):
     """If the window is visible to Windows but effectively on no screen (or
     bigger than the usable screen), put it back. Returns True if it moved it.
-    Skips minimized and hidden windows."""
+    Skips minimized windows, and hidden ones unless include_hidden (used once
+    at startup, to place the window before it is first shown)."""
     user32 = ctypes.windll.user32
     hwnd = _find_hwnd()
-    if not hwnd or not user32.IsWindowVisible(hwnd) or user32.IsIconic(hwnd):
+    if not hwnd or user32.IsIconic(hwnd):
+        return False
+    if not include_hidden and not user32.IsWindowVisible(hwnd):
         return False
     maximized = bool(user32.IsZoomed(hwnd))
     fix = fix_placement(_window_rect(hwnd), _virtual_screen(), _work_area(), maximized=maximized)
@@ -131,7 +159,7 @@ _RESIZE_JS = """
     // bar. These invisible resize strips used to run across the whole top edge
     // and right edge, so a click near the top of a button started a resize drag
     // instead of pressing the button. Keep every strip clear of the controls.
-    var T = 33;    // title bar height (TITLEBAR_HEIGHT)
+    var T = 41;    // title bar height (TITLEBAR_HEIGHT)
     var C = 146;   // controls width plus margin (TITLEBAR_CONTROLS_WIDTH + 8)
     var edges = [
         {id:'r-left',   css:'left:0;top:0;width:'+B+'px;height:100%;cursor:ew-resize',              dir:'left'},
@@ -221,15 +249,61 @@ class WebViewAPI:
         respect that instead of fighting it."""
         if not self._window or self._window.maximized:
             return
+        # Windows' own SetWindowPos, not pywebview's resize(): that one passes
+        # SWP_SHOWWINDOW, which made the still-hidden window pop up halfway
+        # through sizing. Same pixel values pywebview would have used.
         try:
-            self._window.resize(int(width), int(height))
+            hwnd = _find_hwnd()
+            if hwnd:
+                if ctypes.windll.user32.IsZoomed(hwnd):
+                    return
+                ctypes.windll.user32.SetWindowPos(
+                    hwnd, 0, 0, 0, int(width), int(height),
+                    SWP_NOMOVE | SWP_NOZORDER | SWP_NOACTIVATE)
+            else:
+                self._window.resize(int(width), int(height))
         except Exception:
             pass
         # The content can be taller than a small/scaled screen: fit it.
         try:
-            ensure_on_screen()
+            ensure_on_screen(include_hidden=True)
         except Exception:
             pass
+
+    def reveal(self):
+        """First show of the window. It is created hidden so the frame
+        styling and the size-to-content pass happen out of sight, instead of
+        the user watching it change size several times as it opens. Called by
+        the page once it has sized itself, or by the startup fallback timer."""
+        global _revealed
+        if _revealed or not self._window:
+            return
+        _revealed = True
+        try:
+            ensure_on_screen(include_hidden=True)
+        except Exception:
+            pass
+        self._window.show()
+
+    def set_titlebar_hits(self, spans, height_frac=None):
+        """From the page: which horizontal spans of the title bar are
+        clickable (fractions of the window width) and how tall the bar is
+        (fraction of the window height)."""
+        global _titlebar_click_spans, _titlebar_height_frac
+        clean = []
+        for span in spans or []:
+            try:
+                a, b = float(span[0]), float(span[1])
+            except (TypeError, ValueError, IndexError):
+                continue
+            if 0 <= a < b <= 1:
+                clean.append((a, b))
+        _titlebar_click_spans = clean
+        try:
+            hf = float(height_frac) if height_frac is not None else None
+        except (TypeError, ValueError):
+            hf = None
+        _titlebar_height_frac = hf if hf is not None and 0 < hf < 1 else None
 
     def browse_folder(self, current_path=''):
         """Native folder picker for the add-torrent dialog's Save at field.
@@ -299,7 +373,10 @@ def apply_frameless(window, title='Hydra Torrent'):
             local_y = y - rect.top
             local_x = x - rect.left
             win_w = rect.right - rect.left
-            if local_y < TITLEBAR_HEIGHT and local_x < (win_w - TITLEBAR_CONTROLS_WIDTH):
+            win_h = rect.bottom - rect.top
+            if (in_titlebar_band(local_y, win_h)
+                    and local_x < (win_w - TITLEBAR_CONTROLS_WIDTH)
+                    and not is_titlebar_click(local_x, local_y, win_w, win_h)):
                 return HTCAPTION
             return HTCLIENT
         return CallWindowProcW(_old_proc[0], hwnd, msg, wparam, lparam)
@@ -307,8 +384,12 @@ def apply_frameless(window, title='Hydra Torrent'):
     callback = WNDPROC(_wndproc)
     callback_ptr = ctypes.cast(callback, ctypes.c_void_p).value
 
+    loaded = threading.Event()
+
     def _apply():
-        time.sleep(2)  # wait for HWND to exist
+        # The window starts hidden (see WebViewAPI.reveal), so all of this
+        # restyling and resizing happens before the user ever sees it.
+        loaded.wait(timeout=10)
         hwnd = 0
         for _ in range(20):            # up to ~10 more seconds on a slow start
             hwnd = _find_hwnd(title)
@@ -316,6 +397,7 @@ def apply_frameless(window, title='Hydra Torrent'):
                 break
             time.sleep(0.5)
         if not hwnd:
+            _reveal_now()
             return
         # Add thick frame (resize), remove caption (title bar)
         style = ctypes.windll.user32.GetWindowLongW(hwnd, GWL_STYLE)
@@ -339,10 +421,26 @@ def apply_frameless(window, title='Hydra Torrent'):
         SWP_NOMOVE_NOZORDER = 0x0002 | 0x0004
         ctypes.windll.user32.SetWindowPos(hwnd, 0, 0, 0, win_w, win_h + 1, SWP_NOMOVE_NOZORDER)
         ctypes.windll.user32.SetWindowPos(hwnd, 0, 0, 0, win_w, win_h, SWP_NOMOVE_NOZORDER)
+        # Frame is final: let the page measure itself and size the window,
+        # then it calls api.reveal(). Fallback: show it anyway after a few
+        # seconds so a page error can never leave the app invisible.
+        try:
+            window.evaluate_js('window.hydraSizeAndReveal && hydraSizeAndReveal()')
+        except Exception:
+            pass
+        threading.Timer(6.0, _reveal_now).start()
+
+    def _reveal_now():
+        api = getattr(window, '_js_api', None)
+        if isinstance(api, WebViewAPI):
+            api.reveal()
+        else:
+            window.show()
 
     def _on_loaded():
         window.evaluate_js('document.body.classList.add("frameless")')
         window.evaluate_js(_RESIZE_JS)
+        loaded.set()
 
     # Store callback reference so it doesn't get garbage-collected
     window._frameless_callback = callback

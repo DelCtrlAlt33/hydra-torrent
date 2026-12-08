@@ -39,6 +39,7 @@ import asyncio
 import zipfile
 
 from ssrf_guard import ensure_safe_fetch_url as _ensure_safe_fetch_url, trusted_host_from_url as _trusted_host_from_url
+import atomic_file
 import ui_auth
 from collections import defaultdict
 from contextlib import asynccontextmanager
@@ -70,6 +71,7 @@ from config import (
     load_config,
     restrict_to_owner,
     save_config,
+    save_config_values,
     logger,
 )
 from vpn_guard import VPNGuard, VPNRequiredError, link_session as _link_session, get_public_ip as _fetch_public_ip
@@ -78,6 +80,7 @@ from media_organizer import (
     is_video_file,
     is_subtitle_file,
     move_subtitle_alongside_video,
+    notify_libraries,
 )
 from search import search_jackett, search_index_server
 from health import check_jackett, check_plex, check_jellyfin
@@ -295,7 +298,6 @@ class DaemonStore:
                 'eta': 'Calculating...',
                 'peers': 0,
                 'seeds': 0,
-                'pieces': [],
                 'num_pieces': 0,
                 'status': 'Downloading',
                 'paused': False,
@@ -356,6 +358,10 @@ class DaemonStore:
         with self._lock:
             return list(self._data.keys())
 
+    def hidden_count(self) -> int:
+        with self._lock:
+            return sum(1 for v in self._data.values() if v.get('hidden'))
+
     def snapshot(self, name: Optional[str] = None) -> list:
         """
         Return API-safe list of transfer dicts (handle/internals stripped).
@@ -374,21 +380,26 @@ class DaemonStore:
 
     def save(self, path: str) -> None:
         _resumable = {'Seeding', 'Downloading', 'Paused', 'Waiting for VPN', 'Fetching metadata...'}
-        with self._lock:
-            data = {}
-            for k, v in self._data.items():
-                # A hidden (preview, not yet committed) entry must never survive
-                # a restart: if the daemon restarted mid-preview, _resume_persisted
-                # would otherwise reattach and reveal a torrent the user never
-                # actually confirmed adding.
-                if v.get('status') in _resumable and not v.get('hidden'):
-                    data[k] = self._clean(v)
-        try:
-            with open(path, 'w', encoding='utf-8') as f:
-                json.dump(data, f, indent=2)
-            logger.info(f"Saved {len(data)} transfer(s) to {path}")
-        except Exception as e:
-            logger.error(f"DaemonStore.save failed: {e}")
+        # Every monitor thread saves, so two saves can overlap. The snapshot is
+        # taken inside the file's lock: otherwise an older snapshot could be
+        # written last and win. The write itself replaces the file in one step
+        # (atomic_file), so a crash mid-save keeps the previous file instead
+        # of leaving a cut-off one that loads as "no transfers at all".
+        with atomic_file.lock_for(path):
+            with self._lock:
+                data = {}
+                for k, v in self._data.items():
+                    # A hidden (preview, not yet committed) entry must never survive
+                    # a restart: if the daemon restarted mid-preview, _resume_persisted
+                    # would otherwise reattach and reveal a torrent the user never
+                    # actually confirmed adding.
+                    if v.get('status') in _resumable and not v.get('hidden'):
+                        data[k] = self._clean(v)
+            try:
+                atomic_file.write_json(path, data, indent=2)
+                logger.debug(f"Saved {len(data)} transfer(s) to {path}")
+            except Exception as e:
+                logger.error(f"DaemonStore.save failed: {e}")
 
     def load(self, path: str) -> None:
         if not os.path.exists(path):
@@ -398,6 +409,9 @@ class DaemonStore:
                 data = json.load(f)
             with self._lock:
                 for k, v in data.items():
+                    # No longer kept (nothing used it, and it made every
+                    # update and save hundreds of KB); drop it from old files.
+                    v.pop('pieces', None)
                     v.setdefault('prev_bytes', 0)
                     v.setdefault('prev_time', time.time())
                     v.setdefault('intended_pause', False)
@@ -413,6 +427,14 @@ class DaemonStore:
             logger.info(f"Loaded {len(data)} transfer(s) from {path}")
         except Exception as e:
             logger.error(f"DaemonStore.load failed: {e}")
+            # The next save would overwrite it with an empty list; keep the
+            # unreadable file so the transfers in it can still be recovered.
+            try:
+                backup = f"{path}.unreadable-{int(time.time())}"
+                shutil.copy2(path, backup)
+                logger.error(f"Kept the unreadable transfer list at {backup}")
+            except OSError:
+                pass
 
     # ── Internal ──────────────────────────────────────────────────────────────
 
@@ -593,6 +615,8 @@ class TorrentEngine:
         self.vpn_guard = VPNGuard()
         self.vpn_ip: Optional[str] = None
         self.geo_reader = None
+        self._resume_lock = threading.Lock()
+        self._stopping = threading.Event()
         try:
             self.geo_reader = maxminddb.open_database(_resource_path('geoip-country.mmdb'))
         except Exception as e:
@@ -629,6 +653,7 @@ class TorrentEngine:
 
         self._resume_persisted()
         self.vpn_guard.start(self._on_vpn_change)
+        threading.Thread(target=self._resume_data_loop, daemon=True, name="resume-data").start()
         logger.info(f"TorrentEngine ready on {listen_ip}:{_peer_port()}")
 
     def _auto_arm_kill_switch(self) -> None:
@@ -667,7 +692,8 @@ class TorrentEngine:
 
     def shutdown(self) -> None:
         logger.info("TorrentEngine shutting down...")
-        self._save_resume_data()
+        self._stopping.set()
+        self._save_resume_data(quiet=False)
         self.store.save(_TRANSFERS_PATH)
         self.vpn_guard.stop()
         logger.info("TorrentEngine stopped.")
@@ -980,9 +1006,15 @@ class TorrentEngine:
         # Extract display name from magnet URI for immediate display
         import urllib.parse
         parsed = urllib.parse.parse_qs(urllib.parse.urlparse(magnet_uri).query)
-        placeholder = (parsed.get('dn', [''])[0]
-                       or parsed.get('xt', [''])[0].split(':')[-1][:16]
-                       or 'unknown_torrent')
+        # Unique, like every other add path: two different torrents can share
+        # a display name ("Season 1"), and store.add() under a name already in
+        # use replaced that transfer's row, after which both monitor threads
+        # wrote into the one row.
+        placeholder = self._unique_store_name(
+            parsed.get('dn', [''])[0]
+            or parsed.get('xt', [''])[0].split(':')[-1][:16]
+            or 'unknown_torrent'
+        )
 
         # If kill switch is on and VPN is down, add paused immediately
         if vpn_required and not self.vpn_ip:
@@ -1032,9 +1064,17 @@ class TorrentEngine:
             handle.add_tracker({'url': tracker})
         handle.force_reannounce()
 
-        # Update the placeholder entry with real metadata
+        # Update the placeholder entry with real metadata. Never rename onto a
+        # name another transfer already has: rename() would replace it.
         if real_name != placeholder:
-            self.store.rename(placeholder, real_name)
+            if self.store.get(real_name) is not None:
+                # Already "<name> (2)" from the magnet's dn: keep that.
+                if re.fullmatch(re.escape(real_name) + r' \(\d+\)', placeholder):
+                    real_name = placeholder
+                else:
+                    real_name = self._unique_store_name(real_name)
+            if real_name != placeholder:
+                self.store.rename(placeholder, real_name)
         self.store.update(real_name, size=total_size, status='Downloading')
 
         threading.Thread(
@@ -1413,7 +1453,6 @@ class TorrentEngine:
                 self.store.update(name,
                     status='Paused', paused=True,
                     speed_down=0.0, speed_up=0.0, eta='Paused',
-                    pieces=list(s.pieces) if s.pieces else [],
                     num_pieces=s.num_pieces,
                 )
                 time.sleep(2)
@@ -1482,6 +1521,14 @@ class TorrentEngine:
                 and s.total_done > 0
             )
             status = 'Seeding' if genuinely_done else _state_map.get(s.state, 'Unknown')
+            if not genuinely_done and status in ('Finished', 'Seeding'):
+                # libtorrent's own 'finished'/'seeding' state has the same
+                # early blip as the flags above: right after a preview is
+                # committed every file is still at priority 0, so the state
+                # reads 'finished' for a moment. Echoed as-is it put a false
+                # "finished" line in the activity log (seen live: logged at
+                # the second of adding, the real finish came 30s later).
+                status = 'Downloading'
 
             self.store.update(name,
                 bytes_done=s.total_done,
@@ -1491,7 +1538,6 @@ class TorrentEngine:
                 eta=eta,
                 peers=s.num_peers,
                 seeds=s.num_seeds,
-                pieces=list(s.pieces) if s.pieces else [],
                 num_pieces=s.num_pieces,
                 status=status,
                 paused=bool(s.paused),
@@ -1549,6 +1595,11 @@ class TorrentEngine:
                     name, status='Seeding', progress=100.0, eta='Seeding',
                     bytes_done=total_size, speed_down=0.0,
                 )
+                # Record "all pieces verified" now, not at the next clean exit:
+                # after a crash the older resume data would bring this torrent
+                # back as seeding only the pieces it had back then.
+                threading.Thread(target=self._save_resume_data, daemon=True,
+                                 name=f"resume-{name[:20]}").start()
                 threading.Thread(
                     target=self._post_download,
                     args=(name, handle),
@@ -1655,6 +1706,7 @@ class TorrentEngine:
         # can follow it in pass 2, whether that's the real Plex library
         # or the general-downloads fallback.
         video_destinations = []
+        any_in_library = False
         for file_index, file_info in enumerate(files):
             basename = os.path.basename(file_info.path)
             if not is_video_file(basename):
@@ -1663,8 +1715,10 @@ class TorrentEngine:
             if file_path is None:
                 continue
 
+            # notify=False: one library scan after the whole torrent (below),
+            # not a full scan of every Plex/Jellyfin library per episode.
             success, dest_path, error = auto_move_completed_download(
-                basename, file_path, torrent_name=name
+                basename, file_path, torrent_name=name, notify=False
             )
             if success:
                 plex_dir = os.path.dirname(dest_path)
@@ -1673,6 +1727,7 @@ class TorrentEngine:
                 self._remap_moved_file(name, handle, file_index, dest_path)
                 video_destinations.append((os.path.splitext(basename)[0], plex_dir))
                 really_organized = _is_under_library_root(plex_dir)
+                any_in_library = any_in_library or really_organized
                 # Sticky once true, not last-write-wins: a torrent's main
                 # video file often lands in the real Plex library while a
                 # second, still-video file in the same torrent (e.g. a
@@ -1729,6 +1784,13 @@ class TorrentEngine:
         # Everything else (cover art, NFOs, samples, promo images) is
         # intentionally left alone in the incomplete folder - see the
         # docstring above for why.
+
+        # Subtitles are in place too by now, so one scan picks up everything.
+        if any_in_library:
+            try:
+                notify_libraries()
+            except Exception as e:
+                logger.warning(f"Library scan request failed for '{name}': {e}")
 
     def _remap_moved_file(self, name: str, handle, file_index: int, dest_path: str) -> None:
         """Tell libtorrent a file it is seeding now lives at dest_path.
@@ -1953,8 +2015,25 @@ class TorrentEngine:
 
     # ── Fast-resume data ─────────────────────────────────────────────────────
 
-    def _save_resume_data(self) -> None:
-        """
+    _RESUME_SAVE_INTERVAL = 300  # seconds
+    _RESUME_ALERT_WAIT = 5.0     # seconds to wait for libtorrent's answers
+
+    def _resume_data_loop(self) -> None:
+        """Save resume data every few minutes, not only on a clean exit. A
+        crash, power cut or Windows update restart skips the exit path, and
+        the next start then used whatever an older clean exit had saved."""
+        while not self._stopping.wait(self._RESUME_SAVE_INTERVAL):
+            try:
+                self._save_resume_data()
+            except Exception as e:
+                logger.warning(f"Periodic resume-data save failed: {e}")
+
+    def _save_resume_data(self, quiet: bool = True) -> None:
+        """Also runs every few minutes and when a torrent finishes (see
+        _resume_data_loop), so it takes a lock, keeps what the file already
+        holds for torrents that did not answer in time, and replaces the file
+        in one step.
+
         Ask libtorrent for fast-resume state (piece-verification progress,
         not the UI/API state in transfers.json) for every live torrent, and
         persist it to resume_data.json before shutting down. Without this,
@@ -1982,9 +2061,13 @@ class TorrentEngine:
         """
         if not self.ses:
             return
+        with self._resume_lock:
+            self._save_resume_data_locked(quiet)
 
+    def _save_resume_data_locked(self, quiet: bool) -> None:
+        names = self.store.all_names()
         pending: dict = {}
-        for name in self.store.all_names():
+        for name in names:
             handle = self.store.get_handle(name)
             if not handle or not handle.is_valid():
                 continue
@@ -1996,9 +2079,10 @@ class TorrentEngine:
 
         if not pending:
             return
+        requested = len(pending)
 
         results: dict = {}
-        deadline = time.time() + 5.0
+        deadline = time.time() + self._RESUME_ALERT_WAIT
         while pending and time.time() < deadline:
             for alert in self.ses.pop_alerts():
                 name = None
@@ -2026,13 +2110,28 @@ class TorrentEngine:
                 time.sleep(0.1)
 
         try:
-            encoded = {
+            # Start from what is already saved, for torrents still here: one
+            # that did not answer within the deadline keeps its previous
+            # entry instead of dropping out of the file.
+            encoded = {}
+            if os.path.exists(_RESUME_DATA_PATH):
+                try:
+                    with open(_RESUME_DATA_PATH, 'r', encoding='utf-8') as f:
+                        previous = json.load(f)
+                    live = set(names)
+                    encoded = {n: e for n, e in previous.items() if n in live}
+                except Exception:
+                    encoded = {}
+            encoded.update({
                 n: {k: base64.b64encode(v).decode('ascii') for k, v in entry.items()}
                 for n, entry in results.items()
-            }
-            with open(_RESUME_DATA_PATH, 'w', encoding='utf-8') as f:
-                json.dump(encoded, f)
-            logger.info(f"Saved resume data for {len(results)}/{len(pending) + len(results)} torrent(s)")
+            })
+            atomic_file.write_json(_RESUME_DATA_PATH, encoded)
+            msg = f"Saved resume data for {len(results)}/{requested} torrent(s)"
+            if quiet:
+                logger.debug(msg)
+            else:
+                logger.info(msg)
         except Exception as e:
             logger.error(f"Could not write resume data: {e}")
 
@@ -2437,7 +2536,7 @@ def show_window() -> dict:
 @app.get("/status", dependencies=[Depends(_require_api_key)])
 def get_status() -> DaemonStatus:
     """Overall daemon status including VPN and aggregate transfer stats."""
-    vpn_connected, vpn_iface, vpn_ip = engine.vpn_guard.get_status()
+    vpn_connected, vpn_iface, vpn_ip = engine.vpn_guard.cached_status()
     ses_status = engine.get_session_status()
     home_country_code = None
     if _public_ip:
@@ -2455,14 +2554,14 @@ def get_status() -> DaemonStatus:
         ),
         total_download_rate=float(ses_status.get('download_rate', 0)),
         total_upload_rate=float(ses_status.get('upload_rate', 0)),
-        num_torrents=len(store.snapshot()),
+        num_torrents=len(store.all_names()) - store.hidden_count(),
     )
 
 
 @app.get("/vpn", dependencies=[Depends(_require_api_key)])
 def get_vpn() -> VPNStatus:
     """Current VPN status."""
-    connected, iface, ip = engine.vpn_guard.get_status()
+    connected, iface, ip = engine.vpn_guard.cached_status()
     return VPNStatus(connected=connected, iface=iface, vpn_ip=ip)
 
 
@@ -2913,6 +3012,26 @@ def get_transfer_peers(name: str) -> List[PeerInfo]:
     return [PeerInfo(**p) for p in engine.get_peer_info(name)]
 
 
+@app.get("/peers", dependencies=[Depends(_require_api_key)])
+def get_all_peers() -> List[dict]:
+    """Peers of every active transfer in one call, for the dashboard map:
+    [{"transfer": name, "status": status, "peers": [...]}]. The map used to
+    ask /transfers/{name}/peers once per active transfer every 5 seconds,
+    and with 25 or so seeding torrents that alone ran into the rate limit,
+    which then also refused the user's own clicks. Same rule for "active" as
+    the map: not paused, not held by the kill switch, not failed."""
+    result = []
+    for t in store.snapshot():
+        if t.get('vpn_paused') or t.get('status') in ('Failed', 'Paused'):
+            continue
+        result.append({
+            'transfer': t['name'],
+            'status': t.get('status'),
+            'peers': [PeerInfo(**p).model_dump() for p in engine.get_peer_info(t['name'])],
+        })
+    return result
+
+
 @app.post("/transfers/{name}/files", dependencies=[Depends(_require_api_key)])
 def set_file_priorities(name: str, req: SetFilePrioritiesRequest) -> dict:
     """
@@ -3157,15 +3276,11 @@ async def set_ui_password(request: Request) -> dict:
     if password and len(password) < ui_auth.MIN_PASSWORD_LENGTH:
         raise HTTPException(status_code=400,
                             detail=f"Use at least {ui_auth.MIN_PASSWORD_LENGTH} characters.")
-    cfg = load_config()
-    if password:
-        cfg['ui_password_hash'] = ui_auth.hash_password(password)
-    else:
-        cfg.pop('ui_password_hash', None)
     try:
-        with open(CONFIG_FILE, 'w', encoding='utf-8') as f:
-            json.dump(cfg, f, indent=2)
-        restrict_to_owner(CONFIG_FILE)
+        if password:
+            cfg = save_config_values({'ui_password_hash': ui_auth.hash_password(password)})
+        else:
+            cfg = save_config_values(remove=('ui_password_hash',))
     except Exception as e:
         raise HTTPException(status_code=500, detail=f"Failed to write config: {e}")
     logger.info("Web UI password " + ("set" if password else "removed"))
@@ -3336,11 +3451,8 @@ def update_config(req: ConfigUpdate) -> dict:
         raise HTTPException(status_code=400, detail="Peer port must be between 1024 and 65535 (or 0 for the default)")
     port_changed = 'peer_port' in updates and (updates['peer_port'] or 0) != (cfg.get('peer_port') or 0)
     kill_switch_was_on = bool(cfg.get('vpn_required', False))
-    cfg.update(updates)
     try:
-        with open(CONFIG_FILE, 'w', encoding='utf-8') as f:
-            json.dump(cfg, f, indent=2)
-        restrict_to_owner(CONFIG_FILE)
+        cfg = save_config_values(updates)
     except Exception as e:
         raise HTTPException(status_code=500, detail=f"Failed to write config: {e}")
     logger.info(f"Config updated via API: {list(updates.keys())}")

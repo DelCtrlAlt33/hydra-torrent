@@ -141,10 +141,28 @@ def _hide_console():
 _hide_console()
 
 
-def _save_config(cfg: dict) -> None:
+def _save_config_values(values: dict) -> None:
+    """Write just these keys onto the config as it is on disk right now.
+
+    This used to write back the whole dict loaded when this process started,
+    which undid anything changed since (Settings, the daemon's own writes),
+    and it wrote in place, so a crash mid-write left a broken config. A
+    config that exists but cannot be parsed is left alone, not overwritten.
+    """
+    if not values:
+        return
     try:
-        with open(_CONFIG_FILE, 'w', encoding='utf-8') as f:
-            json.dump(cfg, f)
+        import atomic_file
+        with atomic_file.lock_for(_CONFIG_FILE):
+            try:
+                with open(_CONFIG_FILE, 'r', encoding='utf-8') as f:
+                    cfg = json.load(f)
+            except FileNotFoundError:
+                cfg = {}
+            if not isinstance(cfg, dict):
+                return
+            cfg.update(values)
+            atomic_file.write_json(_CONFIG_FILE, cfg, indent=2)
     except Exception:
         pass
 
@@ -158,8 +176,9 @@ def _verify_daemon_identity(cfg: dict, host: str, port) -> bool:
     if message:
         print(f"[app] {message}", file=sys.stderr if not trusted else sys.stdout)
     if updated_cfg is not cfg:
+        changed = {k: v for k, v in updated_cfg.items() if cfg.get(k) != v}
         cfg.update(updated_cfg)
-        _save_config(cfg)
+        _save_config_values(changed)
     return trusted
 
 
@@ -442,6 +461,9 @@ def main():
         easy_drag=False,
         js_api=api,
         background_color='#060606',
+        # Shown by api.reveal() once styled and sized, so it opens once at
+        # its final size instead of visibly resizing several times.
+        hidden=True,
     )
     api.set_window(w)
     apply_frameless(w)

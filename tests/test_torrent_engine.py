@@ -730,7 +730,7 @@ def test_post_download_reports_moved_to_plex_even_when_extras_fall_back_after_it
 
     call_order = []
 
-    def fake_mover(basename, file_path, torrent_name=None):
+    def fake_mover(basename, file_path, torrent_name=None, notify=True):
         # First call (the video) really lands in Plex; every call after
         # (the extras) correctly falls back to the local downloads folder -
         # matching the real order this bug was found in.
@@ -910,7 +910,7 @@ def test_post_download_per_transfer_override_true_beats_global_off(tmp_path, eng
     monkeypatch.setattr(hd, "load_config", lambda: {"auto_move_to_plex": False})
     monkeypatch.setattr(
         hd, "auto_move_completed_download",
-        lambda basename, file_path, torrent_name=None: (True, str(movies_root / name / basename), None),
+        lambda basename, file_path, torrent_name=None, notify=True: (True, str(movies_root / name / basename), None),
     )
 
     engine._post_download(name, handle)

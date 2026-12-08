@@ -22,7 +22,7 @@
     /* Custom frameless title bar */
     .titlebar {
       display: none;
-      height: 33px;
+      height: 41px;
       background: var(--card);
       border-bottom: 1px solid var(--border);
       align-items: center;
@@ -37,7 +37,36 @@
 
     body.frameless .titlebar { display: flex; }
     body.frameless header { display: none; }
-    body.frameless .tabs { top: 32px; }
+
+    /* One top bar: the tab row is moved into the titlebar (desktop app)
+       or the <header> (browser) by mountTopBar(), so the window has a
+       single bar instead of titlebar + tabs + status strip stacked. */
+    .titlebar .tabs, header .tabs {
+      background: none;
+      border: none;
+      padding: 0;
+      margin-left: 24px;
+      align-self: stretch;
+      align-items: stretch;
+    }
+    .titlebar .tabs {
+      -webkit-app-region: no-drag;
+      app-region: no-drag;
+    }
+    .titlebar .tab, header .tab {
+      display: flex;
+      align-items: center;
+      padding: 0 16px;
+      font-size: 13px;
+    }
+    .top-right {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      margin-right: 8px;
+      -webkit-app-region: no-drag;
+      app-region: no-drag;
+    }
 
     .titlebar-rates {
       font-size: 11px;
@@ -95,7 +124,7 @@
 
     .titlebar-btn {
       width: 46px;
-      height: 32px;
+      height: 40px;
       border: none;
       background: transparent;
       color: var(--text);
@@ -284,8 +313,10 @@
     .tabs-spacer { flex: 1; }
 
     .tabs-vpn-badge { flex-shrink: 0; }
+    .titlebar .tabs-spacer, header .tabs-spacer { display: none; }
 
     .tab {
+      white-space: nowrap;
       padding: 10px 20px;
       cursor: pointer;
       font-weight: 500;
@@ -385,7 +416,9 @@
        click to expand a Files/Peers detail panel instead of always
        showing it. .card stays defined below for the Auto-DL rule cards,
        which are a separate, unrelated use of that class. */
-    #transfers-list { display: flex; flex-direction: column; gap: 4px; }
+    #transfers-list { display: flex; flex-direction: column; gap: 4px; flex: 0 1 auto; min-height: 0; overflow-y: auto; }
+    /* The list scrolls when it runs out of room; its rows never squash. */
+    #transfers-list > * { flex-shrink: 0; }
 
     .card {
       background: var(--card);
@@ -1431,19 +1464,51 @@
       border-radius: 4px;
       padding: 10px 12px 12px;
       margin-bottom: 14px;
-      flex: 1;
-      min-height: 340px;
-      max-height: 460px;
+      /* Takes whatever height the transfer list leaves (see below). */
+      flex: 1 1 0;
+      min-height: 280px;
       display: flex;
       flex-direction: column;
     }
-    .map-panel.collapsed { display: none; flex: 0; }
+    .map-panel.collapsed { flex: 0; min-height: 0; padding-bottom: 10px; }
+    /* The map gets whatever height the Transfers tab has left: nearly the
+       whole window when nothing is listed (it is the welcome screen, in
+       place of the ASCII logo), shrinking as transfers are added, never
+       below 280px. Past that the list scrolls in its own box instead of
+       pushing the map off screen. Body is pinned to the window height
+       while Transfers is open so "what's left" has a real value. */
+    body:has(#pane-transfers.active) { height: 100vh; }
+    .map-panel.idle:not(.collapsed) { min-height: 360px; }
+    .map-panel.collapsed .map-body-row { display: none; }
+    /* The logo only comes back when the map is hidden. */
+    .map-panel:not(.collapsed) ~ #transfers-list .ascii-hero,
+    .map-panel:not(.collapsed) ~ #transfers-list .ascii-title { display: none; }
+    .map-panel:not(.collapsed) ~ #transfers-list .empty { padding: 4px 20px 0; }
+
+    /* Panel header: what the separate status strip used to say, now one
+       line inside the map itself, with the hide/show toggle on the right
+       so it stays reachable when the map is collapsed. */
+    .map-head {
+      display: flex;
+      align-items: center;
+      font-family: 'Consolas', 'Cascadia Code', monospace;
+      font-size: 10px;
+      letter-spacing: 0.5px;
+      color: var(--muted);
+      margin-bottom: 8px;
+      white-space: nowrap;
+    }
+    .map-head b { color: var(--accent); }
+    /* Being idle is not a warning: no accent colour for it. */
+    .map-head b.idle-label { color: var(--muted); font-weight: normal; }
+    .map-panel.collapsed .map-head { margin-bottom: 0; }
 
     /* Canvas fills the header row's own space via flex, but the map body
        below it keeps the real 2:1 equirectangular ratio (360deg lon :
        180deg lat) instead of stretching to whatever box shape the panel
        happens to be, otherwise every country reads flattened. */
     .map-body-row {
+      position: relative;
       flex: 1;
       display: flex;
       flex-direction: row;
@@ -1463,14 +1528,44 @@
       display: flex;
       flex-direction: column;
     }
+    /* Activity log floats over the bottom-left of the map instead of
+       taking a column, so the map gets the full width. Collapsed it shows
+       only the newest line; clicking the header pops the full log up. */
     .ticker-col {
-      flex: 0 0 260px;
-      min-height: 0;
+      position: absolute;
+      left: 0;
+      bottom: 0;
+      width: 380px;
+      max-width: 60%;
+      max-height: 100%;
       display: flex;
       flex-direction: column;
-      border-left: 1px solid var(--border);
-      padding-left: 12px;
+      background: rgba(0, 0, 0, 0.82);
+      border: 1px solid var(--border);
+      border-radius: 3px;
+      padding: 6px 10px 6px;
+      z-index: 2;
     }
+    .ticker-toggle {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      background: none;
+      border: none;
+      padding: 0;
+      cursor: pointer;
+      font-family: 'Consolas', 'Cascadia Code', monospace;
+      font-size: 10px;
+      letter-spacing: 0.5px;
+      color: var(--muted);
+    }
+    .ticker-toggle:hover { color: var(--text); }
+    .ticker-hint { color: var(--accent-dim); }
+    .ticker-toggle:hover .ticker-hint { color: var(--accent); }
+    .ticker-col .pulse-ticker { max-height: 180px; margin-top: 4px; }
+    .map-panel.idle .ticker-col .pulse-ticker { max-height: none; }
+    .ticker-col:not(.open) .pulse-ticker { overflow: hidden; }
+    .ticker-col:not(.open) .pulse-ticker-line:not(:last-child) { display: none; }
 
     /* Plain flexible box: fills the column's full height. The canvas
        inside is the thing that actually holds the 2:1 ratio, sized in JS
@@ -1501,14 +1596,18 @@
     .pulse-ticker::-webkit-scrollbar-thumb { background: var(--border); border-radius: 4px; }
     .pulse-ticker::-webkit-scrollbar-thumb:hover { background: var(--accent-dim); }
 
-    .pulse-ticker-line { white-space: normal; word-break: break-word; }
-    .pulse-ticker-line .t { color: var(--accent-dim); margin-right: 6px; }
-    .pulse-ticker-line .cat {
-      display: inline-block;
-      min-width: 66px;
-      color: var(--accent);
-      margin-right: 2px;
+    /* Three fixed columns (time, [category], message) so every message
+       starts at the same place, whatever the category's length. */
+    .pulse-ticker-line {
+      display: grid;
+      grid-template-columns: 8.5ch 10ch 1fr;
+      column-gap: 6px;
+      white-space: normal;
+      word-break: break-word;
     }
+    .pulse-ticker-line .t { color: var(--accent-dim); }
+    .pulse-ticker-line .cat { color: var(--accent); }
+    .ticker-col:not(.open) .pulse-ticker-line .msg { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 
     #map-tooltip {
       display: none;
@@ -1616,6 +1715,9 @@
 
       /* Tabs: 4 equal-width columns filling full row */
       .tabs { padding: 0; }
+      header { flex-wrap: wrap; height: auto; padding-bottom: 0; }
+      header .tabs { order: 10; flex-basis: 100%; margin-left: 0; }
+      header .tab { padding: 10px 4px; justify-content: center; }
       .tab { flex: 1; text-align: center; padding: 10px 4px; font-size: 12px; white-space: nowrap; }
 
       /* Magnet row: wrap so input stays full width */
@@ -1683,26 +1785,22 @@
 <div class="pane active" id="pane-transfers">
   <div class="http-warning" id="http-warning"></div>
 
-  <div class="status-strip">
-    <span id="status-strip-vpn">Checking&hellip;</span>
-    <span class="status-sep">&middot;</span>
-    <span><b id="status-strip-count">0</b> transfers</span>
-    <span class="status-sep">&middot;</span>
-    <span><b id="status-strip-peers">0</b> peers connected</span>
-    <div class="status-strip-spacer"></div>
-    <button class="map-toggle-btn" id="map-toggle-btn" onclick="toggleMapPanel()">▼ Hide map</button>
-  </div>
-
-  <div class="map-panel" id="map-panel">
+  <div class="map-panel idle" id="map-panel">
+    <div class="map-head">
+      HYDRA://PULSE<span class="status-sep">&nbsp;&middot;&nbsp;</span><b id="map-panel-label" class="idle-label">idle</b>
+      <div class="status-strip-spacer"></div>
+      <button class="map-toggle-btn" id="map-toggle-btn" onclick="toggleMapPanel()">▼ Hide map</button>
+    </div>
     <div class="map-body-row">
       <div class="map-col">
-        <div class="map-col-head">HYDRA://PULSE<span class="status-sep">&nbsp;&middot;&nbsp;</span><b id="map-panel-label">No active transfers</b></div>
         <div class="map-canvas-wrap">
           <canvas id="pulse-map"></canvas>
         </div>
       </div>
-      <div class="ticker-col">
-        <div class="map-col-head">ACTIVITY LOG</div>
+      <div class="ticker-col" id="ticker-col">
+        <button class="ticker-toggle" type="button" onclick="toggleTicker()" title="Show or hide the activity log">
+          <span>ACTIVITY LOG</span><span class="ticker-hint" id="ticker-arrow">▲ show all</span>
+        </button>
         <div class="pulse-ticker" id="pulse-ticker"></div>
       </div>
     </div>
@@ -2562,7 +2660,7 @@ const PulseTicker = (() => {
     if (!el) return;
     const wasAtBottom = el.scrollTop + el.clientHeight >= el.scrollHeight - 4;
     el.innerHTML = lines.map(l =>
-      `<div class="pulse-ticker-line"><span class="t">${l.time}</span><span class="cat">[${escHtml(l.category)}]</span>${escHtml(l.text)}</div>`
+      `<div class="pulse-ticker-line"><span class="t">${l.time}</span><span class="cat">[${escHtml(l.category)}]</span><span class="msg">${escHtml(l.text)}</span></div>`
     ).join('');
     if (wasAtBottom) el.scrollTop = el.scrollHeight;
   }
@@ -2949,6 +3047,20 @@ const HydraMap = (() => {
   // corner of the visible viewport.
   let zoom = 1, panX = 0, panY = 0;
   const ZOOM_MIN = 1, ZOOM_MAX = 8;
+
+  // The part of the world the canvas shows, in normalized map coordinates.
+  // Full view: every longitude, from the top of the data down to 56S (Cape
+  // Horn). Antarctica never has peers, and leaving it off makes the map
+  // wider at the same height, so less black is left either side.
+  const FULL_BOTTOM = _mapProject(-56, 0).y;
+  let idle = true;    // matches the panel's starting "idle" class
+  let view = { vx: 0, vy: 0, vw: 1, vh: FULL_BOTTOM };
+  // The map spans the box's full width. When the box is too short for the
+  // whole world at that width, only the Arctic is cut (down to 72N; the band
+  // is anchored at 46S so Australia and NZ stay in). Shorter than that, the
+  // whole band is drawn smaller instead: cutting further left scraps.
+  const CROP_ANCHOR = _mapProject(-46, 0).y;
+  const MIN_BAND = CROP_ANCHOR - _mapProject(72, 0).y;
   let dragging = false, dragStartX = 0, dragStartY = 0, panStartX = 0, panStartY = 0;
 
   function _clampPan() {
@@ -2960,7 +3072,7 @@ const HydraMap = (() => {
   // Fraction (0-1) of the canvas's own box -> normalized map coordinate,
   // accounting for the current zoom/pan.
   function _fracToMap(fx, fy) {
-    return { x: panX + fx / zoom, y: panY + fy / zoom };
+    return { x: view.vx + (panX + fx / zoom) * view.vw, y: view.vy + (panY + fy / zoom) * view.vh };
   }
 
   function init() {
@@ -3062,12 +3174,21 @@ const HydraMap = (() => {
     const availW = wrap.clientWidth, availH = wrap.clientHeight;
     if (availW === 0 || availH === 0) return;
     let w, h;
-    if (availW / availH > 2) {
+    // See CROP_ANCHOR / MIN_BAND for how a short box is handled.
+    let vy = 0, vh = FULL_BOTTOM;
+    const band = availH / (availW / 2);   // share of the world's height that fits at full width
+    if (band < FULL_BOTTOM) {
+      vh = Math.max(band, MIN_BAND);
+      vy = Math.min(Math.max(CROP_ANCHOR - vh, 0), FULL_BOTTOM - vh);
+    }
+    view = { vx: 0, vy, vw: 1, vh };
+    const ratio = 2 * view.vw / view.vh;
+    if (availW / availH > ratio) {
       h = availH;
-      w = h * 2;
+      w = h * ratio;
     } else {
       w = availW;
-      h = w / 2;
+      h = w / ratio;
     }
     canvas.style.width = w + 'px';
     canvas.style.height = h + 'px';
@@ -3081,6 +3202,13 @@ const HydraMap = (() => {
   function setHome(countryCode) {
     const coords = COUNTRY_COORDS[countryCode];
     home = coords ? _mapProject(coords[0], coords[1]) : null;
+  }
+
+  function setIdle(on) {
+    if (on === idle) return;
+    idle = on;
+    zoom = 1; panX = 0; panY = 0;   // back to the whole world
+    if (canvas) { canvas.style.cursor = 'default'; _resize(); }
   }
 
   // peers: array of peer objects tagged with `_status`, the parent transfer's
@@ -3144,8 +3272,7 @@ const HydraMap = (() => {
     return _hexToRGBString(hex, '255,255,255');
   }
 
-  function _drawBorders(rgb) {
-    const w = canvas.clientWidth, h = canvas.clientHeight;
+  function _drawBorders(rgb, w, h) {
     ctx.strokeStyle = `rgba(${rgb},0.5)`;
     ctx.lineWidth = 0.6;
     for (const ring of _BORDER_RINGS) {
@@ -3189,19 +3316,23 @@ const HydraMap = (() => {
     // scale _resize() already set up: everything below still draws in
     // plain 0..w / 0..h pixel space exactly as before, the transform does
     // the zooming, nothing downstream needs to know zoom exists.
+    // ww/wh: the whole world's size in pixels at zoom 1. The canvas shows
+    // only `view` of it (see _resize), so drawing happens in world pixels
+    // and the transform moves the visible part into place.
+    const ww = w / view.vw, wh = ww / 2;
     ctx.save();
-    ctx.translate(-panX * zoom * w, -panY * zoom * h);
     ctx.scale(zoom, zoom);
+    ctx.translate(-(view.vx * ww + panX * w), -(view.vy * wh + panY * h));
 
     const rgb = _accentRGB();
     const peerRgb = _peerRGB();
-    _drawBorders(rgb);
+    _drawBorders(rgb, ww, wh);
 
     if (!home) { ctx.restore(); return; }
-    const hx = home.x * w, hy = home.y * h;
+    const hx = home.x * ww, hy = home.y * wh;
 
     nodes.forEach(n => {
-      const nx = n.x * w, ny = n.y * h;
+      const nx = n.x * ww, ny = n.y * wh;
       const age = now - n.bornAt;               // ms since first seen
       const sweeping = !prefersReducedMotion && age < 700;
       const t = sweeping ? Math.min(1, age / 700) : 1;
@@ -3259,8 +3390,82 @@ const HydraMap = (() => {
     rafHandle = requestAnimationFrame(_loop);
   }
 
-  return { init, setHome, setPeers, clear, resize: _resize };
+  return { init, setHome, setPeers, setIdle, clear, resize: _resize };
 })();
+
+// Moves the tab row (plus rates + VPN badge) into whichever top bar is
+// visible: the custom titlebar in the frameless desktop app, <header> in
+// a browser. body.frameless is added by the desktop shell after load, so
+// this re-runs when that class appears.
+function mountTopBar() {
+  const frameless = document.body.classList.contains('frameless');
+  const tabs = document.querySelector('.tabs');
+  const vpn = document.getElementById('tabs-vpn-badge');
+  if (!tabs || !vpn) return;
+  let right = document.getElementById('top-right');
+  if (!right) {
+    right = document.createElement('div');
+    right.id = 'top-right';
+    right.className = 'top-right';
+  }
+  // The page loads as a browser page and only becomes frameless a moment
+  // later, so by then the header's rates are already inside `right`.
+  // Send the unused one back to its own bar, or the speeds show twice.
+  const titlebarRates = document.getElementById('titlebar-rates');
+  const headerRates = document.getElementById('header-rates');
+  if (frameless) {
+    document.getElementById('titlebar-update-badge').after(tabs);
+    document.querySelector('.titlebar-controls').before(right);
+    document.querySelector('header').appendChild(headerRates);
+    right.replaceChildren(titlebarRates, vpn);
+  } else {
+    document.getElementById('update-badge').after(tabs);
+    document.querySelector('header').appendChild(right);
+    document.querySelector('.titlebar-spacer').before(titlebarRates);
+    right.replaceChildren(headerRates, vpn);
+  }
+}
+mountTopBar();
+new MutationObserver(() => { mountTopBar(); reportTitlebarHits(); })
+  .observe(document.body, { attributes: true, attributeFilter: ['class'] });
+
+// The desktop shell treats the whole title bar as a window-drag area at the
+// Windows level, so it has to be told where the clickable parts are (tabs,
+// update badge, rates/VPN group). Sent as fractions of the window size.
+function reportTitlebarHits() {
+  if (!document.body.classList.contains('frameless')) return;
+  if (!(window.pywebview && pywebview.api && pywebview.api.set_titlebar_hits)) return;
+  const W = window.innerWidth, H = window.innerHeight;
+  if (!W || !H) return;
+  const spans = [];
+  ['.titlebar .tabs', '#titlebar-update-badge', '#top-right'].forEach(sel => {
+    const el = document.querySelector(sel);
+    if (!el || el.offsetParent === null) return;
+    const r = el.getBoundingClientRect();
+    if (r.width > 0) spans.push([Math.max(0, r.left / W), Math.min(1, r.right / W)]);
+  });
+  const bar = document.querySelector('.titlebar');
+  pywebview.api.set_titlebar_hits(spans, bar ? bar.getBoundingClientRect().height / H : null);
+}
+window.addEventListener('resize', reportTitlebarHits);
+window.addEventListener('pywebviewready', reportTitlebarHits);
+if (window.ResizeObserver) {
+  const ro = new ResizeObserver(reportTitlebarHits);
+  ['.titlebar', '#titlebar-update-badge'].forEach(sel => {
+    const el = document.querySelector(sel); if (el) ro.observe(el);
+  });
+  ro.observe(document.getElementById('top-right'));
+}
+
+function toggleTicker(force) {
+  const col = document.getElementById('ticker-col');
+  const open = typeof force === 'boolean' ? force : !col.classList.contains('open');
+  col.classList.toggle('open', open);
+  document.getElementById('ticker-arrow').textContent = open ? '▼ hide' : '▲ show all';
+  localStorage.setItem('hydra-ticker-open', open ? '1' : '0');
+  const t = document.getElementById('pulse-ticker');
+  if (open) t.scrollTop = t.scrollHeight;
+}
 
 function toggleMapPanel() {
   const panel = document.getElementById('map-panel');
@@ -3287,12 +3492,19 @@ function updateStatusStripCounts() {
   const active = _lastTransfers.filter(t =>
     !t.vpn_paused && t.status !== 'Failed' && t.status !== 'Paused'
   );
-  document.getElementById('status-strip-count').textContent = _lastTransfers.length;
-  if (active.length === 0) {
-    document.getElementById('status-strip-peers').textContent = '0';
-    document.getElementById('map-panel-label').textContent =
-      _lastTransfers.length === 0 ? 'No active transfers' : 'Idle';
+  const label = document.getElementById('map-panel-label');
+  const idle = active.length === 0;
+  label.classList.toggle('idle-label', idle);
+  if (idle) {
+    const n = _lastTransfers.length;
+    label.textContent = n === 0 ? 'idle' : `idle · ${n} transfer${n === 1 ? '' : 's'} paused or held`;
+  } else if (label.dataset.mode !== 'active') {
+    // Real peer counts arrive with the next /peers poll; until then say what is known.
+    label.textContent = `${active.length} active transfer${active.length === 1 ? '' : 's'}`;
   }
+  label.dataset.mode = idle ? 'idle' : 'active';
+  document.getElementById('map-panel').classList.toggle('idle', idle);
+  HydraMap.setIdle(idle);
   return active;
 }
 
@@ -3320,22 +3532,24 @@ async function refreshPulseMap() {
     return;
   }
 
+  // Nobody is looking (window hidden to the tray, or a background browser tab).
+  if (document.hidden) return;
+
   try {
-    const results = await Promise.all(active.map(t =>
-      fetch(`${BASE}/transfers/${encodeURIComponent(t.name)}/peers`, { headers: HEADERS })
-        .then(r => r.ok ? r.json() : [])
-        .then(peers => peers.map(p => ({ ...p, _status: t.status })))
-        .catch(() => [])
-    ));
+    // One request for every active transfer's peers. One request per transfer
+    // every 5 seconds ran into the daemon's rate limit at around 25 seeding
+    // torrents, which then refused the user's own clicks too.
+    const r = await fetch(`${BASE}/peers`, { headers: HEADERS });
+    if (!r.ok) return;
+    const groups = await r.json();
     // Peers still mid-handshake aren't connections yet (nothing is known about
     // them, not even their client), so they are left off the map and out of the
     // "connected" count.
-    const everyPeer = results.flat();
+    const everyPeer = groups.flatMap(g => g.peers.map(p => ({ ...p, _status: g.status })));
     const allPeers = everyPeer.filter(p => !p.connecting);
     const connectingCount = everyPeer.length - allPeers.length;
     HydraMap.setPeers(allPeers);
     PulseTicker.onPeersUpdate(allPeers);
-    document.getElementById('status-strip-peers').textContent = allPeers.length;
     label.textContent = `${allPeers.length} peers across ${active.length} transfer${active.length === 1 ? '' : 's'}`
       + (connectingCount ? ` · ${connectingCount} connecting` : '');
   } catch (e) {
@@ -5020,6 +5234,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
   HydraMap.init();
   PulseTicker.init();
+  if (localStorage.getItem('hydra-ticker-open') === '1') toggleTicker(true);
   const savedCollapse = localStorage.getItem('hydra-map-collapsed');
   if (savedCollapse === '1') {
     document.getElementById('map-panel').classList.add('collapsed');
@@ -5038,7 +5253,8 @@ document.addEventListener('DOMContentLoaded', () => {
   // some screen/DPI/content-state combination (guessed 3 times, still
   // wrong every time). Delay lets the transfer list / empty-state hero
   // art settle first, since that's what determines the real height.
-  setTimeout(_sizeWindowToContent, 400);
+  // Triggered by the desktop shell (hydraSizeAndReveal) once the frameless
+  // styling is applied, while the window is still hidden.
 
   // Auto-DL matches should reach the ticker even when you're not looking
   // at that tab, so this polls regardless of which pane is active.
@@ -5086,6 +5302,19 @@ document.addEventListener('DOMContentLoaded', () => {
 // without leaving a wide empty gap on large monitors (what maximizing did).
 const _TARGET_WINDOW_WIDTH = 1440;
 
+// Called by the desktop shell while the window is still hidden: size it to
+// the content, then show it once. The short wait lets the transfer list /
+// empty-state art settle first, since that's what sets the real height.
+async function hydraSizeAndReveal() {
+  try {
+    await new Promise(resolve => setTimeout(resolve, 400));
+    await _sizeWindowToContent();
+  } finally {
+    if (window.pywebview && pywebview.api && pywebview.api.reveal) pywebview.api.reveal();
+  }
+}
+window.hydraSizeAndReveal = hydraSizeAndReveal;
+
 async function _sizeWindowToContent() {
   if (!(window.pywebview && pywebview.api && pywebview.api.size_to_content)) return;
   // Predicting the right height up front (scrollHeight + a guessed
@@ -5103,14 +5332,41 @@ async function _sizeWindowToContent() {
   // before the native resize had actually finished settling, so it kept
   // exiting a few px early. Requiring real headroom (not just "not
   // overflowing yet") and a longer settle wait both guard against that.
+  // scrollHeight can't be the measure: body has min-height 100vh, so the
+  // page is always at least as tall as the window and "overflow" never went
+  // negative. The loop then grew the window by MARGIN on every one of its
+  // six passes. Measure where the real content ends instead, which doesn't
+  // depend on the window's own height.
   const MARGIN = 20;
-  let height = document.documentElement.scrollHeight + MARGIN;
-  for (let attempt = 0; attempt < 6; attempt++) {
+  const contentBottom = () => {
+    const pane = document.querySelector('.pane.active');
+    if (!pane) return document.documentElement.scrollHeight;
+    let bottom = 0;
+    for (const el of pane.children) {
+      const r = el.getBoundingClientRect();
+      if (r.height > 0) bottom = Math.max(bottom, r.bottom + window.scrollY);
+    }
+    const padBottom = parseFloat(getComputedStyle(pane).paddingBottom) || 0;
+    return bottom + padBottom;
+  };
+  // window.innerHeight is the viewport; the native window can be a few px
+  // taller (frame), so correct from what actually lands, up to 3 passes.
+  // Transfers fills whatever height it is given (the map takes the rest),
+  // so there is no content height to measure: open at a comfortable fixed
+  // height instead, capped to the screen. Measuring there only grew the
+  // window by MARGIN on every pass.
+  if (document.getElementById('pane-transfers')?.classList.contains('active')) {
+    const fill = Math.max(600, Math.min(940, (screen.availHeight || 940) - 40));
+    await pywebview.api.size_to_content(_TARGET_WINDOW_WIDTH, fill);
+    return;
+  }
+  let height = Math.ceil(contentBottom()) + MARGIN;
+  for (let attempt = 0; attempt < 3; attempt++) {
     await pywebview.api.size_to_content(_TARGET_WINDOW_WIDTH, height);
-    await new Promise(resolve => setTimeout(resolve, 300));
-    const overflow = document.documentElement.scrollHeight - window.innerHeight;
-    if (overflow <= -MARGIN) return;
-    height += overflow + MARGIN;
+    await new Promise(resolve => setTimeout(resolve, 250));
+    const shortBy = Math.ceil(contentBottom()) + MARGIN - window.innerHeight;
+    if (Math.abs(shortBy) <= 2) return;
+    height += shortBy;
   }
 }
 

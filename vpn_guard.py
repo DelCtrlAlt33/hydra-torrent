@@ -399,11 +399,24 @@ class VPNGuard:
         self._wake          = threading.Event()   # set by Win32 notify thread
         self._last_connected = None
         self._last_ip        = None
+        self._last_iface     = None
 
     def get_status(self):
         """Returns (is_connected: bool, iface_name: str | None, ip: str | None)"""
         iface, ip = detect_vpn_interface()
         return (iface is not None), iface, ip
+
+    def cached_status(self):
+        """The status the monitor last saw, without detecting again.
+
+        Detection lists every adapter and, with a WireGuard adapter, runs
+        `wg show`. /status is polled every 5 seconds by each open window, on
+        top of the monitor's own polling. The monitor's answer is also the
+        one the kill switch acts on. Before start() this detects directly.
+        """
+        if self._last_connected is None:
+            return self.get_status()
+        return bool(self._last_connected), self._last_iface, self._last_ip
 
     def is_connected(self):
         iface, _ = detect_vpn_interface()
@@ -415,9 +428,10 @@ class VPNGuard:
         on_change_callback(is_connected, iface, ip) fires on every status change.
         """
         self._callback = on_change_callback
-        connected, _, ip = self.get_status()
+        connected, iface, ip = self.get_status()
         self._last_connected = connected
         self._last_ip = ip if connected else None
+        self._last_iface = iface if connected else None
         self._stop.clear()
         self._wake.clear()
 
@@ -468,6 +482,7 @@ class VPNGuard:
                 if connected != self._last_connected or ip_changed:
                     self._last_connected = connected
                     self._last_ip = ip if connected else None
+                    self._last_iface = iface if connected else None
                     if self._callback:
                         try:
                             self._callback(connected, iface, ip)

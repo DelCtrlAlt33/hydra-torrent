@@ -60,6 +60,7 @@ pyinstaller_cmd = [
     "--add-data=window_placement.py;.",
     "--add-data=window_lookup.py;.",
     "--add-data=config.py;.",
+    "--add-data=atomic_file.py;.",
     "--add-data=certs.py;.",
     "--add-data=search.py;.",
     "--add-data=vpn_guard.py;.",
