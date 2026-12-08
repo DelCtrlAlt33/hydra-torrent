@@ -40,6 +40,7 @@ import zipfile
 
 from ssrf_guard import ensure_safe_fetch_url as _ensure_safe_fetch_url, trusted_host_from_url as _trusted_host_from_url
 import atomic_file
+from country_stats import CountryStats
 import ui_auth
 from collections import defaultdict
 from contextlib import asynccontextmanager
@@ -189,6 +190,9 @@ _TRANSFERS_PATH = os.path.join(BASE_DIR, 'transfers.json')
 # torrent from scratch. Separate from transfers.json (which is UI/API state
 # and gets broadcast over the WebSocket) - this is engine-internal only.
 _RESUME_DATA_PATH = os.path.join(BASE_DIR, 'resume_data.json')
+
+# Lifetime per-country totals for the passport map (no IPs; see country_stats.py).
+_COUNTRY_STATS_PATH = os.path.join(BASE_DIR, 'country_stats.json')
 
 
 
@@ -617,6 +621,7 @@ class TorrentEngine:
         self.geo_reader = None
         self._resume_lock = threading.Lock()
         self._stopping = threading.Event()
+        self.country_stats = CountryStats(_COUNTRY_STATS_PATH)
         try:
             self.geo_reader = maxminddb.open_database(_resource_path('geoip-country.mmdb'))
         except Exception as e:
@@ -654,6 +659,7 @@ class TorrentEngine:
         self._resume_persisted()
         self.vpn_guard.start(self._on_vpn_change)
         threading.Thread(target=self._resume_data_loop, daemon=True, name="resume-data").start()
+        threading.Thread(target=self._country_stats_loop, daemon=True, name="country-stats").start()
         logger.info(f"TorrentEngine ready on {listen_ip}:{_peer_port()}")
 
     def _auto_arm_kill_switch(self) -> None:
@@ -695,6 +701,7 @@ class TorrentEngine:
         self._stopping.set()
         self._save_resume_data(quiet=False)
         self.store.save(_TRANSFERS_PATH)
+        self.country_stats.maybe_save(force=True)
         self.vpn_guard.stop()
         logger.info("TorrentEngine stopped.")
 
@@ -2013,6 +2020,29 @@ class TorrentEngine:
 
         self.store.remove(name)
 
+    # ── Passport map stats ───────────────────────────────────────────────────
+
+    _COUNTRY_SAMPLE_INTERVAL = 15  # seconds
+
+    def _country_stats_loop(self) -> None:
+        """Sample every active transfer's peers into the lifetime per-country
+        totals. Runs whether or not anyone has the UI open, so the passport
+        keeps filling in on a headless server."""
+        while not self._stopping.wait(self._COUNTRY_SAMPLE_INTERVAL):
+            try:
+                peers = []
+                for t in self.store.snapshot():
+                    if t.get('vpn_paused') or t.get('status') in ('Failed', 'Paused'):
+                        continue
+                    for p in self.get_peer_info(t['name']):
+                        p['transfer'] = t['name']
+                        peers.append(p)
+                for code, name in self.country_stats.record(peers):
+                    logger.info(f"Passport: first peer from {name} ({code})")
+                self.country_stats.maybe_save()
+            except Exception as e:
+                logger.warning(f"Country stats sample failed: {e}")
+
     # ── Fast-resume data ─────────────────────────────────────────────────────
 
     _RESUME_SAVE_INTERVAL = 300  # seconds
@@ -3030,6 +3060,15 @@ def get_all_peers() -> List[dict]:
             'peers': [PeerInfo(**p).model_dump() for p in engine.get_peer_info(t['name'])],
         })
     return result
+
+
+@app.get("/stats/countries", dependencies=[Depends(_require_api_key)])
+def get_country_stats() -> dict:
+    """Lifetime per-country totals for the passport map:
+    {"since": ts, "total": n, "countries": {"IS": {"name", "first_seen",
+    "last_seen", "peers", "down", "up", "best_down", "best_up",
+    "clients": {"qBittorrent": n}}}}. Aggregates only, no IPs."""
+    return engine.country_stats.snapshot()
 
 
 @app.post("/transfers/{name}/files", dependencies=[Depends(_require_api_key)])

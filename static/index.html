@@ -197,30 +197,31 @@
       display: flex;
       align-items: center;
       gap: 16px;
-      height: 52px;
+      /* Same height as the desktop app's title bar. */
+      height: 41px;
       position: sticky;
       top: 0;
       z-index: 100;
     }
 
+    /* Icon + plain name, matching the desktop title bar, instead of the old
+       letter-spaced "H Y D R A  T O R R E N T" that took half the bar. */
     .logo {
-      font-family: Consolas, 'Courier New', monospace;
-      font-size: 15px;
-      font-weight: 600;
-      letter-spacing: 3px;
-      text-transform: uppercase;
+      display: flex;
+      align-items: center;
+      font-family: 'Segoe UI', system-ui, sans-serif;
+      font-size: 13px;
+      color: var(--text);
       white-space: nowrap;
     }
-
-    .logo .brand { color: var(--accent); }
-    .logo .sub   { color: var(--muted); font-weight: 400; }
+    .logo-icon { width: 18px; height: 18px; margin-right: 8px; }
 
     /* Version number: hidden in the desktop app (the frameless custom
        titlebar already shows it via #app-version), but this is the only
        place Docker/Linux browser deployments ever see it, since they
        never get the frameless titlebar at all. */
     .header-version {
-      margin-left: 10px;
+      margin-left: -8px;
       font-size: 11px;
       font-weight: 400;
       color: var(--muted);
@@ -1614,6 +1615,15 @@
     .pulse-ticker-line .cat { color: var(--accent); }
     .ticker-col:not(.open) .pulse-ticker-line .msg { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 
+    .map-passport { margin-right: 14px; }
+    .map-passport b { color: var(--accent); }
+    #map-tooltip .pp-title { color: var(--accent); margin-bottom: 5px; letter-spacing: 0.5px; }
+    #map-tooltip .pp-head { display: flex; align-items: center; gap: 7px; }
+    #map-tooltip .pp-flag { border-radius: 2px; box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.15); flex-shrink: 0; }
+    #map-tooltip .pp-grid { display: grid; grid-template-columns: auto auto; column-gap: 12px; row-gap: 1px; }
+    #map-tooltip .pp-grid span { color: var(--muted); }
+    #map-tooltip .pp-grid b { color: var(--text); font-weight: normal; }
+    #map-tooltip .pp-none { color: var(--muted); }
     #map-tooltip {
       display: none;
       position: fixed;
@@ -1709,7 +1719,8 @@
 
       /* Header: compact logo, rates + dot all in one row */
       header { padding: 0 12px; gap: 8px; }
-      .logo { font-size: 11px; letter-spacing: 0; }
+      .logo { font-size: 12px; }
+      .header-version { margin-left: -2px; }
       .spacer { display: none; }
       .header-rates { margin-left: auto; font-size: 11px; }
 
@@ -1762,7 +1773,7 @@
 <!-- Header                                                                   -->
 <!-- ═══════════════════════════════════════════════════════════════════════ -->
 <header>
-  <div class="logo"><span class="brand">H Y D R A</span> &nbsp;<span class="sub">T O R R E N T</span></div>
+  <div class="logo"><img class="logo-icon" src="/static/logo.png" alt="">Hydra Torrent</div>
   <span class="header-version" id="header-app-version"></span>
   <a class="update-badge" id="update-badge" href="#" target="_blank" rel="noopener" title="A newer version is available on GitHub"></a>
   <div class="spacer"></div>
@@ -1794,6 +1805,7 @@
     <div class="map-head">
       HYDRA://PULSE<span class="status-sep">&nbsp;&middot;&nbsp;</span><b id="map-panel-label" class="idle-label">idle</b>
       <div class="status-strip-spacer"></div>
+      <span class="map-passport" id="map-passport" title="Countries Hydra has traded with. Hover a country for its stats."></span>
       <button class="map-toggle-btn" id="map-toggle-btn" onclick="toggleMapPanel()">▼ Hide map</button>
     </div>
     <div class="map-body-row">
@@ -3011,6 +3023,45 @@ const _BORDER_RINGS = WORLD_COUNTRIES.flatMap(country =>
 // Same index order as WORLD_COUNTRIES, for the hover tooltip.
 const WORLD_COUNTRY_NAMES = ["Fiji", "Tanzania", "W. Sahara", "Canada", "United States of America", "Kazakhstan", "Uzbekistan", "Papua New Guinea", "Indonesia", "Argentina", "Chile", "Dem. Rep. Congo", "Somalia", "Kenya", "Sudan", "Chad", "Haiti", "Dominican Rep.", "Russia", "Bahamas", "Falkland Is.", "Norway", "Greenland", "Fr. S. Antarctic Lands", "Timor-Leste", "South Africa", "Lesotho", "Mexico", "Uruguay", "Brazil", "Bolivia", "Peru", "Colombia", "Panama", "Costa Rica", "Nicaragua", "Honduras", "El Salvador", "Guatemala", "Belize", "Venezuela", "Guyana", "Suriname", "France", "Ecuador", "Puerto Rico", "Jamaica", "Cuba", "Zimbabwe", "Botswana", "Namibia", "Senegal", "Mali", "Mauritania", "Benin", "Niger", "Nigeria", "Cameroon", "Togo", "Ghana", "Côte d'Ivoire", "Guinea", "Guinea-Bissau", "Liberia", "Sierra Leone", "Burkina Faso", "Central African Rep.", "Congo", "Gabon", "Eq. Guinea", "Zambia", "Malawi", "Mozambique", "eSwatini", "Angola", "Burundi", "Israel", "Lebanon", "Madagascar", "Palestine", "Gambia", "Tunisia", "Algeria", "Jordan", "United Arab Emirates", "Qatar", "Kuwait", "Iraq", "Oman", "Vanuatu", "Cambodia", "Thailand", "Laos", "Myanmar", "Vietnam", "North Korea", "South Korea", "Mongolia", "India", "Bangladesh", "Bhutan", "Nepal", "Pakistan", "Afghanistan", "Tajikistan", "Kyrgyzstan", "Turkmenistan", "Iran", "Syria", "Armenia", "Sweden", "Belarus", "Ukraine", "Poland", "Austria", "Hungary", "Moldova", "Romania", "Lithuania", "Latvia", "Estonia", "Germany", "Bulgaria", "Greece", "Turkey", "Albania", "Croatia", "Switzerland", "Luxembourg", "Belgium", "Netherlands", "Portugal", "Spain", "Ireland", "New Caledonia", "Solomon Is.", "New Zealand", "Australia", "Sri Lanka", "China", "Taiwan", "Italy", "Denmark", "United Kingdom", "Iceland", "Azerbaijan", "Georgia", "Philippines", "Malaysia", "Brunei", "Slovenia", "Finland", "Slovakia", "Czechia", "Eritrea", "Japan", "Paraguay", "Yemen", "Saudi Arabia", "Antarctica", "N. Cyprus", "Cyprus", "Morocco", "Egypt", "Libya", "Ethiopia", "Djibouti", "Somaliland", "Uganda", "Rwanda", "Bosnia and Herz.", "Macedonia", "Serbia", "Montenegro", "Kosovo", "Trinidad and Tobago", "S. Sudan"];
 
+// ISO 3166 alpha-2 code per entry, same order, from world-atlas's own
+// numeric ids (GeoIP reports Kosovo as XK, Somaliland as SO and Northern
+// Cyprus as CY, which have no id there). Joins the map to /stats/countries.
+const WORLD_COUNTRY_ISO = ["FJ","TZ","EH","CA","US","KZ","UZ","PG","ID","AR","CL","CD","SO","KE","SD","TD","HT","DO","RU","BS","FK","NO","GL","TF","TL","ZA","LS","MX","UY","BR","BO","PE","CO","PA","CR","NI","HN","SV","GT","BZ","VE","GY","SR","FR","EC","PR","JM","CU","ZW","BW","NA","SN","ML","MR","BJ","NE","NG","CM","TG","GH","CI","GN","GW","LR","SL","BF","CF","CG","GA","GQ","ZM","MW","MZ","SZ","AO","BI","IL","LB","MG","PS","GM","TN","DZ","JO","AE","QA","KW","IQ","OM","VU","KH","TH","LA","MM","VN","KP","KR","MN","IN","BD","BT","NP","PK","AF","TJ","KG","TM","IR","SY","AM","SE","BY","UA","PL","AT","HU","MD","RO","LT","LV","EE","DE","BG","GR","TR","AL","HR","CH","LU","BE","NL","PT","ES","IE","NC","SB","NZ","AU","LK","CN","TW","IT","DK","GB","IS","AZ","GE","PH","MY","BN","SI","FI","SK","CZ","ER","JP","PY","YE","SA","AQ","CY","CY","MA","EG","LY","ET","DJ","SO","UG","RW","BA","MK","RS","ME","XK","TT","SS"];
+
+// A ring that crosses the antimeridian (Russia, Fiji) jumps from one edge of
+// the map to the other. Fine for stroking (a new subpath is started), but a
+// fill would paint a band across the whole map, so for filling the ring is
+// unwrapped into one continuous shape that runs off the edge, and drawn a
+// second time shifted a full map width to cover the other side.
+function _unwrapRing(ring) {
+  let shift = 0, crosses = false;
+  const out = [ring[0]];
+  for (let i = 1; i < ring.length; i++) {
+    const dx = ring[i][0] - ring[i - 1][0];
+    if (dx > 0.5) { shift -= 1; crosses = true; }
+    else if (dx < -0.5) { shift += 1; crosses = true; }
+    out.push([ring[i][0] + shift, ring[i][1]]);
+  }
+  return { pts: out, crosses };
+}
+
+// Rings to fill for one polygon. Where the data was cut at the antimeridian
+// (Russia's far east, Fiji, Antarctica) a polygon's outline is stored as open
+// pieces that join end to start in order across the 180 line. Stroking them
+// one by one is fine, but filling each on its own closes it with a straight
+// chord across Siberia, so the open pieces are joined into one ring first.
+function _fillRingsOf(polygon) {
+  const norm = polygon.map(ring => ring.map(([lon, lat]) => {
+    const p = _mapProject(lat, lon);
+    return [p.x, p.y];
+  }));
+  const isOpen = r => r[0][0] !== r[r.length - 1][0] || r[0][1] !== r[r.length - 1][1];
+  const closed = norm.filter(r => !isOpen(r));
+  const open = norm.filter(isOpen);
+  if (open.length) closed.push(open.flat());
+  return closed.map(_unwrapRing);
+}
+
 // Grouped by country (not flattened) with a bbox per country, for hover
 // hit-testing: which country is under the cursor. Reuses _pointInRing.
 const _WORLD_COUNTRIES_NORM = WORLD_COUNTRIES.map((country, idx) => {
@@ -3021,7 +3072,9 @@ const _WORLD_COUNTRIES_NORM = WORLD_COUNTRIES.map((country, idx) => {
   const xs = allRings.flat().map(p => p[0]), ys = allRings.flat().map(p => p[1]);
   return {
     name: WORLD_COUNTRY_NAMES[idx],
+    code: WORLD_COUNTRY_ISO[idx],
     rings: allRings,
+    fillRings: country.flatMap(_fillRingsOf),
     bbox: [Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)],
   };
 });
@@ -3034,10 +3087,11 @@ function _countryAt(x, y) {
     for (const ring of c.rings) {
       if (_pointInRing(x, y, ring)) inside = !inside;
     }
-    if (inside) return c.name;
+    if (inside) return c;
   }
   return null;
 }
+const _SHAPE_CODES = new Set(WORLD_COUNTRY_ISO);
 
 const HydraMap = (() => {
   let canvas, ctx, tooltip;
@@ -3156,12 +3210,16 @@ const HydraMap = (() => {
       return;
     }
     const mapPt = _fracToMap(fx, fy);
-    const name = _countryAt(mapPt.x, mapPt.y);
-    if (name) {
-      tooltip.textContent = name;
+    const country = _countryAt(mapPt.x, mapPt.y);
+    if (country) {
+      _fillTooltip(country);
       tooltip.style.display = 'block';
-      tooltip.style.left = (e.clientX + 14) + 'px';
-      tooltip.style.top = (e.clientY + 14) + 'px';
+      // Flip to the other side of the cursor rather than run off the window.
+      const tw = tooltip.offsetWidth, th = tooltip.offsetHeight;
+      const left = e.clientX + 14 + tw > window.innerWidth ? e.clientX - 14 - tw : e.clientX + 14;
+      const top = e.clientY + 14 + th > window.innerHeight ? e.clientY - 14 - th : e.clientY + 14;
+      tooltip.style.left = Math.max(0, left) + 'px';
+      tooltip.style.top = Math.max(0, top) + 'px';
     } else {
       tooltip.style.display = 'none';
     }
@@ -3253,6 +3311,85 @@ const HydraMap = (() => {
     seenCodes = new Set();
   }
 
+  // Passport: every country Hydra has ever traded with, from /stats/countries.
+  // Brighter the more data went either way, on a log scale stretched between
+  // your quietest and busiest country, so the big swarms glow and the long
+  // tail stays faint (a plain log scale left them all one shade).
+  let passport = {};
+  let passportLogMin = 0, passportLogMax = 1;
+
+  function setPassport(countries) {
+    passport = countries || {};
+    const logs = Object.values(passport).map(c => Math.log1p((c.down || 0) + (c.up || 0)));
+    passportLogMin = logs.length ? Math.min(...logs) : 0;
+    passportLogMax = logs.length ? Math.max(...logs) : 1;
+  }
+
+  function _tracePath(pts, w, h, dx) {
+    ctx.moveTo((pts[0][0] + dx) * w, pts[0][1] * h);
+    for (let i = 1; i < pts.length; i++) ctx.lineTo((pts[i][0] + dx) * w, pts[i][1] * h);
+    ctx.closePath();
+  }
+
+  function _drawPassport(rgb, w, h) {
+    const span = passportLogMax - passportLogMin;
+    for (const c of _WORLD_COUNTRIES_NORM) {
+      const s = passport[c.code];
+      if (!s) continue;
+      const t = span > 0 ? (Math.log1p((s.down || 0) + (s.up || 0)) - passportLogMin) / span : 1;
+      ctx.fillStyle = `rgba(${rgb},${(0.06 + 0.44 * t * t).toFixed(3)})`;
+      ctx.beginPath();
+      for (const ring of c.fillRings) {
+        _tracePath(ring.pts, w, h, 0);
+        if (ring.crosses) {
+          const minX = Math.min(...ring.pts.map(p => p[0]));
+          _tracePath(ring.pts, w, h, minX < 0 ? 1 : -1);
+        }
+      }
+      ctx.fill('evenodd');
+    }
+    // Countries too small to have a shape at this resolution (Singapore,
+    // Malta, ...) get a ring at their capital instead.
+    ctx.strokeStyle = `rgba(${rgb},0.7)`;
+    ctx.lineWidth = 1;
+    for (const code of Object.keys(passport)) {
+      if (_SHAPE_CODES.has(code) || !COUNTRY_COORDS[code]) continue;
+      const p = _mapProject(COUNTRY_COORDS[code][0], COUNTRY_COORDS[code][1]);
+      ctx.beginPath(); ctx.arc(p.x * w, p.y * h, 3, 0, Math.PI * 2); ctx.stroke();
+    }
+  }
+
+  // Bundled flag-icons (same as the peer list); hidden if one is missing.
+  function _flagImg(code) {
+    const c = (code || '').toLowerCase();
+    return /^[a-z]{2}$/.test(c)
+      ? `<img class="pp-flag" src="/flags/${c}.svg" width="20" height="15" alt="" onerror="this.remove()">`
+      : '';
+  }
+
+  function _fillTooltip(country) {
+    const s = passport[country.code];
+    if (!s) {
+      tooltip.innerHTML = `<div class="pp-head">${_flagImg(country.code)}${escHtml(country.name)}<span class="pp-none"> · no peers yet</span></div>`;
+      return;
+    }
+    const total = Object.values(s.clients || {}).reduce((a, b) => a + b, 0) || 1;
+    const clients = Object.entries(s.clients || {})
+      .filter(([name]) => name !== 'Unknown')
+      .sort((a, b) => b[1] - a[1]).slice(0, 3)
+      .map(([name, n]) => `${escHtml(name)} ${Math.round(100 * n / total)}%`).join(' · ') || 'unknown';
+    const first = new Date(s.first_seen * 1000).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' });
+    tooltip.innerHTML = `<div class="pp-title pp-head">${_flagImg(country.code)}${escHtml(country.name)}</div>
+      <div class="pp-grid">
+        <span>first peer</span><b>${first}</b>
+        <span>peers</span><b>${s.peers}</b>
+        <span>received</span><b>${fmtBytes(s.down)}</b>
+        <span>sent</span><b>${fmtBytes(s.up)}</b>
+        <span>fastest</span><b>${fmtSpeed(Math.max(s.best_down, s.best_up))}</b>
+        <span>clients</span><b>${clients}</b>
+      </div>`;
+  }
+
   function _hexToRGBString(hex, fallback) {
     const clean = (hex || '').replace('#', '');
     const full = clean.length === 3 ? clean.split('').map(c => c + c).join('') : clean;
@@ -3331,6 +3468,7 @@ const HydraMap = (() => {
 
     const rgb = _accentRGB();
     const peerRgb = _peerRGB();
+    _drawPassport(rgb, ww, wh);
     _drawBorders(rgb, ww, wh);
 
     if (!home) { ctx.restore(); return; }
@@ -3395,7 +3533,7 @@ const HydraMap = (() => {
     rafHandle = requestAnimationFrame(_loop);
   }
 
-  return { init, setHome, setPeers, setIdle, clear, resize: _resize };
+  return { init, setHome, setPeers, setIdle, setPassport, clear, resize: _resize };
 })();
 
 // Moves the tab row (plus rates + VPN badge) into whichever top bar is
@@ -3516,6 +3654,34 @@ function updateStatusStripCounts() {
 // Aggregates peers across every currently active transfer into one set of
 // country codes for the dashboard map, then refreshes the status strip.
 let _mapAutoDefaultApplied = false;
+// Passport: lifetime per-country totals. Polled slowly (they change slowly);
+// a country that appears between two polls gets a line in the activity log.
+let _passportKnown = null;
+async function refreshPassport() {
+  if (document.hidden) return;
+  try {
+    const r = await fetch(`${BASE}/stats/countries`, { headers: HEADERS });
+    if (!r.ok) throw new Error(r.status);
+    const d = await r.json();
+    const countries = d.countries || {};
+    HydraMap.setPassport(countries);
+    const n = Object.keys(countries).length;
+    document.getElementById('map-passport').innerHTML =
+      n ? `passport <b>${n}</b> countr${n === 1 ? 'y' : 'ies'}` : '';
+    if (_passportKnown) {
+      for (const [code, c] of Object.entries(countries)) {
+        if (!_passportKnown.has(code)) PulseTicker.log('passport', `first peer from ${c.name}`);
+      }
+    }
+    _passportKnown = new Set(Object.keys(countries));
+  } catch (e) {
+    // Daemon still starting (the desktop app opens the page before it is
+    // ready): retry soon instead of leaving the map blank until the next
+    // 30 s poll. After the first success the regular poll is enough.
+    if (!_passportKnown) setTimeout(refreshPassport, 3000);
+  }
+}
+
 async function refreshPulseMap() {
   const active = updateStatusStripCounts();
 
@@ -5251,6 +5417,8 @@ document.addEventListener('DOMContentLoaded', () => {
   setInterval(pollStatus, 5000);
   refreshPulseMap();
   setInterval(refreshPulseMap, 5000);
+  refreshPassport();
+  setInterval(refreshPassport, 30000);
   checkForUpdate();
 
   // Desktop app only: size the window to the page's actual rendered
