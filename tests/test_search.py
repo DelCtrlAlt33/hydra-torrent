@@ -7,7 +7,7 @@ from unittest.mock import Mock, patch
 
 import pytest
 
-from search import parse_size_to_bytes, search_jackett
+from search import JackettHTTPError, parse_size_to_bytes, search_jackett
 
 
 # ---------------------------------------------------------------------------
@@ -188,3 +188,20 @@ def test_search_jackett_skips_a_malformed_item_and_keeps_the_rest():
 
     assert [r["filename"] for r in results] == ["Good.Release.1080p"]
     assert results[0]["seeders"] == 7
+
+
+def test_search_jackett_wrong_api_key_is_not_zero_results():
+    # Jackett answers a wrong key with HTTP 200 and an <error> body (checked
+    # against a real Jackett 2026-12-09). It used to parse as zero results.
+    xml = '<?xml version="1.0" encoding="UTF-8"?>\n<error code="100" description="Invalid API Key" />'
+    with patch("search.requests.get", return_value=_mock_response(xml)):
+        with pytest.raises(JackettHTTPError) as exc:
+            search_jackett("http://jackett:9117", "x", "wrong")
+    assert exc.value.status == 401
+
+
+def test_search_jackett_other_error_body_raises():
+    xml = '<error code="201" description="Incorrect parameter" />'
+    with patch("search.requests.get", return_value=_mock_response(xml)):
+        with pytest.raises(Exception, match="Jackett error 201"):
+            search_jackett("http://jackett:9117", "x", "k")

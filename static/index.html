@@ -3913,6 +3913,13 @@ let _searchResults = [];
 let _searchElapsedMs = 0;
 let _searchSort = { key: 'seeders', dir: 'desc' };
 
+function openIndexerSettings() {
+  document.querySelector('.tab[data-tab="settings"]')?.click();
+  const item = document.querySelector('.acc-item[data-acc="indexer"]');
+  if (item && !item.classList.contains('open')) toggleAcc(item.querySelector('.acc-head'));
+  item?.scrollIntoView({ block: 'start', behavior: 'smooth' });
+}
+
 async function doSearch() {
   const query = document.getElementById('search-input').value.trim();
   const mode  = 'jackett'; // the only search mode Hydra has - see search.py
@@ -3931,7 +3938,13 @@ async function doSearch() {
     });
     if (!r.ok) {
       const d = await r.json();
-      container.innerHTML = `<div class="empty">Search error: ${escHtml(d.detail || String(r.status))}</div>`;
+      const msg = d.detail || ('Search failed (HTTP ' + r.status + ')');
+      // 400/502 are setup problems (no Jackett yet, unreachable, wrong key):
+      // say what to do and link straight to the Indexer settings.
+      const fix = (r.status === 400 || r.status === 502)
+        ? '<div style="margin-top:12px"><button class="btn btn-sm btn-pause" type="button" onclick="openIndexerSettings()">Open Indexer settings</button></div>'
+        : '';
+      container.innerHTML = `<div class="empty">${escHtml(msg)}${fix}</div>`;
       return;
     }
     _searchResults = await r.json();

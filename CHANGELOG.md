@@ -13,6 +13,17 @@ where knowing *why* it broke matters as much as knowing that it's fixed now.
 
 ---
 
+## 2026-12-09 - First-run rough edges found by installing the Unraid template fresh (v1.4.43)
+
+The night Hydra appeared in Unraid Community Apps (about 40 installs), the template was installed from scratch on a clean container (LXC 113) exactly as Unraid runs it, to see what a new user meets first.
+
+- **A first search with nothing set up said "Search failed (jackett) - see hydra.log for details".** Hydra tried the default `127.0.0.1:9117` with an empty API key; inside a container that address is the container itself, so it could never work, and the message told the user nothing.
+  - **Fix:** with no Jackett API key, search answers "Search needs Jackett. Add your Jackett URL and API key in Settings > Indexer." without trying. An unreachable Jackett names the URL and explains that 127.0.0.1 in a container is the container. A rejected key says so. The Search tab shows an "Open Indexer settings" button for these.
+- **A wrong Jackett API key showed as "no results".** Jackett answers a bad key with HTTP 200 and an `<error code="100">` body, which parsed as an empty list. Checked against a real Jackett. `search_jackett()` now treats an `<error>` body as an error (code 100 as a rejected key).
+- **The `wireguard` folder the docs point to did not exist.** The template says to drop a `.conf` into `appdata/hydra-torrent/wireguard/`, but a fresh install had no such folder. The entrypoint now creates it.
+- **Settings summaries were not HTML-escaped** (CodeQL `js/xss-through-dom`). Only a signed-in user can set those values, so not exploitable; escaped anyway.
+- **Tests:** `tests/test_search_setup_errors.py` (no key, unreachable, rejected key, other errors), two in `tests/test_search.py` (Jackett error bodies). Verified live on LXC 113 against the real Jackett: no key, wrong key, unreachable URL and a correct key returning results.
+
 ## 2026-12-08 - Release-group name filed as part of a movie's title (v1.4.42; found while preparing the demo video)
 
 - **A movie whose file starts with its release group was filed under the group's name.** The file inside `...Sintel.2010.1080p.WEB.H264-CLASSiCALHD` is `classicalhd-sintel.2010.en-1080p.mkv`, and Hydra filed it as `classicalhd-sintel (2010)`, which Plex could not match (it showed as "Classicalhd Sintel" with no metadata). `organize_movie()` only looked at the file name and took everything before the year as the title.

@@ -19,6 +19,9 @@ log() { echo "[wireguard] $*"; }
 die() { echo "[wireguard] ERROR: $*" >&2; exit 1; }
 
 BASE="${HYDRA_BASE:-/data}"
+# Create the folder the docs tell people to drop their .conf into, so it is
+# there to find on a fresh install (Unraid: appdata/hydra-torrent/wireguard).
+mkdir -p "$BASE/wireguard" 2>/dev/null || true
 conf="${HYDRA_WG_CONFIG:-}"
 if [[ -z "$conf" ]]; then
   for f in "$BASE"/wireguard/*.conf; do

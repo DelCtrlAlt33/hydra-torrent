@@ -83,7 +83,8 @@ from media_organizer import (
     move_subtitle_alongside_video,
     notify_libraries,
 )
-from search import search_jackett, search_index_server
+from search import search_jackett, search_index_server, JackettHTTPError
+import requests as _requests_lib
 from health import check_jackett, check_plex, check_jellyfin
 from updater import check_for_update
 from rss_poller import RssPoller
@@ -3515,6 +3516,10 @@ def update_config(req: ConfigUpdate) -> dict:
     return {"saved": list(updates.keys())}
 
 
+_JACKETT_NOT_SET_UP = ("Search needs Jackett. Add your Jackett URL and API key in "
+                       "Settings > Indexer.")
+
+
 @app.post("/search", dependencies=[Depends(_require_api_key)])
 def do_search(req: SearchRequest) -> List[SearchResult]:
     """
@@ -3532,7 +3537,23 @@ def do_search(req: SearchRequest) -> List[SearchResult]:
             cfg = load_config()
             jackett_url = cfg.get('indexing_server') or cfg.get('jackett_url', 'http://127.0.0.1:9117')
             api_key = cfg.get('jackett_api_key', '')
-            raw = search_jackett(jackett_url, req.query, api_key)
+            if not api_key:
+                raise HTTPException(status_code=400, detail=_JACKETT_NOT_SET_UP)
+            try:
+                raw = search_jackett(jackett_url, req.query, api_key)
+            except (_requests_lib.exceptions.ConnectionError, _requests_lib.exceptions.Timeout) as e:
+                logger.error(f"Search error (jackett): {e}")
+                raise HTTPException(status_code=502, detail=(
+                    f"Couldn't reach Jackett at {jackett_url}. Check that Jackett is running "
+                    "and the URL in Settings > Indexer (from a Docker container, 127.0.0.1 "
+                    "is the container itself: use the server's IP)."))
+            except JackettHTTPError as e:
+                logger.error(f"Search error (jackett): {e}")
+                if e.status in (401, 403):
+                    raise HTTPException(status_code=400, detail=(
+                        "Jackett rejected the API key. Copy it from the top right of "
+                        "Jackett's page into Settings > Indexer."))
+                raise
         else:
             server = req.server or 'localhost'
             raw = search_index_server(server, req.query)

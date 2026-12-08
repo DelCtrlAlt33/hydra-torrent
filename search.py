@@ -32,6 +32,14 @@ def parse_size_to_bytes(size_str: str) -> int:
 # ----------------------------------------------------------------------
 # Jackett search (pure function, no GUI refs)
 # ----------------------------------------------------------------------
+class JackettHTTPError(Exception):
+    """Jackett answered, but not with 200. Carries the status so the caller
+    can tell a rejected API key from a broken indexer."""
+    def __init__(self, status):
+        super().__init__(f"Jackett returned HTTP {status}")
+        self.status = status
+
+
 def search_jackett(server_url, keyword, api_key):
     """Query a Jackett torznab endpoint. Returns list of result dicts."""
     results = []
@@ -44,7 +52,7 @@ def search_jackett(server_url, keyword, api_key):
 
     resp = requests.get(url, params=params, timeout=60)
     if resp.status_code != 200:
-        raise Exception(f"Jackett returned HTTP {resp.status_code}")
+        raise JackettHTTPError(resp.status_code)
 
     def _parse_item(item):
         """One torznab <item> as a result dict, or None if it has neither a
@@ -153,6 +161,12 @@ def search_jackett(server_url, keyword, api_key):
     # "Search failed".
     skipped = 0
     root = ET.fromstring(resp.content)
+    # Jackett reports API errors as HTTP 200 with an <error> body. A wrong key
+    # used to parse as zero results, so the user just saw "no results".
+    if root.tag == 'error':
+        if root.get('code') == '100':  # "Invalid API Key"
+            raise JackettHTTPError(401)
+        raise Exception(f"Jackett error {root.get('code')}: {root.get('description')}")
     for item in root.findall('.//item'):
         try:
             parsed = _parse_item(item)
