@@ -41,3 +41,9 @@ def test_no_config_file_still_forced(tmp_path, monkeypatch):
     config._cfg_cache['key'] = None
     monkeypatch.setenv('HYDRA_VPN_REQUIRED', '1')
     assert config.load_config() == {'vpn_required': True}
+
+
+def test_status_model_reports_kill_switch():
+    from daemon_models import VPNStatus
+    assert VPNStatus(connected=False).kill_switch is False
+    assert VPNStatus(connected=False, kill_switch=True).model_dump()['kill_switch'] is True

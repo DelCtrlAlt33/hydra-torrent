@@ -13,6 +13,13 @@ where knowing *why* it broke matters as much as knowing that it's fixed now.
 
 ---
 
+## 2026-12-08 - "EXPOSED" shown while the kill switch was protecting everything (v1.4.41; found while recording the kill-switch demo)
+
+- **When the VPN dropped with the kill switch on, the badge said red "EXPOSED (No VPN)".** Nothing was exposed: every transfer was held ("vpn paused") and the session was bound to an address that no longer existed. The badge only knew "VPN connected or not", so it could not tell "no VPN, downloading on the real connection" from "VPN gone, kill switch holding". Seen live in the built-in WireGuard container on LXC 113: tunnel taken down mid-download, badge red while both transfers sat paused.
+  - **Fix:** `/status` now reports `vpn.kill_switch` (the `vpn_required` setting), and with no VPN and the kill switch on the badge is amber "VPN down · downloads paused". Red "EXPOSED (No VPN)" is kept for the case it describes: no VPN and the kill switch off.
+  - **Tests:** `VPNStatus.kill_switch` in `tests/test_env_kill_switch.py`; recorded end to end for the website's kill-switch GIF (amber while down, "Protected" and downloading again after the tunnel returned).
+- **Website and README images replaced** with recordings of v1.4.41: the kill-switch GIF (a real tunnel drop in the built-in WireGuard container), the search GIF, the main screenshot (peer list, map, passport). The VPN badge's exit IP is hidden and peer IPs are masked in all of them.
+
 ## 2026-12-08 - Built-in WireGuard for Docker and Unraid (v1.4.40)
 
 - **Docker users needed a second container (gluetun) for a VPN.** On Unraid that is two containers and network plumbing, and the most-installed torrent apps there are single containers with the VPN inside. The image now brings up its own WireGuard tunnel: drop a provider's `.conf` into `/data/wireguard/` and add `NET_ADMIN`.

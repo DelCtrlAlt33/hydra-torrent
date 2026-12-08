@@ -106,6 +106,9 @@ class VPNStatus(BaseModel):
     vpn_ip: Optional[str] = None
     public_ip: Optional[str] = None  # fetched lazily; may be None
     country_code: Optional[str] = None  # ISO 2-letter, GeoIP on public_ip; None if not resolved yet
+    # Kill switch on: with no VPN, transfers are held, not running on the real
+    # connection. Lets the UI say "VPN down, paused" instead of "EXPOSED".
+    kill_switch: bool = False
 
 
 class DaemonStatus(BaseModel):

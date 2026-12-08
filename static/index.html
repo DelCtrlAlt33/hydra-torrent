@@ -3750,6 +3750,14 @@ async function pollStatus() {
       if (tabsVpnTxt) tabsVpnTxt.innerHTML = html;
       if (statusStripVpn) statusStripVpn.textContent = 'Protected';
       HydraMap.setHome(vpn.country_code);
+    } else if (vpn.kill_switch) {
+      // VPN gone but the kill switch is holding every transfer: nothing is
+      // exposed, so this is a warning, not the red "EXPOSED" alarm.
+      if (tabsBadge) tabsBadge.classList.add('checking');
+      const html = `VPN down<span class="vpn-ip"> · downloads paused</span>`;
+      if (tabsVpnTxt) tabsVpnTxt.innerHTML = html;
+      if (statusStripVpn) statusStripVpn.textContent = 'VPN down';
+      HydraMap.setHome(vpn.country_code);
     } else {
       if (tabsBadge) tabsBadge.classList.add('exposed');
       const html = `EXPOSED<span class="vpn-ip"> (No VPN)</span>`;

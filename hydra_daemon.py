@@ -2581,6 +2581,7 @@ def get_status() -> DaemonStatus:
             vpn_ip=vpn_ip,
             public_ip=_public_ip if vpn_connected else None,
             country_code=home_country_code,
+            kill_switch=bool(load_config().get('vpn_required', False)),
         ),
         total_download_rate=float(ses_status.get('download_rate', 0)),
         total_upload_rate=float(ses_status.get('upload_rate', 0)),
