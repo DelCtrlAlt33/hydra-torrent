@@ -4538,7 +4538,7 @@ function setSummary(key, text, state) {
   const el = document.getElementById('acc-summary-' + key);
   if (!el) return;
   const dot = state ? `<span class="acc-summary-dot ${state}"></span>` : '';
-  el.innerHTML = dot + `<span>${text}</span>`;
+  el.innerHTML = dot + `<span>${escHtml(text)}</span>`;
 }
 
 // Real per-service check, not a separate endpoint - /health already
