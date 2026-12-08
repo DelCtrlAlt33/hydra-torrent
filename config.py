@@ -36,7 +36,7 @@ BASE_DIR = get_base_dir()
 # whatever a stray print statement elsewhere might claim. Bump this as
 # part of cutting each release, alongside the git tag.
 # ----------------------------------------------------------------------
-VERSION = "1.4.39"
+VERSION = "1.4.40"
 REPO_SLUG = "DelCtrlAlt33/hydra-torrent"   # owner/name on GitHub (see updater.py)
 
 # ----------------------------------------------------------------------
@@ -181,6 +181,19 @@ def load_config():
     Plex", and the next save_config() used to write that emptiness back over
     every setting.
     """
+    return _env_overrides(_load_config_file())
+
+
+def _env_overrides(data: dict) -> dict:
+    """HYDRA_VPN_REQUIRED=1 (set by docker-entrypoint.sh when the container
+    brought up its own WireGuard tunnel) keeps the kill switch on whatever the
+    saved setting says: that container exists to download only through it."""
+    if os.environ.get('HYDRA_VPN_REQUIRED') == '1':
+        data['vpn_required'] = True
+    return data
+
+
+def _load_config_file():
     path = CONFIG_FILE
     try:
         st = os.stat(path)
@@ -243,7 +256,9 @@ def save_config_values(values=None, remove=()):
     with atomic_file.lock_for(CONFIG_FILE):
         if not _cfg_cache['key']:
             _keep_unreadable_config()
-        config = load_config()
+        # The file as saved, without environment overrides: a forced setting
+        # must not be written back and outlive the variable that forced it.
+        config = _load_config_file()
         config.update(values or {})
         for key in remove:
             config.pop(key, None)

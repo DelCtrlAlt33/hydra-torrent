@@ -21,6 +21,25 @@ It works with WireGuard, OpenVPN, NordVPN, Mullvad, ProtonVPN, ExpressVPN, PIA, 
 
 No configuration needed in Hydra. Just get your VPN running and Hydra handles the rest.
 
+### Docker and Unraid: built-in WireGuard
+
+The Docker image can bring up its own WireGuard tunnel, so you don't need a separate VPN container.
+
+1. Download a WireGuard config file from your VPN provider (PIA, Mullvad, ProtonVPN, AirVPN, IVPN, or your own WireGuard server).
+2. Put it in the `wireguard` folder of Hydra's data folder: `./data/wireguard/wg0.conf` with the compose file, or `/mnt/user/appdata/hydra-torrent/wireguard/` on Unraid. Any `*.conf` name works.
+3. Give the container the `NET_ADMIN` capability: `cap_add: [NET_ADMIN]` in compose, `--cap-add=NET_ADMIN` with `docker run`, or **Extra Parameters** on Unraid.
+4. Start the container. The log shows `[wireguard] tunnel up: <address> via <server>`.
+
+What it does:
+
+- **Everything goes through the tunnel.** Torrents, tracker lookups, search links and DNS (if the config has a `DNS =` line) all leave through your VPN.
+- **Your LAN stays reachable.** The web UI, and Jackett or Plex on your network, keep working. By default every private range (`10.0.0.0/8`, `172.16.0.0/12`, `192.168.0.0/16`) stays on your network; set `HYDRA_LAN_SUBNETS` to change that.
+- **No tunnel, no Hydra.** If a config is there but the tunnel cannot be set up (bad keys, missing `NET_ADMIN`), the container stops with an error instead of starting on your real connection.
+- **The kill switch is always on.** If the tunnel dies later, traffic has nowhere to go: nothing falls back to your real connection, and downloads pause until it recovers.
+- **IPv6:** if the config has no IPv6 address, IPv6 is blocked rather than allowed around the tunnel.
+
+Reaching other containers by name (for example Jackett at `http://jackett:9117`) needs Docker's own DNS. Set `HYDRA_WG_DNS=docker` to keep it, or use the container's IP address instead. Seeding works better if your provider forwards a port to you: enter it in **Settings > VPN > Listening port**.
+
 ### If Hydra picks the wrong adapter
 
 Hydra recognises a VPN by its adapter name, so a tunnel that only reaches your home network (for example a WireGuard link to your LAN) can be mistaken for your internet VPN. Torrents would then bind to it and find no peers. Tell Hydra to ignore it by adding the adapter name (or part of it) to `hydra_config.json`:

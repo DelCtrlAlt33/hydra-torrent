@@ -29,6 +29,8 @@ docker compose up -d
 
 Or as a one-liner: `docker run -d --name hydra-torrent -p 8765:8765 -p 6001:6001 -p 6001:6001/udp -v "$PWD/data:/data" ghcr.io/delctrlalt33/hydra-torrent:latest`. Images are published for x86-64 and ARM64 (Raspberry Pi 4/5, ARM NAS boxes).
 
+**Built-in VPN:** put your provider's WireGuard config in `./data/wireguard/` and add `--cap-add=NET_ADMIN` (or uncomment `cap_add` in the compose file). Hydra brings up the tunnel itself, routes everything through it, and won't start without it. Details in [docs/vpn.md](docs/vpn.md#docker-and-unraid-built-in-wireguard).
+
 Settings and downloads live in `./data` (finished and in-progress downloads are in `./data/downloads`). The container runs as root, so those files are root-owned: use `sudo` to move or delete them, or run `sudo chown -R $USER ./data` once. If you get a permission error running `docker`, use `sudo docker compose up -d` or add yourself to the `docker` group.
 
 ### Linux (Ubuntu, Debian, LXC, VM)
@@ -100,6 +102,7 @@ Hydra is the short path: one app instead of a torrent client plus Sonarr, Radarr
 | Grab new episodes from RSS | Yes, simple name/season/quality rules | Yes, with full quality profiles |
 | File into Plex/Jellyfin and trigger a scan | Yes | Yes |
 | VPN kill switch built into the client | Yes, bound to the VPN interface | Usually a separate VPN container |
+| VPN built into the Docker image | Yes, drop in a WireGuard config | Separate VPN container (gluetun) |
 | Upgrade an existing file to better quality later | No | Yes |
 | Calendar, missing-episode tracking, metadata | No | Yes |
 | Works with other *arr tools as a download client | No | Yes |

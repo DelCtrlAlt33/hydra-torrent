@@ -13,6 +13,15 @@ where knowing *why* it broke matters as much as knowing that it's fixed now.
 
 ---
 
+## 2026-12-08 - Built-in WireGuard for Docker and Unraid (v1.4.40)
+
+- **Docker users needed a second container (gluetun) for a VPN.** On Unraid that is two containers and network plumbing, and the most-installed torrent apps there are single containers with the VPN inside. The image now brings up its own WireGuard tunnel: drop a provider's `.conf` into `/data/wireguard/` and add `NET_ADMIN`.
+  - **How:** `docker-entrypoint.sh` sets the tunnel up with plain `ip`/`wg`, not wg-quick, which needs the `src_valid_mark` sysctl and iptables that a container usually lacks. The default route goes into `wg0`; the VPN server's address and the LAN (`HYDRA_LAN_SUBNETS`, default all RFC 1918 ranges) stay on the container's own network so the web UI, Jackett and Plex remain reachable (replies to a LAN client would otherwise go into the tunnel). The config's `DNS` servers are routed into the tunnel and written to `/etc/resolv.conf` (`HYDRA_WG_DNS=docker` keeps Docker's resolver for container names). IPv6 without a tunnel address is made unreachable rather than left to bypass the tunnel.
+  - **Fails closed:** with a config present, any setup failure (missing `NET_ADMIN`, bad keys, unresolvable endpoint) exits the container before Hydra starts. `HYDRA_VPN_REQUIRED=1` is then set, and `load_config()` reports the kill switch on whatever the saved setting says; `save_config_values()` reads the raw file so the forced value is never written back.
+  - **Tested on a real container (LXC 113) with a real PIA config:** exit IP was PIA's (not the home address); DNS resolved through PIA's resolver; the web UI answered from the LAN; with the VPN server blackholed, requests by name and by raw IP both failed (no fallback to the real connection) and recovered when it returned; without `NET_ADMIN` the container stopped with the explanation; with no config Hydra started exactly as before.
+  - **Tests:** `tests/test_env_kill_switch.py` (forced on, not forced without the variable, not written back, forced with no config file).
+- **Unraid template:** a description that leads with what Hydra replaces, `--cap-add=NET_ADMIN` in Extra Parameters, and a "LAN subnets" field.
+
 ## 2026-12-08 - Passport map, smaller web header (v1.4.39)
 
 - **New: passport map.** Every country Hydra has traded data with lights up on the swarm map and stays lit, brighter the more data went either way. "passport N countries" sits in the map header; hovering a country shows its flag, when you first traded there, peers, data each way, the fastest peer and which clients people there use. A new country gets "first peer from X" in the activity log.

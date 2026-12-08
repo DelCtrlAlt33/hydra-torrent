@@ -1,5 +1,9 @@
 FROM python:3.12-slim
 
+# wireguard-tools + iproute2: the optional built-in WireGuard tunnel
+# (docker-entrypoint.sh). Without a config in /data/wireguard they are unused.
+RUN apt-get update  && apt-get install -y --no-install-recommends wireguard-tools iproute2  && rm -rf /var/lib/apt/lists/*
+
 WORKDIR /app
 
 COPY requirements-docker.txt requirements.txt
@@ -18,4 +22,4 @@ RUN mkdir -p /data/certs /data/downloads
 
 EXPOSE 8765 6001 6001/udp
 
-CMD ["python3", "hydra_daemon.py"]
+CMD ["/bin/bash", "/app/docker-entrypoint.sh"]

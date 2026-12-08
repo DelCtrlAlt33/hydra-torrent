@@ -25,5 +25,10 @@ services:
       # set one later in Settings -> Web UI password instead.
       # - HYDRA_PASSWORD=change-me
 
-# Want your torrent traffic to go through a VPN? See docs/recommended-setup.md
-# for a complete working example with gluetun.
+# VPN: put your provider's WireGuard config at ./data/wireguard/wg0.conf and
+# uncomment the two lines below under `hydra:`. Hydra then brings up the
+# tunnel itself and will not start without it. See docs/vpn.md.
+#    cap_add:
+#      - NET_ADMIN
+# Prefer a separate VPN container? docs/recommended-setup.md has a working
+# example with gluetun.
