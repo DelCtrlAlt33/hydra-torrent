@@ -5,7 +5,7 @@
   <Registry>https://github.com/DelCtrlAlt33/hydra-torrent/pkgs/container/hydra-torrent</Registry>
   <Network>bridge</Network>
   <Privileged>false</Privileged>
-  <Support>https://github.com/DelCtrlAlt33/hydra-torrent/issues</Support>
+  <Support>https://forums.unraid.net/topic/201557-support-delctrlalt33-hydra-torrent-torrent-client-with-jackett-search-plexjellyfin-filing-and-built-in-wireguard/</Support>
   <Project>https://github.com/DelCtrlAlt33/hydra-torrent</Project>
   <Overview>One container instead of five: a torrent client with Jackett search, RSS auto-download, Plex/Jellyfin filing and built-in WireGuard with a kill switch. No Sonarr, Radarr, qBittorrent or separate VPN container needed. Search a show, it downloads through your VPN, and it appears in Plex.
 
