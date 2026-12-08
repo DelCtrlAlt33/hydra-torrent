@@ -1,0 +1,8 @@
+blank_issues_enabled: true
+contact_links:
+  - name: Question or setup help
+    url: https://github.com/DelCtrlAlt33/hydra-torrent/discussions
+    about: Not sure if it's a bug? Ask in Discussions.
+  - name: Setup guides
+    url: https://github.com/DelCtrlAlt33/hydra-torrent#optional-setup
+    about: VPN, Plex/Jellyfin, Jackett and Docker guides.

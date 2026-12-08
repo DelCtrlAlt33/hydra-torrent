@@ -1,0 +1,27 @@
+name: Feature request
+description: Something Hydra should do.
+labels: [enhancement]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: What are you trying to do?
+      description: The problem or situation, not just the feature. It helps find the best fix.
+      placeholder: "I keep downloading episodes I already have in Plex."
+    validations:
+      required: true
+  - type: textarea
+    id: idea
+    attributes:
+      label: What would help?
+      placeholder: "Mark search results that are already in my library."
+  - type: dropdown
+    id: platform
+    attributes:
+      label: How do you run Hydra?
+      options:
+        - Windows desktop app
+        - Docker / docker compose
+        - Unraid
+        - Linux (install.sh)
+        - Other

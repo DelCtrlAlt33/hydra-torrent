@@ -82,6 +82,8 @@ Your browser will show a certificate warning the first time. That is expected: H
 - Search torrents from the UI (via your own Jackett instance)
 - VPN kill switch: turns on by itself when a VPN is first detected, and pauses every download if the VPN drops
 - Live peer map showing which countries your peers are in (country level, not city)
+- Passport: every country you've traded with lights up, with a card per country (first peer, data each way, which clients people there use)
+- Built-in WireGuard for Docker and Unraid: drop in your provider's config, no separate VPN container
 - Pick which files to download from a torrent
 - Seed ratio limits with auto-remove
 - RSS rules that grab new episodes as they drop
@@ -90,6 +92,8 @@ Your browser will show a certificate warning the first time. That is expected: H
 - Windows system tray app with toast notifications
 
 ![Hydra Torrent - Downloads](screenshots/Downloads.png)
+
+![Passport map](screenshots/Passport.png)
 
 ## Hydra or an *arr stack?
 
