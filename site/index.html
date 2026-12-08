@@ -82,6 +82,7 @@
   .shot { margin:1.6rem 0 0; border:1px solid var(--line-2); border-radius:8px; overflow:hidden; background:#000;
            }
   .shot img { display:block; width:100%; height:auto; }
+  .shot video { display:block; width:100%; height:auto; background:#000; }
   .shot figcaption, .gal figcaption { font:.82rem var(--sans); color:var(--muted); padding:.5rem .8rem; border-top:1px solid var(--line); background:var(--panel); }
 
   /* how it works */
@@ -193,6 +194,13 @@
   <li><h3>Download it</h3><p>Hydra downloads on libtorrent. Bind it to your VPN and every transfer stops in about a second if the tunnel drops.</p></li>
   <li><h3>Watch it</h3><p>Finished downloads are sorted into your Plex or Jellyfin library, and the server is told to scan. You just open Plex.</p></li>
 </ol>
+
+<figure class="shot" id="demo">
+  <video controls muted playsinline preload="metadata" poster="img/demo-poster.jpg" width="1440" height="900" aria-label="Demo: searching for Sintel in Hydra, downloading it, and playing it in Plex">
+    <source src="img/demo.mp4" type="video/mp4">
+  </video>
+  <figcaption>The whole thing in one minute: search, download, and it's in Plex. Sintel &copy; Blender Foundation, sintel.org, CC BY 3.0.</figcaption>
+</figure>
 
 <h2>What it does</h2>
 <div class="grid">
