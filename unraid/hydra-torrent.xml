@@ -16,6 +16,8 @@ The web UI uses a self-signed certificate: accept the warning once. Set a passwo
   <WebUI>https://[IP]:[PORT:8765]/ui</WebUI>
   <TemplateURL>https://raw.githubusercontent.com/DelCtrlAlt33/hydra-torrent/main/unraid/hydra-torrent.xml</TemplateURL>
   <Icon>https://raw.githubusercontent.com/DelCtrlAlt33/hydra-torrent/main/static/logo.png</Icon>
+  <Screenshot>https://raw.githubusercontent.com/DelCtrlAlt33/hydra-torrent/main/screenshots/Downloads.png</Screenshot>
+  <Screenshot>https://raw.githubusercontent.com/DelCtrlAlt33/hydra-torrent/main/screenshots/Passport.png</Screenshot>
   <ExtraParams>--restart unless-stopped --cap-add=NET_ADMIN</ExtraParams>
   <Config Name="Web UI" Target="8765" Default="8765" Mode="tcp" Description="Web UI (HTTPS, self-signed)." Type="Port" Display="always" Required="true" Mask="false">8765</Config>
   <Config Name="BitTorrent TCP" Target="6001" Default="6001" Mode="tcp" Description="Incoming peer connections." Type="Port" Display="always" Required="true" Mask="false">6001</Config>

@@ -1,0 +1,10 @@
+<?xml version="1.0"?>
+<CommunityApplications>
+  <Profile>Hydra Torrent: a torrent client built for your media server. One container instead of qBittorrent, Sonarr, Radarr and a VPN container: it searches through your Jackett, picks up new episodes with RSS rules, files finished downloads into Plex or Jellyfin, and has built-in WireGuard with a kill switch.
+
+Template: unraid/hydra-torrent.xml. Support: GitHub issues at https://github.com/DelCtrlAlt33/hydra-torrent/issues</Profile>
+  <Icon>https://raw.githubusercontent.com/DelCtrlAlt33/hydra-torrent/main/static/logo.png</Icon>
+  <WebPage>https://delctrlalt33.github.io/hydra-torrent/</WebPage>
+  <Photo>https://raw.githubusercontent.com/DelCtrlAlt33/hydra-torrent/main/screenshots/Downloads.png</Photo>
+  <Photo>https://raw.githubusercontent.com/DelCtrlAlt33/hydra-torrent/main/screenshots/Passport.png</Photo>
+</CommunityApplications>
