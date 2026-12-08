@@ -537,3 +537,22 @@ def test_move_to_plex_avoids_overwriting_existing_file_at_destination(organizer,
     assert os.path.exists(existing)
     with open(existing, "rb") as f:
         assert f.read() == b"already there"  # original untouched
+
+
+def test_organize_movie_strips_group_prefix_named_by_the_torrent(organizer):
+    # Seen live: the file inside "...Sintel.2010.1080p.WEB.H264-CLASSiCALHD"
+    # was "classicalhd-sintel.2010.en-1080p.mkv" and got filed as
+    # "classicalhd-sintel (2010)", which Plex could not match.
+    dest = organizer.organize_movie("classicalhd-sintel.2010.en-1080p.mkv", source_path="/tmp/src",
+                                    torrent_name="www.UIndex.org    -    Sintel.2010.1080p.WEB.H264-CLASSiCALHD")
+    assert os.path.basename(os.path.dirname(dest)) == "sintel (2010)"
+    assert os.path.basename(dest) == "classicalhd-sintel.2010.en-1080p.mkv"  # the file itself is not renamed
+
+
+def test_organize_movie_keeps_hyphenated_titles(organizer):
+    for filename, torrent in (("Spider-Man.2002.1080p.BluRay.mkv", "Spider-Man.2002.1080p.BluRay.x264-SPARKS"),
+                              ("X-Men.2000.720p.mkv", "X-Men (2000) 720p"),
+                              ("spider-man.2002.mkv", None)):
+        dest = organizer.organize_movie(filename, source_path="/tmp/src", torrent_name=torrent)
+        folder = os.path.basename(os.path.dirname(dest))
+        assert folder.lower().startswith(filename.split('.')[0].lower()), folder

@@ -188,24 +188,39 @@ class MediaOrganizer:
         os.makedirs(season_dir, exist_ok=True)
         return os.path.join(season_dir, filename)
 
-    def organize_movie(self, filename, source_path):
+    @staticmethod
+    def _strip_group_prefix(filename, torrent_name):
+        """Drop a release-group name put in front of the file name
+        ("classicalhd-sintel.2010.mkv") when the torrent's own name ends with
+        that same group ("...H264-CLASSiCALHD"). Only then: a hyphen at the
+        start is otherwise part of the title (Spider-Man, X-Men)."""
+        m = re.match(r'([A-Za-z0-9]+)-(?=\w)', filename)
+        if not m or not torrent_name:
+            return filename
+        group = m.group(1)
+        if re.search(r'-' + re.escape(group) + r'\s*$', torrent_name.strip(), re.IGNORECASE):
+            return filename[m.end():]
+        return filename
+
+    def organize_movie(self, filename, source_path, torrent_name=None):
         """
         Organize movie into proper directory structure.
         Format: Movies/Movie Name (Year)/filename.mkv
         Returns: destination path
         """
-        year_match = re.search(r'\b(19|20)\d{2}\b', filename)
+        title_source = self._strip_group_prefix(filename, torrent_name)
+        year_match = re.search(r'\b(19|20)\d{2}\b', title_source)
         year = year_match.group(0) if year_match else None
 
         # Everything before the year or first quality tag is the movie name
         name_match = re.match(
             r'(.+?)(?:[.\s_])(19|20)\d{2}|(.+?)(?:[.\s_])(2160p|1080p|720p|480p|BluRay|WEB-?DL|WEBRip|HDTV)',
-            filename, re.IGNORECASE,
+            title_source, re.IGNORECASE,
         )
         if name_match:
             raw = name_match.group(1) or name_match.group(3)
         else:
-            raw = os.path.splitext(filename)[0]
+            raw = os.path.splitext(title_source)[0]
 
         movie_name = re.sub(r'[._]+', ' ', raw)
         movie_name = re.sub(r'\s+', ' ', movie_name).strip()
@@ -279,7 +294,7 @@ class MediaOrganizer:
             if media_type == 'tv':
                 dest_path = self.organize_tv_show(filename, source_path, torrent_name)
             else:
-                dest_path = self.organize_movie(filename, source_path)
+                dest_path = self.organize_movie(filename, source_path, torrent_name)
 
             logger.info(f"Moving '{filename}' → {dest_path}")
 

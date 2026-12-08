@@ -13,6 +13,12 @@ where knowing *why* it broke matters as much as knowing that it's fixed now.
 
 ---
 
+## 2026-12-08 - Release-group name filed as part of a movie's title (unreleased; found while preparing the demo video)
+
+- **A movie whose file starts with its release group was filed under the group's name.** The file inside `...Sintel.2010.1080p.WEB.H264-CLASSiCALHD` is `classicalhd-sintel.2010.en-1080p.mkv`, and Hydra filed it as `classicalhd-sintel (2010)`, which Plex could not match (it showed as "Classicalhd Sintel" with no metadata). `organize_movie()` only looked at the file name and took everything before the year as the title.
+  - **Fix:** `move_to_plex` now passes the torrent's name to `organize_movie()`, and a leading `word-` is dropped from the title only when the torrent's name ends with `-word` (the same group). A hyphen at the start is otherwise part of the title, so *Spider-Man* and *X-Men* are unchanged. The file itself is not renamed.
+  - **Tests:** two in `tests/test_media_organizer.py` (the real Sintel case; Spider-Man and X-Men with and without a torrent name).
+
 ## 2026-12-08 - "EXPOSED" shown while the kill switch was protecting everything (v1.4.41; found while recording the kill-switch demo)
 
 - **When the VPN dropped with the kill switch on, the badge said red "EXPOSED (No VPN)".** Nothing was exposed: every transfer was held ("vpn paused") and the session was bound to an address that no longer existed. The badge only knew "VPN connected or not", so it could not tell "no VPN, downloading on the real connection" from "VPN gone, kill switch holding". Seen live in the built-in WireGuard container on LXC 113: tunnel taken down mid-download, badge red while both transfers sat paused.
