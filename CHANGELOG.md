@@ -13,6 +13,11 @@ where knowing *why* it broke matters as much as knowing that it's fixed now.
 
 ---
 
+## 2026-12-08 - Hidden map spilled out of its box, transfer columns out of line (v1.4.38; both reported from LXC 108 the day v1.4.37 went out)
+
+- **With the map hidden, the "HYDRA://PULSE" line hung out below its box.** `.map-panel.collapsed` used `flex: 0` (a 0 basis). That was harmless while the page could grow to fit, but v1.4.37 pins the Transfers tab to the window height so the map can fill what the list leaves, and from then on the 0 basis was taken literally: the box shrank to its padding and the header overflowed it. Now `flex: 0 0 auto`, its natural height.
+- **Columns did not line up between rows.** The action buttons sat in a box only as wide as its buttons, so a seeding row (remove only) moved every value about 26px right of the same value on a downloading row (pause and remove). The button area in `#transfers-list` is now always two buttons wide, right-aligned, and the percent and size columns are a little wider so "100%" and "221.3 MB" fit. Auto-DL rows (three buttons) are unchanged. Also "1 peers" now reads "1 peer", in both the first render and the live update.
+
 ## 2026-12-05 - Deep review: half-written state files, movies filed as TV, map hitting the rate limit, false "finished", a bigger map (v1.4.37; found by reading the codebase, plus bugs the live test turned up)
 
 - **A crash or two saves at once could wipe settings or the transfer list.** Every state file (`hydra_config.json`, `transfers.json`, `rss_rules.json`, `resume_data.json`) was written in place: `open(path, 'w')` empties the file before the new contents go in, and the daemon, the desktop app and the tray each wrote the config from their own copy.
