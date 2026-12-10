@@ -23,6 +23,7 @@ GeoLite2-Country.mmdb
 *.png
 *.jpg
 !static/logo.png
+!static/logo-round.png
 !screenshots/*.png
 
 # Build/install artifacts

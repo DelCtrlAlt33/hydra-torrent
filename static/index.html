@@ -240,6 +240,14 @@
 
     .header-rates b { color: var(--text); }
 
+    /* Speeds: quiet next to the VPN badge (normal weight, muted numbers,
+       accent arrows) and fixed-width, so the badge is what draws the eye
+       and the numbers change in place instead of nudging the row. */
+    .header-rates, .titlebar-rates { display: inline-flex; gap: 10px; font-variant-numeric: tabular-nums; }
+    .rate { display: inline-flex; justify-content: flex-end; align-items: baseline; gap: 2px; min-width: 8.5ch; white-space: nowrap; }
+    .rate b { font-weight: 400; color: var(--muted); }
+    .rate i { font-style: normal; color: var(--accent-dim); }
+
     .spacer { flex: 1; }
 
     .vpn-badge {
@@ -438,7 +446,11 @@
       transition: border-color 0.15s;
       overflow: hidden;
     }
-    .tx-item:hover { border-color: var(--accent-dim); }
+    /* Outlined while its details are open. The hover outline is for mice
+       only: a phone keeps the last tapped thing "hovered", so the outline
+       stayed after the card was collapsed again. */
+    .tx-item:has(> .tx-row.expanded) { border-color: var(--accent-dim); }
+    @media (hover: hover) { .tx-item:hover { border-color: var(--accent-dim); } }
 
     .tx-row {
       display: flex;
@@ -503,6 +515,9 @@
        pause button) keeps every column in line with a downloading row. */
     .tx-actions { display: flex; gap: 4px; flex-shrink: 0; }
     #transfers-list .tx-actions { width: 48px; justify-content: flex-end; }
+    /* Groups the stats for the phone layout; on desktop it is invisible
+       and each stat is its own column of the row as before. */
+    .tx-stats { display: contents; }
     .tx-icon-btn {
       width: 22px; height: 22px;
       display: flex; align-items: center; justify-content: center;
@@ -517,17 +532,20 @@
     .tx-icon-btn:hover { color: var(--text); border-color: var(--accent-dim); }
     .tx-icon-btn.danger:hover { color: var(--red); border-color: var(--red); }
 
-    .tx-plex {
+    /* Where a finished download went: a tag on the row, same width on
+       every row (empty when nothing moved) so the columns stay aligned.
+       The full path is its tooltip and the first line of the details. */
+    .tx-lib {
       font-size: 11px;
       color: var(--green);
-      padding: 0 12px 8px 34px;
-      display: flex;
-      align-items: center;
-      gap: 4px;
+      flex-shrink: 0;
+      width: 66px;
+      text-align: right;
+      white-space: nowrap;
     }
-    .tx-plex::before { content: "→ Plex:"; color: var(--muted); }
-    .tx-moved { font-size: 11px; color: var(--text); padding: 0 12px 8px 34px; display: flex; align-items: center; gap: 4px; }
-    .tx-moved::before { content: "→ Moved:"; color: var(--muted); }
+    .tx-lib.moved { color: var(--muted); }
+    .tx-dest { font-size: 11px; color: var(--text); margin-bottom: 10px; overflow-wrap: anywhere; }
+    .tx-dest span { color: var(--muted); }
 
     .tx-detail {
       border-top: 1px solid var(--border);
@@ -735,7 +753,7 @@
        still clickable. */
     .results-table tbody tr { cursor: default; user-select: none; }
     .results-table tr:last-child td { border-bottom: none; }
-    .results-table tr:hover td { background: var(--bar-bg); }
+    @media (hover: hover) { .results-table tr:hover td { background: var(--bar-bg); } }
     /* Selection is a UI interaction state (theme accent), not a semantic
        status color, so unlike the health dots this one does follow the
        theme. A whole-row accent tint reads as "selected" at a glance,
@@ -1269,7 +1287,8 @@
       overflow: hidden;
       transition: max-height 0.22s ease;
     }
-    .acc-item.open .acc-body { max-height: 700px; }
+    /* Open sections have no height cap (see toggleAcc). */
+    .acc-item.open .acc-body { max-height: none; }
     .acc-body-inner {
       padding: 4px 20px 20px 44px;
       display: grid;
@@ -1729,6 +1748,13 @@
       .vpn-ip { display: none; }
       .vpn-dot { width: 8px; height: 8px; }
 
+      /* Top bar: logo on the left and speeds + VPN badge on the right of
+         one line, then the tabs as a full-width second line. */
+      header { row-gap: 0; padding-top: 6px; }
+      header .top-right { margin-left: auto; margin-right: 0; gap: 8px; flex-shrink: 0; }
+      header .header-rates { margin-left: 0; gap: 6px; }
+      .rate { min-width: 7.5ch; }
+
       /* Tabs: 4 equal-width columns filling full row */
       .tabs { padding: 0; }
       header { flex-wrap: wrap; height: auto; padding-bottom: 0; }
@@ -1744,6 +1770,120 @@
       .search-row { flex-wrap: wrap; }
       .search-row input { flex-basis: 100%; min-width: 0; }
 
+      /* Map header: it never wraps on desktop, which on a phone pushed the
+         whole page wider than the screen. First line: name, passport and
+         the hide button; second line: the live status, shortened with
+         "..." if it is still too long. */
+      .map-head { flex-wrap: wrap; row-gap: 4px; }
+      .map-head .status-sep { display: none; }
+      .map-passport { order: 1; margin: 0 0 0 12px; }
+      .map-head .status-strip-spacer { order: 2; }
+      .map-head .map-toggle-btn { order: 3; flex-shrink: 0; }
+      #map-panel-label { order: 4; flex-basis: 100%; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+
+      /* Activity log: floating over the map it was capped at 60% of a
+         phone's width, which crushed the message into the right edge.
+         On a phone it sits full width under the map instead. */
+      .map-body-row { flex-direction: column; }
+      .ticker-col { position: static; width: auto; max-width: none; margin-top: 8px; }
+
+      /* The map keeps its own size on a phone. On desktop it takes
+         whatever height the window leaves, so opening the log under it
+         shrank it. Here it is a fixed 2:1 box (the map's real shape),
+         opening the log makes the panel taller instead, and the page
+         scrolls normally rather than pinning to the screen height. */
+      body:has(#pane-transfers.active) { height: auto; }
+      .map-panel, .map-panel.idle:not(.collapsed) { flex: 0 0 auto; min-height: 0; }
+      .map-canvas-wrap { flex: none; aspect-ratio: 2 / 1; }
+      #transfers-list { overflow-y: visible; }
+
+      /* Transfer rows: the desktop columns are wider than a phone, which
+         squeezed the name to nothing. Name + buttons on the first line,
+         the stats underneath. */
+      #transfers-list .tx-row {
+        flex-wrap: wrap;
+        height: auto;
+        padding: 8px 10px 9px;
+        column-gap: 8px;
+        row-gap: 3px;
+      }
+      #transfers-list .tx-name { flex: 1 1 0; }
+      #transfers-list .tx-actions { order: 1; width: auto; }
+      /* The stats line never wraps, so a wider speed can't push the
+         "Moved" tag onto a line of its own: the status word shortens
+         first instead. Zero speeds ("-") are hidden to save room. */
+      #transfers-list .tx-stats {
+        display: flex;
+        order: 3;
+        flex-basis: 100%;
+        min-width: 0;
+        gap: 12px;
+        padding-left: 34px;
+        white-space: nowrap;
+        overflow: hidden;
+      }
+      #transfers-list .tx-stat { width: auto; text-align: left; flex-shrink: 0; }
+      #transfers-list .tx-stat.eta,
+      #transfers-list .tx-stat.speed { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+      #transfers-list .tx-stat.eta { flex-shrink: 4; }
+      #transfers-list .tx-stat.speed { flex-shrink: 1; }
+      #transfers-list .tx-stat.peers,
+      #transfers-list .tx-stat.speed.idle { display: none; }
+      #transfers-list .tx-lib { width: auto; text-align: left; flex-shrink: 0; }
+      #transfers-list .tx-lib:empty { display: none; }
+
+      /* Two themes per row: one per row made a very long list. */
+      .theme-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+
+      /* Search results: the four table columns don't fit a phone, so size,
+         seeders and indexer were off the right edge. Each result is a
+         card instead: name (up to two lines), then size, seeds, indexer.
+         The header stays as the sort buttons. */
+      .results-table, .results-table thead, .results-table tbody { display: block; }
+      .results-table thead tr { display: flex; border-bottom: 1px solid var(--border); }
+      .results-table th { border-bottom: none; }
+      .results-table th:last-child { display: none; }
+      .results-table tbody tr {
+        display: grid;
+        grid-template-columns: auto auto minmax(0, 1fr);
+        column-gap: 16px;
+        row-gap: 4px;
+        padding: 9px 12px;
+        border-bottom: 1px solid var(--bar-bg);
+      }
+      .results-table tbody tr:last-child { border-bottom: none; }
+      .results-table td, .results-table tr:hover td,
+      .results-table tbody tr.selected td,
+      .results-table tbody tr.selected:hover td { padding: 0; border: none; background: none; box-shadow: none; }
+      .results-table td:first-child { grid-column: 1 / -1; }
+      .results-table td.num, .results-table td.result-indexer { font-size: 11px; color: var(--muted); }
+      .results-table td.result-indexer { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+      .results-table tbody tr.selected {
+        background: color-mix(in srgb, var(--accent) 16%, var(--bar-bg));
+        box-shadow: inset 3px 0 0 var(--accent);
+      }
+      .result-name-cell { align-items: flex-start; flex-wrap: wrap; row-gap: 3px; }
+      .result-name {
+        max-width: none;
+        white-space: normal;
+        overflow-wrap: anywhere;
+        display: -webkit-box;
+        -webkit-line-clamp: 2;
+        -webkit-box-orient: vertical;
+      }
+    }
+
+    @media (max-width: 480px) {
+      .header-version { display: none; }
+      .vpn-badge { font-size: 11px; }
+    }
+
+    @media (max-width: 360px) {
+      /* Very narrow phones: the icon alone is enough branding, and the
+         passport count gives way to the hide button. */
+      .map-passport { display: none; }
+      .logo { font-size: 0; }
+      .logo-icon { margin-right: 0; }
     }
   </style>
 </head>
@@ -1751,7 +1891,7 @@
 
 <!-- Custom title bar for frameless pywebview window -->
 <div class="titlebar pywebview-drag-region">
-  <img class="titlebar-icon" src="/static/logo.png" alt="Hydra">
+  <img class="titlebar-icon" src="/static/logo-round.png" alt="Hydra">
   <span class="titlebar-title">Hydra Torrent <span id="app-version" style="opacity:0.4;font-size:11px;font-weight:400;"></span></span>
   <a class="titlebar-update-badge" id="titlebar-update-badge" href="#" target="_blank" rel="noopener" title="A newer version is available on GitHub"></a>
   <div class="titlebar-rates" id="titlebar-rates"></div>
@@ -1773,7 +1913,7 @@
 <!-- Header                                                                   -->
 <!-- ═══════════════════════════════════════════════════════════════════════ -->
 <header>
-  <div class="logo"><img class="logo-icon" src="/static/logo.png" alt="">Hydra Torrent</div>
+  <div class="logo"><img class="logo-icon" src="/static/logo-round.png" alt="">Hydra Torrent</div>
   <span class="header-version" id="header-app-version"></span>
   <a class="update-badge" id="update-badge" href="#" target="_blank" rel="noopener" title="A newer version is available on GitHub"></a>
   <div class="spacer"></div>
@@ -2397,13 +2537,113 @@ const THEMES = {
     '--green':'#5294e2','--red':'#e06c75','--orange':'#e5c07b','--blue':'#5294e2','--yellow':'#e5c07b',
     '--text':'#c8ccd4','--muted':'#636d83','--bar-bg':'#232530','--input-bg':'#1c1e26',
   },
+
+  // Loud themes: fluoro colours with a voice, not tasteful greys.
+  acid_rave: {
+    name: 'Acid Rave', desc: 'Warehouse, 3am, strobes on',
+    '--bg':'#0a0a00','--card':'#141400','--border':'#3a3a00','--accent':'#e5ff00','--accent-dim':'#9fb000','--map-peer':'#00f0ff',
+    '--green':'#e5ff00','--red':'#ff2e63','--orange':'#ff9500','--blue':'#00f0ff','--yellow':'#e5ff00',
+    '--text':'#f6ffb8','--muted':'#a8b54a','--bar-bg':'#1f1f05','--input-bg':'#0a0a00',
+    '--btn-text':'#000',
+    '--map-land':'#ff00aa','--map-boost':'1.5',
+  },
+  hot_pink_riot: {
+    name: 'Hot Pink Riot', desc: 'Loud, proud and pink',
+    '--bg':'#1a0010','--card':'#2b001b','--border':'#5c003d','--accent':'#ff1f8f','--accent-dim':'#c4156d','--map-peer':'#fff200',
+    '--green':'#fff200','--red':'#ff3b3b','--orange':'#ff8a00','--blue':'#ff6ec7','--yellow':'#fff200',
+    '--text':'#ffd9ee','--muted':'#d07aa8','--bar-bg':'#3d0027','--input-bg':'#1a0010',
+    '--btn-text':'#000',
+    '--map-land':'#ff1f8f','--map-boost':'1.7','--map-home':'#ffffff',
+  },
+  blacklight: {
+    name: 'Blacklight', desc: 'Everything glows',
+    '--bg':'#0b0014','--card':'#16002b','--border':'#3a0070','--accent':'#c026ff','--accent-dim':'#8a1cc0','--map-peer':'#39ff14',
+    '--green':'#39ff14','--red':'#ff2079','--orange':'#ff9f1c','--blue':'#00e5ff','--yellow':'#f9f871',
+    '--text':'#efe0ff','--muted':'#a689d1','--bar-bg':'#230045','--input-bg':'#0b0014',
+    '--btn-text':'#fff',
+    '--map-land':'#c026ff','--map-boost':'1.7','--map-home':'#00e5ff',
+  },
+  molten: {
+    name: 'Molten', desc: 'Straight out of the volcano',
+    '--bg':'#140300','--card':'#250800','--border':'#5a1600','--accent':'#ff4d00','--accent-dim':'#c23a00','--map-peer':'#ffe600',
+    '--green':'#ffe600','--red':'#ff1a1a','--orange':'#ff7a00','--blue':'#ffb000','--yellow':'#ffe600',
+    '--text':'#ffe3d1','--muted':'#cc8a63','--bar-bg':'#361000','--input-bg':'#140300',
+    '--btn-text':'#000',
+    '--map-land':'#ff4d00','--map-boost':'1.8','--map-home':'#ffffff',
+  },
+  miami_nights: {
+    name: 'Miami Nights', desc: 'Pastel suits, neon signs',
+    '--bg':'#03141c','--card':'#06222f','--border':'#0c4560','--accent':'#ff3ea5','--accent-dim':'#c42f7e','--map-peer':'#ff3ea5',
+    '--green':'#00f5d4','--red':'#ff4d6d','--orange':'#ffb347','--blue':'#00f5d4','--yellow':'#fee440',
+    '--text':'#e3fbff','--muted':'#78b9cc','--bar-bg':'#0a2f42','--input-bg':'#03141c',
+    '--btn-text':'#000',
+    '--map-land':'#00f5d4','--map-boost':'1.4',
+  },
+  arcade: {
+    name: 'Arcade', desc: 'Insert coin',
+    '--bg':'#000014','--card':'#0a0a33','--border':'#26266e','--accent':'#ffe600','--accent-dim':'#b8a600','--map-peer':'#ff0044',
+    '--green':'#00ff66','--red':'#ff0044','--orange':'#ff8c00','--blue':'#00d4ff','--yellow':'#ffe600',
+    '--text':'#ffffff','--muted':'#9494d6','--bar-bg':'#161650','--input-bg':'#000014',
+    '--btn-text':'#000',
+    '--map-land':'#3b3bff','--map-boost':'1.7',
+  },
+  sugar_rush: {
+    name: 'Sugar Rush', desc: 'Bubblegum and sour candy',
+    '--bg':'#1a0b1e','--card':'#2a1230','--border':'#552560','--accent':'#ff8fd8','--accent-dim':'#c96aaa','--map-peer':'#ffe14d',
+    '--green':'#3dffd0','--red':'#ff5c8a','--orange':'#ffb15c','--blue':'#7ad7ff','--yellow':'#ffe14d',
+    '--text':'#fff0fb','--muted':'#d0a3c8','--bar-bg':'#3d1a45','--input-bg':'#1a0b1e',
+    '--btn-text':'#1a0b1e',
+    '--map-land':'#3dffd0','--map-boost':'1.4',
+  },
+  kill_switch: {
+    name: 'Kill Switch', desc: 'Pull the plug',
+    '--bg':'#0d0002','--card':'#1a0006','--border':'#4d0012','--accent':'#ff0033','--accent-dim':'#b30024','--map-peer':'#00ffff',
+    '--green':'#ff0033','--red':'#ff0033','--orange':'#ff6a00','--blue':'#00ffff','--yellow':'#ffffff',
+    '--text':'#ffe5ea','--muted':'#c46b7d','--bar-bg':'#2b000b','--input-bg':'#0d0002',
+    '--btn-text':'#000',
+    '--map-land':'#ff0033','--map-boost':'1.8','--map-home':'#ffffff',
+  },
+  glitch: {
+    name: 'Glitch', desc: 'Corrupted signal',
+    '--bg':'#08000d','--card':'#12001c','--border':'#40005c','--accent':'#ff00ff','--accent-dim':'#b300b3','--map-peer':'#00ffff',
+    '--green':'#00ffff','--red':'#ff0055','--orange':'#ff9900','--blue':'#00ffff','--yellow':'#fff000',
+    '--text':'#ffe6ff','--muted':'#b875c4','--bar-bg':'#24003a','--input-bg':'#08000d',
+    '--btn-text':'#000',
+    '--map-land':'#fff000','--map-boost':'2.2',
+  },
+  black_ice: {
+    name: 'Black ICE', desc: 'Lethal countermeasures',
+    '--bg':'#000000','--card':'#00121a','--border':'#003b52','--accent':'#00f0ff','--accent-dim':'#0099b3','--map-peer':'#ff0033',
+    '--green':'#00f0ff','--red':'#ff0033','--orange':'#ff6a00','--blue':'#00f0ff','--yellow':'#e6fdff',
+    '--text':'#dffcff','--muted':'#5fa8b8','--bar-bg':'#001c29','--input-bg':'#000000',
+    '--btn-text':'#000',
+    '--map-land':'#00f0ff','--map-boost':'1.7','--map-home':'#ffffff',
+  },
+  high_voltage: {
+    name: 'High Voltage', desc: 'Do not touch',
+    '--bg':'#00040f','--card':'#000c26','--border':'#00267a','--accent':'#fff000','--accent-dim':'#b3a800','--map-peer':'#ff00aa',
+    '--green':'#fff000','--red':'#ff1a40','--orange':'#ff8800','--blue':'#0066ff','--yellow':'#fff000',
+    '--text':'#f2f6ff','--muted':'#7a92cc','--bar-bg':'#001440','--input-bg':'#00040f',
+    '--btn-text':'#000',
+    '--map-land':'#0066ff','--map-boost':'1.9',
+  },
+  biohazard: {
+    name: 'Biohazard', desc: 'Containment breached',
+    '--bg':'#030a00','--card':'#081600','--border':'#244d00','--accent':'#a6ff00','--accent-dim':'#6fb300','--map-peer':'#fff000',
+    '--green':'#a6ff00','--red':'#ff0066','--orange':'#ffaa00','--blue':'#00ffaa','--yellow':'#fff000',
+    '--text':'#ecffcc','--muted':'#8bb35c','--bar-bg':'#102600','--input-bg':'#030a00',
+    '--btn-text':'#000',
+    '--map-land':'#ff00cc','--map-boost':'1.6',
+  },
 };
 
 function applyTheme(key) {
   const t = THEMES[key];
   if (!t) return;
   const root = document.documentElement;
-  root.style.removeProperty('--btn-text');
+  // Optional per-theme properties: clear them so the next theme doesn't
+  // inherit them.
+  for (const prop of ['--btn-text', '--map-land', '--map-boost', '--map-home']) root.style.removeProperty(prop);
   for (const [prop, val] of Object.entries(t)) {
     if (prop.startsWith('--')) root.style.setProperty(prop, val);
   }
@@ -2430,8 +2670,8 @@ function renderThemeGrid() {
         <div style="background:${t['--bg']}"></div>
         <div style="background:${t['--card']}"></div>
         <div style="background:${t['--accent']}"></div>
-        <div style="background:${t['--green']}"></div>
-        <div style="background:${t['--red']}"></div>
+        <div style="background:${t['--map-land'] || t['--green']}"></div>
+        <div style="background:${t['--map-land'] ? t['--map-peer'] : t['--red']}"></div>
       </div>
       <div class="theme-name">${t.name}</div>
       <div class="theme-desc">${t.desc}</div>
@@ -2553,13 +2793,28 @@ function _buildRowBody(t) {
   // fell back to the general downloads folder (no library configured,
   // or its path didn't exist) still shows where it actually went, just
   // honestly labeled instead of falsely claiming "Plex".
-  const plexHtml = t.plex_path
-    ? (t.moved_to_plex
-        ? `<div class="tx-plex">${escHtml(t.plex_path)}</div>`
-        : `<div class="tx-moved">${escHtml(t.plex_path)}</div>`)
-    : '';
+  // Shown as a small "Moved" tag on the row, with the full path on hover
+  // and in the row's details. Green when it went into the Plex/Jellyfin
+  // library, muted when it went anywhere else. Not "Plex": Jellyfin users
+  // get the same move, and Hydra asks the server to scan but doesn't
+  // confirm it.
+  const lib = _libInfo(t);
 
-  return { stateCls, fill, pct, dlSpeed, ulSpeed, statusWord, peers, sizeStr, actions, plexHtml };
+  return { stateCls, fill, pct, dlSpeed, ulSpeed, statusWord, peers, sizeStr, actions, lib };
+}
+
+function _libInfo(t) {
+  if (!t.plex_path) return { cls: 'tx-lib', label: '', title: '', destLabel: '' };
+  return t.moved_to_plex
+    ? { cls: 'tx-lib', label: '✓ Moved', title: 'Moved to ' + t.plex_path, destLabel: 'Moved to' }
+    : { cls: 'tx-lib moved', label: '✓ Moved', title: 'Moved to ' + t.plex_path, destLabel: 'Moved to' };
+}
+
+function _destHtml(t) {
+  const lib = _libInfo(t);
+  return lib.destLabel
+    ? `<div class="tx-dest"><span>${lib.destLabel}:</span> ${escHtml(t.plex_path)}</div>`
+    : '';
 }
 
 function buildCard(t) {
@@ -2572,14 +2827,17 @@ function buildCard(t) {
         <span class="tx-chev">&#9654;</span>
         <span class="tx-dot"></span>
         <span class="tx-name" title="${nameEsc}">${nameEsc}</span>
-        <span class="tx-stat pct">${fmtPct(b.pct)}</span>
-        <span class="tx-stat speed">${b.dlSpeed !== '-' ? b.dlSpeed + '&#8595;' : '-'}</span>
-        <span class="tx-stat speed">${b.ulSpeed !== '-' ? b.ulSpeed + '&#8593;' : '-'}</span>
-        <span class="tx-stat eta">${escHtml(b.statusWord)}</span>
-        <span class="tx-stat peers">${b.peers} peer${b.peers === '1' ? '' : 's'}</span>
-        <span class="tx-stat size">${b.sizeStr}</span>
+        <span class="tx-stats">
+          <span class="tx-stat pct">${fmtPct(b.pct)}</span>
+          <span class="tx-stat speed${b.dlSpeed === '-' ? ' idle' : ''}">${b.dlSpeed !== '-' ? b.dlSpeed + '&#8595;' : '-'}</span>
+          <span class="tx-stat speed${b.ulSpeed === '-' ? ' idle' : ''}">${b.ulSpeed !== '-' ? b.ulSpeed + '&#8593;' : '-'}</span>
+          <span class="tx-stat eta">${escHtml(b.statusWord)}</span>
+          <span class="tx-stat peers">${b.peers} peer${b.peers === '1' ? '' : 's'}</span>
+          <span class="tx-stat size">${b.sizeStr}</span>
+          <span class="${b.lib.cls}" title="${escHtml(b.lib.title)}">${b.lib.label}</span>
+        </span>
         <span class="tx-actions" onclick="event.stopPropagation()">${b.actions}</span>
-      </div>${b.plexHtml}
+      </div>
     </div>`;
 }
 
@@ -2602,8 +2860,8 @@ function _patchCard(itemEl, t) {
 
   const stats = row.querySelectorAll('.tx-stat');
   if (stats[0]) stats[0].textContent = fmtPct(b.pct);
-  if (stats[1]) stats[1].innerHTML = b.dlSpeed !== '-' ? b.dlSpeed + '&#8595;' : '-';
-  if (stats[2]) stats[2].innerHTML = b.ulSpeed !== '-' ? b.ulSpeed + '&#8593;' : '-';
+  if (stats[1]) { stats[1].innerHTML = b.dlSpeed !== '-' ? b.dlSpeed + '&#8595;' : '-'; stats[1].classList.toggle('idle', b.dlSpeed === '-'); }
+  if (stats[2]) { stats[2].innerHTML = b.ulSpeed !== '-' ? b.ulSpeed + '&#8593;' : '-'; stats[2].classList.toggle('idle', b.ulSpeed === '-'); }
   if (stats[3]) stats[3].textContent = b.statusWord;
   if (stats[4]) stats[4].textContent = b.peers + (b.peers === '1' ? ' peer' : ' peers');
   if (stats[5]) stats[5].textContent = b.sizeStr;
@@ -2611,22 +2869,20 @@ function _patchCard(itemEl, t) {
   const actionsEl = row.querySelector('.tx-actions');
   if (actionsEl) actionsEl.innerHTML = b.actions;
 
-  // Same distinction as buildCard()'s plexHtml: moved_to_plex is only
-  // true for a genuine library-organized move now, so a fallback move
-  // gets the honest .tx-moved class instead of the green .tx-plex one.
-  let plexEl = itemEl.querySelector('.tx-plex, .tx-moved');
-  if (t.plex_path) {
-    const wantClass = t.moved_to_plex ? 'tx-plex' : 'tx-moved';
-    if (!plexEl) {
-      plexEl = document.createElement('div');
-      plexEl.className = wantClass;
-      row.insertAdjacentElement('afterend', plexEl);
-    } else if (plexEl.className !== wantClass) {
-      plexEl.className = wantClass;
-    }
-    plexEl.textContent = t.plex_path;
-  } else if (plexEl) {
-    plexEl.remove();
+  // Moved tag, plus the destination line if the details are open.
+  const libEl = row.querySelector('.tx-lib');
+  if (libEl) {
+    if (libEl.className !== b.lib.cls) libEl.className = b.lib.cls;
+    libEl.textContent = b.lib.label;
+    libEl.title = b.lib.title;
+  }
+  const panel = itemEl.querySelector('.tx-detail');
+  if (panel) {
+    const destEl = panel.querySelector('.tx-dest');
+    const html = _destHtml(t);
+    if (destEl && !html) destEl.remove();
+    else if (destEl) destEl.outerHTML = html;
+    else if (html) panel.insertAdjacentHTML('afterbegin', html);
   }
 }
 
@@ -2654,6 +2910,7 @@ const PulseTicker = (() => {
   const knownNames = new Set();
   const knownDone = new Set();
   const lastStatus = new Map();          // name -> last-seen status, for resume/pause/fail transitions
+  const knownPaths = new Map();          // name -> where it was filed, so each move is logged once
   let lastVpnConnected = null;
   const knownHydraPeers = new Set();     // "ip" already logged this session
   const knownMatchCounts = new Map();    // rule id -> last-seen matched_count
@@ -2692,6 +2949,7 @@ const PulseTicker = (() => {
       newList.forEach(t => {
         knownNames.add(t.name);
         lastStatus.set(t.name, t.status);
+        if (t.plex_path) knownPaths.set(t.name, t.plex_path);
         if (t.status === 'Seeding' || t.status === 'Finished') knownDone.add(t.name);
       });
       if (newList.length > 0) {
@@ -2714,6 +2972,12 @@ const PulseTicker = (() => {
         log('transfer', '✓ ' + t.name);
       }
 
+      // Where it was moved to, same as the row's "Moved" tag.
+      if (t.plex_path && knownPaths.get(t.name) !== t.plex_path) {
+        knownPaths.set(t.name, t.plex_path);
+        log('moved', '→ ' + t.plex_path);
+      }
+
       const prevStatus = lastStatus.get(t.name);
       if (!isNew && prevStatus !== undefined && prevStatus !== t.status) {
         if (t.status === 'Paused') {
@@ -2731,6 +2995,7 @@ const PulseTicker = (() => {
       if (!newNames.has(t.name)) {
         log('transfer', '- ' + t.name);
         lastStatus.delete(t.name);
+        knownPaths.delete(t.name);
       }
     });
   }
@@ -3333,11 +3598,12 @@ const HydraMap = (() => {
 
   function _drawPassport(rgb, w, h) {
     const span = passportLogMax - passportLogMin;
+    const boost = _landBoost();
     for (const c of _WORLD_COUNTRIES_NORM) {
       const s = passport[c.code];
       if (!s) continue;
       const t = span > 0 ? (Math.log1p((s.down || 0) + (s.up || 0)) - passportLogMin) / span : 1;
-      ctx.fillStyle = `rgba(${rgb},${(0.06 + 0.44 * t * t).toFixed(3)})`;
+      ctx.fillStyle = `rgba(${rgb},${Math.min(0.95, (0.06 + 0.44 * t * t) * boost).toFixed(3)})`;
       ctx.beginPath();
       for (const ring of c.fillRings) {
         _tracePath(ring.pts, w, h, 0);
@@ -3414,6 +3680,29 @@ const HydraMap = (() => {
     return _hexToRGBString(hex, '255,255,255');
   }
 
+  // Optional per-theme map land colour and brightness. A theme can paint
+  // the countries in a colour that clashes with its UI accent (yellow UI,
+  // hot pink map) and turn them up: a fluoro colour at the default
+  // half-strength over black just looks muddy. Themes without these keep
+  // the accent at normal strength, exactly as before.
+  function _landRGB(fallback) {
+    const hex = getComputedStyle(document.documentElement).getPropertyValue('--map-land').trim();
+    return hex ? _hexToRGBString(hex, fallback) : fallback;
+  }
+
+  // Optional per-theme "you are here" colour, for the home dot and the
+  // lines of what you upload. Defaults to the accent; themes whose map
+  // land is the accent colour set something that cuts through it.
+  function _homeRGB(fallback) {
+    const hex = getComputedStyle(document.documentElement).getPropertyValue('--map-home').trim();
+    return hex ? _hexToRGBString(hex, fallback) : fallback;
+  }
+
+  function _landBoost() {
+    const v = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--map-boost'));
+    return v > 0 ? v : 1;
+  }
+
   function _drawBorders(rgb, w, h) {
     ctx.strokeStyle = `rgba(${rgb},0.5)`;
     ctx.lineWidth = 0.6;
@@ -3468,7 +3757,8 @@ const HydraMap = (() => {
 
     const rgb = _accentRGB();
     const peerRgb = _peerRGB();
-    _drawPassport(rgb, ww, wh);
+    const homeRgb = _homeRGB(rgb);
+    _drawPassport(_landRGB(rgb), ww, wh);
     _drawBorders(rgb, ww, wh);
 
     if (!home) { ctx.restore(); return; }
@@ -3490,7 +3780,7 @@ const HydraMap = (() => {
       const mx = (hx + nx) / 2, my = Math.min(hy, ny) - Math.abs(nx - hx) * 0.18 - 14;
       const sx = n.dir === 'up' ? hx : nx, sy = n.dir === 'up' ? hy : ny;
       const ex0 = n.dir === 'up' ? nx : hx, ey0 = n.dir === 'up' ? ny : hy;
-      const lineRgb = n.dir === 'up' ? rgb : peerRgb;
+      const lineRgb = n.dir === 'up' ? homeRgb : peerRgb;
       ctx.strokeStyle = `rgba(${lineRgb},0.28)`;
       ctx.lineWidth = 1;
       ctx.beginPath();
@@ -3519,11 +3809,11 @@ const HydraMap = (() => {
     // Home marker, drawn last so it's always on top
     const homePulse = prefersReducedMotion ? 3 : 3 + Math.sin(now / 400) * 1;
     const hgrad = ctx.createRadialGradient(hx, hy, 0, hx, hy, 10);
-    hgrad.addColorStop(0, `rgba(${rgb},0.9)`);
-    hgrad.addColorStop(1, `rgba(${rgb},0)`);
+    hgrad.addColorStop(0, `rgba(${homeRgb},0.9)`);
+    hgrad.addColorStop(1, `rgba(${homeRgb},0)`);
     ctx.fillStyle = hgrad;
     ctx.beginPath(); ctx.arc(hx, hy, 10, 0, Math.PI * 2); ctx.fill();
-    ctx.strokeStyle = `rgba(${rgb},1)`; ctx.lineWidth = 1.4;
+    ctx.strokeStyle = `rgba(${homeRgb},1)`; ctx.lineWidth = 1.4;
     ctx.beginPath(); ctx.arc(hx, hy, homePulse, 0, Math.PI * 2); ctx.stroke();
     ctx.restore();
   }
@@ -3782,9 +4072,12 @@ async function pollStatus() {
     const ulRate = data.total_upload_rate || 0;
     const ratesEl = document.getElementById('header-rates');
     const titlebarRatesEl = document.getElementById('titlebar-rates');
-    const dlStr = dlRate > 100 ? `<b>${fmtSpeed(dlRate)}</b> ↓` : '';
-    const ulStr = ulRate > 100 ? `<b>${fmtSpeed(ulRate)}</b> ↑` : '';
-    const ratesHtml = (dlStr || ulStr) ? [dlStr, ulStr].filter(Boolean).join(' &nbsp; ') : '';
+    // Both speeds show together (a quiet one as "-") so the pair doesn't
+    // appear and vanish one at a time; each sits in a fixed-width slot so
+    // changing numbers don't shift the row.
+    const ratesHtml = (dlRate > 100 || ulRate > 100)
+      ? `<span class="rate"><b>${fmtSpeed(dlRate)}</b><i>↓</i></span><span class="rate"><b>${fmtSpeed(ulRate)}</b><i>↑</i></span>`
+      : '';
     if (ratesEl) ratesEl.innerHTML = ratesHtml;
     if (titlebarRatesEl) titlebarRatesEl.innerHTML = ratesHtml;
   } catch (e) {
@@ -4041,7 +4334,7 @@ function renderResults() {
     const engine    = r.engine || '-';
     const inLibrary = _isInLibrary(r.name);
 
-    return `<tr onclick="_selectResultRow(this)" ondblclick="openResultDetail(${ridx})" title="Double-click for details">
+    return `<tr onclick="_selectResultRow(this, ${ridx})" ondblclick="openResultDetail(${ridx})" title="Double-click for details">
       <td>
         <div class="result-name-cell">
           ${_qualityTag(r.name)}
@@ -4103,10 +4396,15 @@ function _parseInfoHash(magnet) {
   return m ? m[1].toUpperCase() : null;
 }
 
-function _selectResultRow(rowEl) {
+// Mouse: a click selects, a double-click opens the details. Touch screens
+// (no hover) open the details on a single tap: double-tapping a row on a
+// phone is awkward and nothing hints that it's needed.
+const _touchOnly = window.matchMedia('(hover: none)');
+function _selectResultRow(rowEl, idx) {
   const tbody = rowEl.closest('tbody');
   tbody?.querySelectorAll('tr.selected').forEach(tr => tr.classList.remove('selected'));
   rowEl.classList.add('selected');
+  if (idx != null && _touchOnly.matches) openResultDetail(idx);
 }
 
 function _switchToTransfersTab() {
@@ -4514,8 +4812,29 @@ async function loadSettings() {
 // are derived from whatever loadSettings()/loadHealth()/pollStatus() last
 // populated the real fields with - never invented, just read back.
 // ═══════════════════════════════════════════════════════════════════════════
+// Opens/closes a Settings section at its real height. It used to open to
+// a fixed 700px cap (needed for the CSS animation), which cut off anything
+// taller with no way to scroll to it: the theme list on a phone, where the
+// themes stack into one tall column. Now it animates to the content's own
+// height, then lets go of the cap so content that grows later still fits.
 function toggleAcc(headEl) {
-  headEl.closest('.acc-item').classList.toggle('open');
+  const item = headEl.closest('.acc-item');
+  const body = item.querySelector('.acc-body');
+  if (!body) { item.classList.toggle('open'); return; }
+  if (item.classList.contains('open')) {
+    body.style.maxHeight = body.scrollHeight + 'px';
+    void body.offsetHeight;   // start the close from the real height
+    item.classList.remove('open');
+    body.style.maxHeight = '';
+  } else {
+    item.classList.add('open');
+    const h = body.scrollHeight;
+    if (!h) { body.style.maxHeight = 'none'; return; }   // hidden tab: nothing to animate
+    body.style.maxHeight = h + 'px';
+    const release = () => { if (item.classList.contains('open')) body.style.maxHeight = 'none'; };
+    body.addEventListener('transitionend', release, { once: true });
+    setTimeout(release, 400);   // in case the transition never fires
+  }
 }
 
 function updateAccordionSummaries() {
@@ -5232,7 +5551,8 @@ function _renderDetail(name) {
     item.appendChild(panel);
   }
   const tab = _tabFor(name);
-  panel.innerHTML = _tabsHtml(name, tab) + '<div class="tx-detail-body"></div>';
+  const t = _lastTransfers.find(x => x.name === name);
+  panel.innerHTML = (t ? _destHtml(t) : '') + _tabsHtml(name, tab) + '<div class="tx-detail-body"></div>';
   const body = panel.querySelector('.tx-detail-body');
 
   if (tab === 'files') {
