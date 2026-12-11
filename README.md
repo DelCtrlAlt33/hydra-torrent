@@ -5,11 +5,11 @@
 [![license: MIT](https://img.shields.io/static/v1?label=license&message=MIT&color=blue)](LICENSE)
 [![last commit](https://img.shields.io/github/last-commit/DelCtrlAlt33/hydra-torrent?label=last%20commit)](https://github.com/DelCtrlAlt33/hydra-torrent/commits/main)
 
-**[Website](https://delctrlalt33.github.io/hydra-torrent/)** · **A BitTorrent client, built for your media server.** Search through your own Jackett or Prowlarr, pick up new episodes with RSS rules, and have finished downloads filed into Plex or Jellyfin automatically, with a VPN kill switch built in. Free and open source.
+**[Website](https://hydratorrent.org/)** · **A BitTorrent client, built for your media server.** Search through your own Jackett or Prowlarr, pick up new episodes with RSS rules, and have finished downloads filed into Plex or Jellyfin automatically, with a VPN kill switch built in. Free and open source.
 
 ![Search for a film in Hydra, it downloads through the VPN, and it shows up in Plex ready to play](screenshots/Demo.gif)
 
-*Search, download, and it's in Plex: the [one-minute demo](https://delctrlalt33.github.io/hydra-torrent/#demo) at normal speed. Sintel &copy; Blender Foundation, CC BY 3.0.*
+*Search, download, and it's in Plex: the [one-minute demo](https://hydratorrent.org/#demo) at normal speed. Sintel &copy; Blender Foundation, CC BY 3.0.*
 
 ## Install
 

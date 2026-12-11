@@ -1,4 +1,4 @@
 User-agent: *
 Allow: /
 
-Sitemap: https://delctrlalt33.github.io/hydra-torrent/sitemap.txt
+Sitemap: https://hydratorrent.org/sitemap.txt

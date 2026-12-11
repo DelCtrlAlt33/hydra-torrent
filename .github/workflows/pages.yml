@@ -1,6 +1,6 @@
 name: Website
 
-# Publishes site/ to https://delctrlalt33.github.io/hydra-torrent/
+# Publishes site/ to https://hydratorrent.org/
 on:
   push:
     branches: [main]
