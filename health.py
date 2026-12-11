@@ -1,5 +1,6 @@
 """
-Reachability checks for Hydra's optional integrations (Jackett, Plex, Jellyfin).
+Reachability checks for Hydra's optional integrations (Jackett or Prowlarr,
+Plex, Jellyfin).
 
 Pure network calls, no GUI/daemon references - same "pure function" shape
 as search.py's search_jackett(). Backs the /health endpoint, which exists
@@ -62,6 +63,53 @@ def check_jackett(url: str, api_key: str, timeout: float = 5.0) -> dict:
         return _result(True, False, "connection refused")
     except Exception as e:
         return _result(True, False, str(e))
+
+
+def check_prowlarr(url: str, api_key: str, timeout: float = 5.0) -> dict:
+    """
+    Prowlarr's /api/v1/indexer lists the indexers the user set up: it needs a
+    valid key (401 otherwise) and also tells us whether any are enabled,
+    because a Prowlarr with no indexers "connects" but can never find anything.
+    """
+    if not url or not api_key:
+        return _result(False, False)
+    try:
+        resp = requests.get(f"{url.rstrip('/')}/api/v1/indexer",
+                            headers={"X-Api-Key": api_key}, timeout=timeout)
+        if resp.status_code in (401, 403):
+            return _result(True, False, "invalid API key")
+        if resp.status_code != 200:
+            return _result(True, False, f"HTTP {resp.status_code}")
+        try:
+            indexers = resp.json()
+        except ValueError:
+            return _result(True, False, "unexpected response (is this Prowlarr's address?)")
+        if not isinstance(indexers, list):
+            return _result(True, False, "unexpected response (is this Prowlarr's address?)")
+        if not any(isinstance(i, dict) and i.get("enable", True)
+                   and str(i.get("protocol", "torrent")).lower() == "torrent" for i in indexers):
+            return _result(True, False, "no torrent indexers added in Prowlarr yet")
+        return _result(True, True)
+    except requests.exceptions.Timeout:
+        return _result(True, False, "timeout")
+    except requests.exceptions.ConnectionError:
+        return _result(True, False, "connection refused")
+    except Exception as e:
+        return _result(True, False, str(e))
+
+
+def check_indexer(url: str, api_key: str) -> dict:
+    """Health of whichever indexer manager the Indexer URL points at
+    (Jackett or Prowlarr), with 'kind' added so the UI can name it."""
+    from search import detect_indexer_kind, JackettHTTPError
+    if not url or not api_key:
+        return {**_result(False, False), "kind": None}
+    try:
+        kind = detect_indexer_kind(url, api_key)
+    except JackettHTTPError:
+        return {**_result(True, False, "invalid API key"), "kind": "prowlarr"}
+    check = check_prowlarr if kind == "prowlarr" else check_jackett
+    return {**check(url, api_key), "kind": kind}
 
 
 def check_plex(url: str, token: str, timeout: float = 5.0) -> dict:

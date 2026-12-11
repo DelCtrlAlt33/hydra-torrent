@@ -16,7 +16,7 @@ def poller_factory(tmp_path, monkeypatch):
                         lambda: {"indexing_server": "http://jackett.invalid", "jackett_api_key": "k"})
 
     def make(add_fn, results):
-        monkeypatch.setattr(rss_poller, "search_jackett", lambda *a, **k: results)
+        monkeypatch.setattr(rss_poller, "search_indexer", lambda *a, **k: results)
         return rss_poller.RssPoller(add_fn, rules_path=str(tmp_path / "rules.json"))
     return make
 
@@ -178,7 +178,7 @@ def test_one_slow_or_failing_release_does_not_block_the_others(poller_factory):
 def test_release_with_only_a_torrent_link_is_added_through_the_url_adder(tmp_path, monkeypatch):
     monkeypatch.setattr(rss_poller, "load_config",
                         lambda: {"indexing_server": "http://jackett.invalid", "jackett_api_key": "k"})
-    monkeypatch.setattr(rss_poller, "search_jackett", lambda *a, **k: [
+    monkeypatch.setattr(rss_poller, "search_indexer", lambda *a, **k: [
         {"filename": "Show.S01.1080p.WEB", "magnet": None,
          "torrent_url": "http://jackett.invalid/dl/1.torrent", "seeders": 5},
     ])

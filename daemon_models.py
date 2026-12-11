@@ -120,10 +120,11 @@ class DaemonStatus(BaseModel):
 
 
 class IntegrationHealth(BaseModel):
-    """Reachability of one optional integration (Jackett, Plex, or Jellyfin)."""
+    """Reachability of one optional integration (Jackett/Prowlarr, Plex, or Jellyfin)."""
     configured: bool           # False = no URL/key set - not an error, just unused
     reachable: bool
     error: Optional[str] = None
+    kind: Optional[str] = None  # indexer only: "jackett" or "prowlarr"
 
 
 class HealthStatus(BaseModel):

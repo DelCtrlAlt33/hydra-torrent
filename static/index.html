@@ -2007,8 +2007,8 @@
 <div class="pane" id="pane-search">
   <div class="search-row">
     <input type="text" id="search-input" placeholder="Movie name, show, etc..." onkeydown="if(event.key==='Enter')doSearch()">
-    <button class="btn jackett-open-btn" onclick="openJackett()" title="Open Jackett in a new tab">
-      Jackett
+    <button class="btn jackett-open-btn" onclick="openJackett()" title="Open your indexer in a new tab">
+      <span id="indexer-btn-label">Jackett</span>
       <svg viewBox="0 0 12 12" width="10" height="10"><path d="M4.5 2h5.5v5.5M10 2L2.5 9.5" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"/></svg>
     </button>
     <button class="btn btn-primary" onclick="doSearch()">Search</button>
@@ -2102,7 +2102,7 @@
         <div class="acc-body-inner">
           <div class="health-strip">
             <div class="health-cell"><label>VPN</label><div class="vpn-badge checking" id="health-vpn"><div class="vpn-dot"></div><span>Checking...</span></div></div>
-            <div class="health-cell"><label>Jackett</label><div class="vpn-badge checking" id="health-jackett"><div class="vpn-dot"></div><span>Checking...</span></div></div>
+            <div class="health-cell"><label>Indexer</label><div class="vpn-badge checking" id="health-jackett"><div class="vpn-dot"></div><span>Checking...</span></div></div>
             <div class="health-cell"><label>Plex</label><div class="vpn-badge checking" id="health-plex"><div class="vpn-dot"></div><span>Checking...</span></div></div>
             <div class="health-cell"><label>Jellyfin</label><div class="vpn-badge checking" id="health-jellyfin"><div class="vpn-dot"></div><span>Checking...</span></div></div>
           </div>
@@ -2269,7 +2269,7 @@
             <input type="text" id="cfg-indexer-url" placeholder="http://192.168.1.x:9117" onchange="saveSettings(true)">
           </div>
           <div class="acc-field">
-            <label>Jackett API Key</label>
+            <label>API Key</label>
             <div class="secret-row">
               <input type="password" id="cfg-jackett-key" placeholder="jackett-api-key" onchange="saveSettings(true)">
               <button class="btn btn-sm btn-pause" onclick="toggleSecret('cfg-jackett-key', this)">Show</button>
@@ -2280,7 +2280,8 @@
             Most torrent sites block automated searches; they'll hit you with CAPTCHAs, Cloudflare walls, or just ban your IP.
             Jackett handles all of that. It talks to 100+ torrent sites and feeds the results back to Hydra.<br><br>
             Hydra is the app you use. Jackett is the thing that goes out and finds torrents without getting blocked.<br><br>
-            You don't need it to use Hydra. But if you want more results, more sources, and more peers, add Jackett.
+            You don't need it to use Hydra. But if you want more results, more sources, and more peers, add Jackett.<br><br>
+            Already run Prowlarr for Sonarr/Radarr? You don't need Jackett: paste Prowlarr's URL here and the API key from Prowlarr's Settings &gt; General. Hydra works out which one it's talking to.
           </div>
           <div class="acc-actions">
             <button class="btn btn-sm btn-pause" onclick="testConnection('jackett')">Test Connection</button>
@@ -4248,7 +4249,7 @@ async function doSearch() {
   }
 }
 
-// Opens Jackett's own web UI directly - fetched fresh each click (not
+// Opens Jackett's (or Prowlarr's) own web UI directly - fetched fresh each click (not
 // cached) so it always reflects whatever's actually saved in Settings,
 // even if that changed since the page loaded.
 async function openJackett() {
@@ -4258,12 +4259,12 @@ async function openJackett() {
     const cfg = await r.json();
     const url = (cfg.indexing_server || '').trim();
     if (!url) {
-      toast("Jackett URL not set yet - add it in Settings → Indexer first", 'info');
+      toast("Indexer URL not set yet - add it in Settings → Indexer first", 'info');
       return;
     }
     window.open(url, '_blank', 'noopener');
   } catch (e) {
-    toast('Could not open Jackett: ' + e.message, 'err');
+    toast('Could not open your indexer: ' + e.message, 'err');
   }
 }
 
@@ -4897,13 +4898,30 @@ async function testConnection(service) {
 // outbound requests with timeouts), so this runs when Settings opens or on
 // Refresh, not on the same fast poll loop as the header VPN badge.
 // ═══════════════════════════════════════════════════════════════════════════
+// The Indexer URL can be Jackett or Prowlarr (the daemon works out which).
+// The health badge says "Connected to Prowlarr"; the search-bar button is
+// named after it too, remembered so it's right on the next load before
+// Settings has ever been opened.
+function _setIndexerKind(kind) {
+  const name = kind === 'prowlarr' ? 'Prowlarr' : kind === 'jackett' ? 'Jackett' : null;
+  if (name) { try { localStorage.setItem('hydra-indexer-kind', name); } catch (e) {} }
+  const shown = name || (() => { try { return localStorage.getItem('hydra-indexer-kind'); } catch (e) { return null; } })();
+  const btn = document.getElementById('indexer-btn-label');
+  if (btn) btn.textContent = shown || 'Jackett';
+}
+
 async function loadHealth() {
   try {
     const r = await fetch(BASE + '/health', { headers: HEADERS });
     if (!r.ok) throw new Error('status ' + r.status);
     const data = await r.json();
     renderHealthBadge('health-vpn', vpnHealthState(data.vpn));
-    renderHealthBadge('health-jackett', integrationHealthState(data.jackett));
+    const idx = integrationHealthState(data.jackett);
+    const kindName = { jackett: 'Jackett', prowlarr: 'Prowlarr' }[data.jackett && data.jackett.kind];
+    if (kindName && idx.cls === 'protected') idx.text = 'Connected to ' + kindName;
+    else if (kindName && idx.cls === 'exposed') idx.text = kindName + ' ' + idx.text.charAt(0).toLowerCase() + idx.text.slice(1);
+    renderHealthBadge('health-jackett', idx);
+    _setIndexerKind(data.jackett && data.jackett.kind);
     renderHealthBadge('health-plex', integrationHealthState(data.plex));
     renderHealthBadge('health-jellyfin', integrationHealthState(data.jellyfin));
     _maybeAutoFill(data);
@@ -4981,7 +4999,7 @@ async function reportBug() {
     `- Hydra version: v${version}`,
     `- Platform: ${platform}`,
     `- VPN: ${healthLine('health-vpn')}`,
-    `- Jackett: ${healthLine('health-jackett')}`,
+    `- Indexer: ${healthLine('health-jackett')}`,
     `- Plex: ${healthLine('health-plex')}`,
     `- Jellyfin: ${healthLine('health-jellyfin')}`,
   ].join('\n');
@@ -5737,6 +5755,7 @@ async function setFilePriority(name, index, priority) {
 // Init
 // ═══════════════════════════════════════════════════════════════════════════
 document.addEventListener('DOMContentLoaded', () => {
+  _setIndexerKind(null);  // search-bar button: last known Jackett/Prowlarr
   // Warn if accessed over plain HTTP from a non-loopback address
   if (location.protocol === 'http:' && !location.hostname.match(/^(127\.|localhost)/)) {
     const warn = document.getElementById('http-warning');

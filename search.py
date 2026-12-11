@@ -33,10 +33,10 @@ def parse_size_to_bytes(size_str: str) -> int:
 # Jackett search (pure function, no GUI refs)
 # ----------------------------------------------------------------------
 class JackettHTTPError(Exception):
-    """Jackett answered, but not with 200. Carries the status so the caller
+    """Jackett (or Prowlarr) answered, but not with 200. Carries the status so the caller
     can tell a rejected API key from a broken indexer."""
     def __init__(self, status):
-        super().__init__(f"Jackett returned HTTP {status}")
+        super().__init__(f"Indexer returned HTTP {status}")
         self.status = status
 
 
@@ -181,6 +181,123 @@ def search_jackett(server_url, keyword, api_key):
 
     logger.info(f"Jackett returned {len(results)} results")
     return results
+
+
+# ----------------------------------------------------------------------
+# Prowlarr search, and picking Jackett or Prowlarr from the one URL
+# ----------------------------------------------------------------------
+# Jackett and Prowlarr share one Settings box (URL + API key). Which one it
+# is gets worked out from the server itself: Prowlarr answers
+# /api/v1/system/status with its appName, Jackett does not have that route.
+# Cached per (url, key) so a search costs one probe only the first time.
+_kind_cache = {}
+
+
+def detect_indexer_kind(server_url, api_key, timeout=5):
+    """'prowlarr' or 'jackett'. Anything that is not clearly Prowlarr is
+    treated as Jackett, which keeps every existing setup working exactly as
+    before. A Prowlarr that rejects the key raises JackettHTTPError(401) so
+    the caller can say "wrong key" rather than guess the wrong app."""
+    base = (server_url or '').rstrip('/')
+    cache_key = (base, api_key)
+    if cache_key in _kind_cache:
+        return _kind_cache[cache_key]
+    kind = 'jackett'
+    try:
+        resp = requests.get(f"{base}/api/v1/system/status",
+                            headers={'X-Api-Key': api_key}, timeout=timeout)
+        if resp.status_code == 200:
+            try:
+                if str(resp.json().get('appName', '')).lower() == 'prowlarr':
+                    kind = 'prowlarr'
+            except ValueError:
+                pass
+        elif resp.status_code == 401:
+            # Jackett has no such route (404 / login page); a 401 here is
+            # Prowlarr refusing the key. Not cached: the key may get fixed.
+            raise JackettHTTPError(401)
+    except requests.exceptions.RequestException:
+        # Unreachable: don't cache, let the real search report it.
+        return kind
+    _kind_cache[cache_key] = kind
+    return kind
+
+
+def known_indexer_kind(server_url, api_key):
+    """What detect_indexer_kind() last decided for this URL and key, without
+    asking the server again. None if it never got an answer (unreachable, or
+    a Prowlarr that refused the key: that 401 is never cached)."""
+    return _kind_cache.get(((server_url or '').rstrip('/'), api_key))
+
+
+def search_prowlarr(server_url, keyword, api_key):
+    """Search every indexer the user set up in Prowlarr (its own JSON search
+    API, which already fans out to all of them). Torrent results only:
+    Prowlarr also manages Usenet indexers, which Hydra can't use."""
+    base = (server_url or '').rstrip('/')
+    resp = requests.get(f"{base}/api/v1/search",
+                        params={'query': keyword, 'type': 'search', 'limit': 100},
+                        headers={'X-Api-Key': api_key}, timeout=90)
+    if resp.status_code != 200:
+        raise JackettHTTPError(resp.status_code)
+    try:
+        items = resp.json()
+    except ValueError:
+        raise Exception("Prowlarr returned something that isn't JSON")
+    if not isinstance(items, list):
+        raise Exception("Unexpected Prowlarr response")
+
+    results, skipped = [], 0
+    for it in items:
+        try:
+            if not isinstance(it, dict):
+                continue
+            if (it.get('protocol') or 'torrent').lower() != 'torrent':
+                continue
+            title = html.unescape(it.get('title') or 'Unknown')
+            magnet = it.get('magnetUrl') or None
+            if magnet and not magnet.startswith('magnet:'):
+                magnet = None
+            torrent_url = None
+            if not magnet:
+                dl = it.get('downloadUrl') or ''
+                if dl.startswith('magnet:'):
+                    magnet = dl
+                elif dl.startswith('http'):
+                    torrent_url = dl
+            if not magnet and not torrent_url:
+                continue
+            seeders = int(it.get('seeders') or 0)
+            leechers = int(it.get('leechers') or 0)
+            published = it.get('publishDate') or 'Unknown'
+            results.append({
+                'filename': title,
+                'size': int(it.get('size') or 0),
+                'peers': [],
+                'magnet': magnet,
+                'torrent_url': torrent_url,
+                'seeders': seeders,
+                'leechers': leechers,
+                'piece_size': 0,
+                'piece_hashes': [],
+                'source': it.get('indexer') or 'Prowlarr',
+                'published': published[:19] if published != 'Unknown' else 'Unknown',
+                'engine_url': it.get('infoUrl') or it.get('commentUrl') or '',
+            })
+        except Exception as e:
+            skipped += 1
+            logger.debug(f"Skipping a malformed Prowlarr result: {e}")
+    if skipped:
+        logger.warning(f"Skipped {skipped} malformed Prowlarr result(s)")
+    logger.info(f"Prowlarr returned {len(results)} results")
+    return results
+
+
+def search_indexer(server_url, keyword, api_key):
+    """Search whichever indexer manager the user pointed Hydra at."""
+    if detect_indexer_kind(server_url, api_key) == 'prowlarr':
+        return search_prowlarr(server_url, keyword, api_key)
+    return search_jackett(server_url, keyword, api_key)
 
 
 # ----------------------------------------------------------------------

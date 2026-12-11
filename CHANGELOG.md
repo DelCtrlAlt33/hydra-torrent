@@ -13,6 +13,18 @@ where knowing *why* it broke matters as much as knowing that it's fixed now.
 
 ---
 
+## 2026-12-11 - Search through Prowlarr as well as Jackett (v1.4.45)
+
+Hydra pitches itself to people replacing Sonarr + Radarr, and those people usually already run Prowlarr with their indexers set up in it. Trying Hydra meant installing Jackett and adding every indexer again, which is where a curious user gives up. Not a bug, but the same kind of first-run friction as v1.4.43.
+
+- **One Indexer URL, either app.** There is no new setting: Hydra asks the server `/api/v1/system/status` once. Prowlarr answers with `appName: Prowlarr`; Jackett has no such route (a real Jackett returns 404), and anything that isn't clearly Prowlarr is treated as Jackett, so existing setups behave exactly as before. The answer is cached per URL and key; an unreachable server is not cached, and neither is a Prowlarr refusing the key (a 401 there, which Jackett never gives), so fixing the key takes effect at once.
+- **Prowlarr's own search API** (`/api/v1/search`, key in `X-Api-Key`) already searches every indexer the user added, so it is one call like Jackett's aggregate endpoint. Usenet results are skipped. Prowlarr returns its proxy download link rather than a magnet when the indexer gave no magnet; that goes through the existing add-from-URL path (Prowlarr's host is the configured indexer host, so the SSRF guard already trusts it, and its redirect to a magnet is handled).
+- **Health check** for Prowlarr uses `/api/v1/indexer`: it checks the key and also reports "no torrent indexers added in Prowlarr yet", since a Prowlarr with none connects fine but can never find anything. The Settings badge stays labelled "Indexer" and says "Connected to Jackett" / "Connected to Prowlarr"; the search-bar button is named after the app it opens.
+- **Wording keeps Jackett the default** for someone who has neither: "Search needs Jackett... (Already run Prowlarr? Use that instead.)". A rejected key names where that app keeps it (top right of Jackett's page, or Prowlarr's Settings > General) instead of describing both.
+- Auto-DL rules search through Prowlarr too.
+
+Tested on LXC 108 against a real Prowlarr (its one indexer pointed at the existing Jackett): detected as Prowlarr, Jackett still detected as Jackett, 40 results for "sintel", a result added from Prowlarr's download link and its metadata read, wrong-key / unreachable / not-set-up messages checked live.
+
 ## 2026-12-10 - Phone layout, and themes with a voice (v1.4.44)
 
 Matth uses Hydra from his phone ("on the couch, want to watch something, phone out"), and Unraid users do the same. Opened at phone width, several screens were broken. Every fix below is phone-only CSS (`max-width: 768px`) unless noted, checked in screenshots at 320-380px and at desktop width.

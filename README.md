@@ -5,7 +5,7 @@
 [![license: MIT](https://img.shields.io/static/v1?label=license&message=MIT&color=blue)](LICENSE)
 [![last commit](https://img.shields.io/github/last-commit/DelCtrlAlt33/hydra-torrent?label=last%20commit)](https://github.com/DelCtrlAlt33/hydra-torrent/commits/main)
 
-**[Website](https://delctrlalt33.github.io/hydra-torrent/)** · **A BitTorrent client, built for your media server.** Search through your own Jackett, pick up new episodes with RSS rules, and have finished downloads filed into Plex or Jellyfin automatically, with a VPN kill switch built in. Free and open source.
+**[Website](https://delctrlalt33.github.io/hydra-torrent/)** · **A BitTorrent client, built for your media server.** Search through your own Jackett or Prowlarr, pick up new episodes with RSS rules, and have finished downloads filed into Plex or Jellyfin automatically, with a VPN kill switch built in. Free and open source.
 
 ![Search for a film in Hydra, it downloads through the VPN, and it shows up in Plex ready to play](screenshots/Demo.gif)
 
@@ -74,14 +74,14 @@ Your browser will show a certificate warning the first time. That is expected: H
 
 ![Auto-DL Rules](screenshots/Auto-DL.png)
 
-**Search and download in seconds.** Search your own Jackett instance, click a result, and it starts downloading.
+**Search and download in seconds.** Search your own Jackett or Prowlarr, click a result, and it starts downloading.
 
 ![Search to download](screenshots/Search.gif)
 
 ## Features
 
 - Browser UI from any device on your network
-- Search torrents from the UI (via your own Jackett instance)
+- Search torrents from the UI (via your own Jackett or Prowlarr)
 - VPN kill switch: turns on by itself when a VPN is first detected, and pauses every download if the VPN drops
 - Live peer map showing which countries your peers are in (country level, not city)
 - Passport: every country you've traded with lights up, with a card per country (first peer, data each way, which clients people there use)
@@ -104,7 +104,7 @@ Hydra is the short path: one app instead of a torrent client plus Sonarr, Radarr
 | | Hydra | qBittorrent + Sonarr + Radarr |
 |---|---|---|
 | Apps to install and keep talking to each other | 1 | 3 or more |
-| Search through your own Jackett | Yes | Yes (via Prowlarr/Jackett) |
+| Search through your own Jackett or Prowlarr | Yes | Yes (via Prowlarr/Jackett) |
 | Grab new episodes from RSS | Yes, simple name/season/quality rules | Yes, with full quality profiles |
 | File into Plex/Jellyfin and trigger a scan | Yes | Yes |
 | VPN kill switch built into the client | Yes, bound to the VPN interface | Usually a separate VPN container |

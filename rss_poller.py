@@ -19,7 +19,7 @@ from typing import Optional
 
 import atomic_file
 from config import BASE_DIR, load_config, logger
-from search import search_jackett
+from search import search_indexer
 
 RSS_POLL_INTERVAL = 1800  # 30 minutes
 MAX_ADDS_PER_CHECK = 10   # most torrents one rule may add in a single check
@@ -100,7 +100,7 @@ class RssPoller:
             self._save()
             return
 
-        results = search_jackett(server, rule['query'], api_key)
+        results = search_indexer(server, rule['query'], api_key)
 
         mode = rule.get('episode_mode', 'pack')
         season = rule.get('season')

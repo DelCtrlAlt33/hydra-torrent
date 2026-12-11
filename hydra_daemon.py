@@ -83,9 +83,9 @@ from media_organizer import (
     move_subtitle_alongside_video,
     notify_libraries,
 )
-from search import search_jackett, search_index_server, JackettHTTPError
+from search import search_indexer, search_index_server, JackettHTTPError, known_indexer_kind
 import requests as _requests_lib
-from health import check_jackett, check_plex, check_jellyfin
+from health import check_indexer, check_plex, check_jellyfin
 from updater import check_for_update
 from rss_poller import RssPoller
 from daemon_models import (
@@ -2608,7 +2608,7 @@ def get_health() -> HealthStatus:
     cfg = load_config()
     vpn_connected, vpn_iface, vpn_ip = engine.vpn_guard.get_status()
 
-    jackett = check_jackett(cfg.get('indexing_server', ''), cfg.get('jackett_api_key', ''))
+    jackett = check_indexer(cfg.get('indexing_server', ''), cfg.get('jackett_api_key', ''))
     plex = check_plex(cfg.get('plex_url', ''), cfg.get('plex_token', ''))
     jellyfin = check_jellyfin(cfg.get('jellyfin_url', ''), cfg.get('jellyfin_api_key', ''))
 
@@ -3517,14 +3517,15 @@ def update_config(req: ConfigUpdate) -> dict:
 
 
 _JACKETT_NOT_SET_UP = ("Search needs Jackett. Add your Jackett URL and API key in "
-                       "Settings > Indexer.")
+                       "Settings > Indexer. (Already run Prowlarr? Use that instead.)")
 
 
 @app.post("/search", dependencies=[Depends(_require_api_key)])
 def do_search(req: SearchRequest) -> List[SearchResult]:
     """
     Search for torrents.
-    mode: "jackett" (Jackett API, an indexer the user configured themselves)
+    mode: "jackett" (the user's own Jackett or Prowlarr - detected from the URL;
+          the mode name predates Prowlarr support and is kept for API clients)
           or "local" (a Hydra index server the user configured themselves).
 
     Every source is something the user configures themselves; Hydra has no
@@ -3540,19 +3541,24 @@ def do_search(req: SearchRequest) -> List[SearchResult]:
             if not api_key:
                 raise HTTPException(status_code=400, detail=_JACKETT_NOT_SET_UP)
             try:
-                raw = search_jackett(jackett_url, req.query, api_key)
+                raw = search_indexer(jackett_url, req.query, api_key)
             except (_requests_lib.exceptions.ConnectionError, _requests_lib.exceptions.Timeout) as e:
-                logger.error(f"Search error (jackett): {e}")
+                logger.error(f"Search error (indexer): {e}")
                 raise HTTPException(status_code=502, detail=(
-                    f"Couldn't reach Jackett at {jackett_url}. Check that Jackett is running "
+                    f"Couldn't reach your indexer at {jackett_url}. Check that it's running "
                     "and the URL in Settings > Indexer (from a Docker container, 127.0.0.1 "
                     "is the container itself: use the server's IP)."))
             except JackettHTTPError as e:
-                logger.error(f"Search error (jackett): {e}")
+                logger.error(f"Search error (indexer): {e}")
                 if e.status in (401, 403):
+                    # A Jackett is always detected (and cached) before its key is
+                    # tried; a Prowlarr refusing the key is refused at detection.
+                    if known_indexer_kind(jackett_url, api_key) == 'jackett':
+                        where = "Copy it from the top right of Jackett's page"
+                    else:
+                        where = "Copy it from Prowlarr's Settings > General"
                     raise HTTPException(status_code=400, detail=(
-                        "Jackett rejected the API key. Copy it from the top right of "
-                        "Jackett's page into Settings > Indexer."))
+                        f"Your indexer rejected the API key. {where} into Settings > Indexer."))
                 raise
         else:
             server = req.server or 'localhost'
