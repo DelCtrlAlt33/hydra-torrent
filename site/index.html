@@ -193,7 +193,7 @@
 
 <h2 id="how">How it works</h2>
 <ol class="steps">
-  <li><h3>Find it</h3><p>Search through your own Jackett, or add an RSS rule for a show and let new episodes come to you.</p></li>
+  <li><h3>Find it</h3><p>Search through your own Jackett or Prowlarr, or add an RSS rule for a show and let new episodes come to you.</p></li>
   <li><h3>Download it</h3><p>Hydra downloads on libtorrent. Bind it to your VPN and every transfer stops in about a second if the tunnel drops.</p></li>
   <li><h3>Watch it</h3><p>Finished downloads are sorted into your Plex or Jellyfin library, and the server is told to scan. You just open Plex.</p></li>
 </ol>
@@ -208,12 +208,14 @@
 <h2>What it does</h2>
 <div class="grid">
   <div class="card"><h3>Everything in one place</h3><p>Search, download, RSS, filing and the Plex or Jellyfin scan all happen in the same app.</p></div>
-  <div class="card"><h3>Search is built in</h3><p>Connect your own Jackett and pick your own indexers. Hydra ships with none, so every source is your choice.</p></div>
+  <div class="card"><h3>Search is built in</h3><p>Connect your own Jackett (or the Prowlarr you already run) and pick your own indexers. Hydra ships with none, so every source is your choice.</p></div>
   <div class="card"><h3>Built on libtorrent</h3><p>The same BitTorrent library that qBittorrent and Deluge use.</p></div>
   <div class="card"><h3>RSS rules</h3><p>New episodes get grabbed as they appear. Seed ratio limits and auto-remove.</p></div>
   <div class="card"><h3>Auto-filing</h3><p>Movies, TV and anime go into the right folders, and Plex and Jellyfin are told to scan.</p></div>
   <div class="card"><h3>Runs anywhere</h3><p>Windows exe with a tray icon, a Linux service, or Docker. Manage it from any browser on your network.</p></div>
   <div class="card"><h3>Pick your files</h3><p>Choose which files in a torrent to download, and where to save them, before anything starts.</p></div>
+  <div class="card"><h3>On your phone</h3><p>The whole app works in your phone's browser: map, downloads, search and settings. Find something from the couch and it's downloading before you've put the phone down.</p></div>
+  <div class="card"><h3>27 themes</h3><p>From quiet to fluoro: Kill Switch, Hot Pink Riot, Acid Rave, Glitch and more, each repainting the map in its own colours.</p></div>
   <div class="card"><h3>See your swarm</h3><p>A live map of where your peers are, as it happens (country level). Every country you've traded with lights up on your passport, with a card for each: first peer, data each way, and which clients people there use.</p></div>
   <div class="card wide"><h3>VPN kill switch</h3><p>Hydra binds torrent traffic to your VPN interface and arms the kill switch itself the first time it sees a VPN. If the tunnel drops, every transfer pauses and no sockets stay open on your real connection, then everything resumes when the VPN is back. I measured it on a real drop: with the switch off, Hydra rebound to the real network and kept downloading on my real IP. With it on, nothing ran on a real interface within about a second. Click the head up top to see it, or read <a href="kill-switch.html">how it was tested</a>.</p></div>
   <div class="card wide"><h3>VPN in the box</h3><p>On Docker and Unraid, drop your VPN provider's WireGuard config into Hydra's data folder and it brings up the tunnel itself: no gluetun, no second container. Everything goes through it, DNS included, while the web UI, Jackett and Plex on your network stay reachable. If the tunnel can't come up, Hydra doesn't start, so it never runs on your real connection. Works with PIA, Mullvad, ProtonVPN, AirVPN or your own WireGuard server. <a href="https://github.com/DelCtrlAlt33/hydra-torrent/blob/main/docs/vpn.md#docker-and-unraid-built-in-wireguard">Setup guide</a>.</p></div>
@@ -221,6 +223,8 @@
 
 <h2>Screenshots</h2>
 <div class="gal">
+  <figure class="wide"><img src="img/Phone.png" loading="lazy" width="1270" height="686" alt="Hydra on a phone in the Kill Switch theme: transfers with the live map, search results, and the theme picker"><figcaption>On your phone: the live map and your downloads, search, and the theme picker.</figcaption></figure>
+  <figure class="wide"><img src="img/Themes.png" loading="lazy" width="1576" height="1002" alt="The Transfers screen in four themes: Kill Switch, Hot Pink Riot, Acid Rave and Glitch"><figcaption>Four of the 27 themes: Kill Switch, Hot Pink Riot, Acid Rave and Glitch. The map repaints with each one.</figcaption></figure>
   <figure class="wide"><img src="img/VPN.gif" loading="lazy" width="1100" height="700" alt="The VPN tunnel drops mid-download: the badge turns to VPN down, downloads paused, every transfer pauses, and both resume when the tunnel returns"><figcaption>The kill switch, recorded for real: the tunnel drops, everything pauses, and it all resumes when the VPN is back.</figcaption></figure>
   <figure class="wide"><img src="img/Search.gif" loading="lazy" width="1100" height="340" alt="Searching through Jackett"><figcaption>Searching through your Jackett.</figcaption></figure>
   <figure class="wide"><img src="img/Title.gif" loading="lazy" width="1000" height="374" alt="The live world map of connected peers"><figcaption>The live swarm map.</figcaption></figure>
@@ -231,8 +235,8 @@
 <div class="faq">
   <details><summary>Is it free?</summary><p>Yes. Hydra Torrent is open source under the MIT licence. No accounts, no ads, no cookies, no analytics.</p></details>
   <details><summary>Is it legal?</summary><p>The software is. BitTorrent is an ordinary file-sharing protocol, and it is widely used to distribute Linux ISOs, open-source software, game updates and public-domain media. What you download with it is your responsibility. Downloading copyrighted material without permission is illegal in most countries, and Hydra does not change that. Hydra ships with no indexers and no content, so it only finds what you point it at. A VPN kill switch protects your privacy, not your legal position. This is not legal advice.</p></details>
-  <details><summary>Do I need Plex, Jellyfin or Jackett?</summary><p>No. Paste a magnet link or open a .torrent file and it downloads. Plex and Jellyfin are only for auto-filing and library scans, and Jackett is only for the built-in search.</p></details>
-  <details><summary>Does it work with Sonarr or Radarr?</summary><p>No. Hydra isn't a download client for them: it does the core of their job itself, with search through your Jackett, RSS rules that grab new episodes, and filing into Plex or Jellyfin. It doesn't do quality profiles, upgrading a file you already have, or calendars, so if you rely on those, keep your *arr stack.</p></details>
+  <details><summary>Do I need Plex, Jellyfin or Jackett?</summary><p>No. Paste a magnet link or open a .torrent file and it downloads. Plex and Jellyfin are only for auto-filing and library scans, and Jackett (or Prowlarr) is only for the built-in search.</p></details>
+  <details><summary>Does it work with Sonarr or Radarr?</summary><p>No. Hydra isn't a download client for them: it does the core of their job itself, with search through your Jackett or Prowlarr, RSS rules that grab new episodes, and filing into Plex or Jellyfin. It doesn't do quality profiles, upgrading a file you already have, or calendars, so if you rely on those, keep your *arr stack.</p></details>
   <details><summary>What does the VPN kill switch actually do?</summary><p>Hydra binds torrent traffic to your VPN interface. If the tunnel drops, transfers pause and nothing stays open on your real connection. They resume when the VPN is back. It is measured on a real drop: <a href="kill-switch.html">how it was tested, and the leak the test found</a>.</p></details>
   <details><summary>Why does Windows show a SmartScreen warning?</summary><p>The exe is not code-signed yet, because a signing certificate costs money. Choose More info, then Run anyway. You can check the download against the SHA256 shown above the screenshot.</p></details>
   <details><summary>Is it safe to expose to the internet?</summary><p>No. You can set a web UI password (Settings, Web UI password, or <code>HYDRA_PASSWORD</code> in Docker), and you should if anyone else shares your network. But Hydra is still built for your own network or a VPN: do not forward port 8765.</p></details>

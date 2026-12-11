@@ -78,6 +78,10 @@ Your browser will show a certificate warning the first time. That is expected: H
 
 ![Search to download](screenshots/Search.gif)
 
+**On your phone, from the couch.** Open Hydra in your phone's browser: the map, your downloads, search and every setting work on a small screen, and a single tap opens a search result.
+
+![Hydra on a phone: transfers with the live map, search results, and the theme picker](screenshots/Phone.png)
+
 ## Features
 
 - Browser UI from any device on your network
@@ -92,10 +96,13 @@ Your browser will show a certificate warning the first time. That is expected: H
 - Auto-sort to Plex and/or Jellyfin with a library scan on completion
 - HTTPS (self-signed certificate), rate limiting, and an optional web UI password with brute-force lockout
 - Windows system tray app with toast notifications
+- 27 themes, from quiet to fluoro (Kill Switch, Hot Pink Riot, Acid Rave, Glitch...), each repainting the map too
 
 ![Hydra Torrent - Downloads](screenshots/Downloads.png)
 
 ![Passport map](screenshots/Passport.png)
+
+![Four of the themes: Kill Switch, Hot Pink Riot, Acid Rave and Glitch](screenshots/Themes.png)
 
 ## Hydra or an *arr stack?
 

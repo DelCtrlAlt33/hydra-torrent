@@ -1834,6 +1834,10 @@
 
       /* Two themes per row: one per row made a very long list. */
       .theme-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+      /* Section contents were indented 44px on the left (to sit under the
+         title, past the chevron) but 20px on the right: on a phone that
+         lost width and put everything visibly off-centre. */
+      .acc-body-inner { padding-left: 16px; padding-right: 16px; }
 
       /* Search results: the four table columns don't fit a phone, so size,
          seeders and indexer were off the right edge. Each result is a
