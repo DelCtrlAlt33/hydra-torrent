@@ -9,8 +9,9 @@ real torrents, no mocks).
 import os
 import re
 
-import libtorrent as lt
 import pytest
+
+lt = pytest.importorskip("libtorrent")   # real torrents; CI runs without libtorrent
 
 import hydra_daemon as hd
 
