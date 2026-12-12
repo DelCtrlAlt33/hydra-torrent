@@ -13,6 +13,21 @@ where knowing *why* it broke matters as much as knowing that it's fixed now.
 
 ---
 
+## 2026-12-12 - Private torrents no longer leak to public trackers or DHT (v1.4.46)
+
+Security fix: anyone on a private tracker should update. Three separate paths let a private torrent be announced publicly. That shows the world what a private tracker has, and private trackers ban accounts for it. libtorrent itself refuses DHT, peer exchange and public trackers for a torrent marked private, so every case below was Hydra adding something on top.
+
+- **Hydra's list of public trackers was added to private .torrent files.** Every add path appended Hydra's supplemental public trackers, private torrents included. Private .torrent files now get no extra trackers. A magnet can't be identified as private until its metadata arrives, so its extras are removed the moment it is known to be private, and private torrents an older version announced publicly are cleaned up on restore.
+- **A restart replaced a torrent's own tracker with the public list.** On restore, setting `params.trackers` after `read_resume_data` replaces the trackers saved in the resume data instead of adding to them, and the cached metadata is the bare info dict, without announce URLs. So after any restart a torrent's own tracker was gone and only Hydra's public trackers were left. For a private torrent that means it stopped reporting to its own tracker (no ratio credit) and announced to public ones instead. Restore now rebuilds the torrent's own trackers from the resume data, the magnet and the metadata, and adds the public ones only to public torrents.
+- **Private magnets reached DHT before Hydra knew they were private.** A magnet starts with DHT on while its metadata is fetched. A magnet with a tracker of its own (the shape a private tracker's magnet has) now starts with DHT and public trackers off until its metadata says it is public, and that is kept across a restart.
+
+Proven live on Windows, libtorrent 2.1.1: a private .torrent with a local fake tracker, added, then the daemon stopped abruptly and restarted, with the trackers it saved compared. On 1.4.45 it had 11 public trackers as soon as it was added; after the restart its own tracker was gone and it never announced to it again. On 1.4.46 it had only its own tracker, before and after, and announced to it straight after the restart.
+
+Also in this release:
+
+- **The map's moving dots glide.** Drawing was never slow (1-2 ms a frame, no dropped frames). The dot crossed every line in the same 2.2 s, stepping by the curve's own parameter: on a long line (Australia to the UK, ~700 px) it jumped 4-8 px a frame, sped up and slowed down, and snapped back to the start. It now moves at one steady speed along the curve (about 2 px a frame), with a short fading tail, and fades in and out at the ends.
+- **Small countries on the map** (Hong Kong, Singapore, Malta...) are a solid dot lit by traffic, not a hollow ring that looked like a glitch, and hovering one shows its own details (Hong Kong's used to say China).
+
 ## 2026-12-11 - Search through Prowlarr as well as Jackett (v1.4.45)
 
 Hydra pitches itself to people replacing Sonarr + Radarr, and those people usually already run Prowlarr with their indexers set up in it. Trying Hydra meant installing Jackett and adding every indexer again, which is where a curious user gives up. Not a bug, but the same kind of first-run friction as v1.4.43.

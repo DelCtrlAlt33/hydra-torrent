@@ -3480,7 +3480,7 @@ const HydraMap = (() => {
       return;
     }
     const mapPt = _fracToMap(fx, fy);
-    const country = _countryAt(mapPt.x, mapPt.y);
+    const country = _smallCountryAt(e.clientX - rect.left, e.clientY - rect.top, rect) || _countryAt(mapPt.x, mapPt.y);
     if (country) {
       _fillTooltip(country);
       tooltip.style.display = 'block';
@@ -3619,15 +3619,39 @@ const HydraMap = (() => {
       }
       ctx.fill('evenodd');
     }
-    // Countries too small to have a shape at this resolution (Singapore,
-    // Malta, ...) get a ring at their capital instead.
-    ctx.strokeStyle = `rgba(${rgb},0.7)`;
-    ctx.lineWidth = 1;
-    for (const code of Object.keys(passport)) {
-      if (_SHAPE_CODES.has(code) || !COUNTRY_COORDS[code]) continue;
+    // Countries too small to have a shape at this resolution (Hong Kong,
+    // Singapore, Malta, ...) get a dot at their capital instead, lit by the
+    // same rule as the shapes. It was a hollow ring, which read as a glitch.
+    for (const code of _smallPassportCodes()) {
+      const s = passport[code];
+      const t = span > 0 ? (Math.log1p((s.down || 0) + (s.up || 0)) - passportLogMin) / span : 1;
       const p = _mapProject(COUNTRY_COORDS[code][0], COUNTRY_COORDS[code][1]);
-      ctx.beginPath(); ctx.arc(p.x * w, p.y * h, 3, 0, Math.PI * 2); ctx.stroke();
+      ctx.fillStyle = `rgba(${rgb},${Math.min(1, (0.35 + 0.55 * t * t) * boost).toFixed(3)})`;
+      ctx.beginPath(); ctx.arc(p.x * w, p.y * h, 2.6, 0, Math.PI * 2); ctx.fill();
     }
+  }
+
+  function _smallPassportCodes() {
+    return Object.keys(passport).filter(code => !_SHAPE_CODES.has(code) && COUNTRY_COORDS[code]);
+  }
+
+  // A small country's dot under the mouse (within a few pixels): those have
+  // no shape for _countryAt to find, so hovering one used to name whatever
+  // big country it sits on (Hong Kong's said China).
+  const _regionNames = window.Intl && Intl.DisplayNames ? new Intl.DisplayNames(['en'], { type: 'region' }) : null;
+  function _smallCountryAt(px, py, rect) {
+    let best = null, bestD = 8;
+    for (const code of _smallPassportCodes()) {
+      const p = _mapProject(COUNTRY_COORDS[code][0], COUNTRY_COORDS[code][1]);
+      const sx = ((p.x - view.vx) / view.vw - panX) * zoom * rect.width;
+      const sy = ((p.y - view.vy) / view.vh - panY) * zoom * rect.height;
+      const d = Math.hypot(sx - px, sy - py);
+      if (d < bestD) { bestD = d; best = code; }
+    }
+    if (!best) return null;
+    let name = best;
+    try { name = (_regionNames && _regionNames.of(best)) || best; } catch (e) { /* unknown code */ }
+    return { code: best, name: name.replace(/ SAR China$/, '') };
   }
 
   // Bundled flag-icons (same as the peer list); hidden if one is missing.
@@ -3743,6 +3767,71 @@ const HydraMap = (() => {
     ctx.beginPath(); ctx.arc(nx, ny, 1.8, 0, Math.PI * 2); ctx.fill();
   }
 
+  // The pulse along a line moves at one steady speed on every line, measured
+  // along the curve itself. It used to cross every line in the same 2.2 s and
+  // step along the curve's own parameter: on a long line it jumped 7-8 px a
+  // frame and sped up and slowed down, which read as stutter, and it snapped
+  // back to the start at the end. Now: constant speed, a short fading tail
+  // so each frame's step blends into the last, and a fade in and out at the
+  // ends instead of the snap.
+  const PULSE_SPEED = 0.1;      // share of the map's width per second
+  const PULSE_MIN_S = 1.6;      // a short line doesn't loop frantically
+  const ARC_STEPS = 48;
+
+  function _bez(t, a, c, b) { const u = 1 - t; return u * u * a + 2 * u * t * c + t * t * b; }
+
+  // Cumulative length along the curve at ARC_STEPS points, cached per node
+  // until the line's geometry changes (resize, zoom does not change it).
+  function _arcTable(n, sx, sy, mx, my, ex, ey) {
+    const key = sx + ',' + sy + ',' + mx + ',' + my + ',' + ex + ',' + ey;
+    if (n._arcKey === key) return n._arc;
+    const lens = new Float32Array(ARC_STEPS + 1);
+    let px = sx, py = sy, total = 0;
+    for (let i = 1; i <= ARC_STEPS; i++) {
+      const t = i / ARC_STEPS;
+      const x = _bez(t, sx, mx, ex), y = _bez(t, sy, my, ey);
+      total += Math.hypot(x - px, y - py);
+      lens[i] = total;
+      px = x; py = y;
+    }
+    n._arcKey = key;
+    n._arc = lens;
+    return lens;
+  }
+
+  // Curve parameter t at distance d along it.
+  function _tAt(lens, d) {
+    let lo = 0, hi = ARC_STEPS;
+    while (hi - lo > 1) {
+      const mid = (lo + hi) >> 1;
+      if (lens[mid] < d) lo = mid; else hi = mid;
+    }
+    const span = lens[hi] - lens[lo];
+    return (lo + (span > 0 ? (d - lens[lo]) / span : 0)) / ARC_STEPS;
+  }
+
+  function _drawPulse(n, now, sx, sy, mx, my, ex, ey, ww, rgb) {
+    const lens = _arcTable(n, sx, sy, mx, my, ex, ey);
+    const len = lens[ARC_STEPS];
+    if (len < 1) return;
+    const period = Math.max(PULSE_MIN_S, len / (PULSE_SPEED * ww));
+    const phase = (n.code.charCodeAt(0) % 10) / 10 + (n.code.charCodeAt(1) % 7) / 70;
+    const f = ((now / 1000 / period) + phase) % 1;          // 0..1 of the way along
+    const fade = Math.min(1, f / 0.08, (1 - f) / 0.08);     // in at the start, out at the end
+    const d = f * len;
+    // tail: a few dimmer points just behind the head
+    const gap = Math.max(1.5, len / period / 60 / 2);       // about half a frame's step apart
+    for (let k = 5; k >= 1; k--) {
+      const dk = d - k * gap;
+      if (dk <= 0) continue;
+      const t = _tAt(lens, dk);
+      ctx.fillStyle = `rgba(${rgb},${(0.32 * (1 - k / 6) * fade).toFixed(3)})`;
+      ctx.beginPath(); ctx.arc(_bez(t, sx, mx, ex), _bez(t, sy, my, ey), 1.6, 0, Math.PI * 2); ctx.fill();
+    }
+    const t = _tAt(lens, d);
+    _drawNode(_bez(t, sx, mx, ex), _bez(t, sy, my, ey), 4, 0.5 * fade, rgb);
+  }
+
   function _render(now) {
     const w = canvas.clientWidth, h = canvas.clientHeight;
     if (!w || !h) return;
@@ -3799,11 +3888,8 @@ const HydraMap = (() => {
         ctx.quadraticCurveTo(mx, my, ex0, ey0);
         // gentle ambient pulse traveling along settled connections, same direction as the sweep
         if (!prefersReducedMotion) {
-          const pulseT = ((now / 2200) + (n.code.charCodeAt(0) % 10) / 10) % 1;
-          const px = sx + ((mx - sx) * (2 - pulseT) + (ex0 - mx) * pulseT) * pulseT;
-          const py = sy + ((my - sy) * (2 - pulseT) + (ey0 - my) * pulseT) * pulseT;
           ctx.stroke();
-          _drawNode(px, py, 4, 0.5, lineRgb);
+          _drawPulse(n, now, sx, sy, mx, my, ex0, ey0, ww, lineRgb);
         }
       }
       ctx.stroke();

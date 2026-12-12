@@ -29,6 +29,7 @@ import sys
 import json
 import time
 import base64
+import urllib.parse
 import platform
 import queue
 import shutil
@@ -179,6 +180,93 @@ _TRACKERS: List[str] = [
     "udp://exodus.desync.com:6969/announce",
     "udp://bt1.archive.org:6969/announce",
 ]
+
+
+
+def _extra_trackers_for(ti) -> List[str]:
+    """The public trackers above, or none for a private torrent.
+
+    A private torrent (the 'private' flag in its info dict, set by private
+    trackers) must only ever be announced to its own tracker: announcing it
+    to public trackers leaks what the private tracker has and gets the
+    user's account banned. libtorrent does not stop add_tracker() or
+    add_torrent_params.trackers from adding public trackers to a private
+    torrent (checked against 2.0.11), so every caller has to ask first."""
+    try:
+        if ti is not None and ti.priv():
+            return []
+    except Exception:
+        pass
+    return list(_TRACKERS)
+
+
+# Per-torrent switches that keep a torrent off DHT, local peer discovery and
+# peer exchange. libtorrent does all three by itself for a torrent it knows is
+# private, but a magnet has no private flag until its metadata arrives.
+_PRIVATE_GUARD = (lt.torrent_flags.disable_dht | lt.torrent_flags.disable_lsd
+                  | lt.torrent_flags.disable_pex)
+_PASSKEY_PARAMS = frozenset({'passkey', 'authkey', 'torrent_pass', 'pid', 'uid',
+                             'apikey', 'auth', 'key', 'token'})
+_PASSKEY_TOKEN = re.compile(r'[A-Za-z0-9]{16,}')
+
+
+def _magnet_may_be_private(trackers) -> bool:
+    """True if any of a magnet's own trackers looks like a private tracker.
+
+    A private tracker's announce URL carries the user's passkey: UNIT3D
+    https://site/announce/<key>, Gazelle https://site/<key>/announce, or a
+    ?passkey= / ?torrent_pass= style parameter. Public tracker URLs carry
+    nothing like it. A magnet with no trackers at all relies on DHT, which a
+    private tracker never does, so it is treated as public."""
+    for url in trackers or ():
+        try:
+            u = urllib.parse.urlparse(url)
+            query = urllib.parse.parse_qs(u.query)
+        except Exception:
+            continue
+        if any(k.lower() in _PASSKEY_PARAMS for k in query):
+            return True
+        if any(_PASSKEY_TOKEN.fullmatch(seg) for seg in u.path.split('/')):
+            return True
+        if any(_PASSKEY_TOKEN.fullmatch(v) for vals in query.values() for v in vals):
+            return True
+    return False
+
+
+def _magnet_params(magnet_uri: str):
+    """add_torrent_params for a magnet link.
+
+    Hydra's public trackers are added up front, so the slow part (finding a
+    peer that has the metadata) can use them. Not for a magnet that looks
+    private (_magnet_may_be_private): until its metadata shows otherwise it
+    gets no extra trackers and stays off DHT, local discovery and peer
+    exchange, because announcing a private torrent anywhere but its own
+    tracker leaks it and can get the account banned. _settle_extra_trackers
+    lifts that once the metadata says it is public."""
+    params = lt.parse_magnet_uri(magnet_uri)
+    if _magnet_may_be_private(params.trackers):
+        params.flags |= _PRIVATE_GUARD
+    else:
+        params.trackers = list(dict.fromkeys(list(params.trackers) + _TRACKERS))
+    return params
+
+
+def _settle_extra_trackers(handle, ti) -> None:
+    """Called once a magnet's metadata is known. A magnet can't be told
+    apart from a private torrent before that (see _magnet_params), so the
+    public list may have been added up front to find peers faster; drop it
+    again if the torrent turns out to be private. If it is public, make sure
+    the list is there and lift the private guard a private-looking magnet was
+    added with."""
+    if _extra_trackers_for(ti):
+        handle.unset_flags(_PRIVATE_GUARD)
+        for tracker in _TRACKERS:
+            handle.add_tracker({'url': tracker})
+        return
+    extra = set(_TRACKERS)
+    handle.replace_trackers([t for t in handle.trackers() if t['url'] not in extra])
+    logger.info("Private torrent: announcing to its own tracker only")
+
 
 # Fields kept internally but never sent over the API
 _INTERNAL_FIELDS = frozenset({'handle', 'prev_bytes', 'prev_time', 'hidden'})
@@ -972,14 +1060,43 @@ class TorrentEngine:
         logger.info(f"Not adding a torrent that is already here: '{existing}'")
         return existing
 
+    def _restore_own_trackers(self, name: str, ti) -> None:
+        """Adding a .torrent Hydra already has puts its own trackers back.
+
+        Up to v1.4.45 a restart replaced a .torrent-added torrent's own
+        tracker with Hydra's public list (see _resume_persisted), and saved
+        it that way, so Hydra no longer knows that tracker. Adding the same
+        .torrent again is how to repair one: its trackers go back on, and for
+        a private torrent the public list comes off."""
+        handle = self.store.get_handle(name)
+        own = [tr.url for tr in ti.trackers()]
+        if handle is None or not own:
+            return
+        try:
+            public = set(_TRACKERS)
+            current = [t['url'] for t in handle.trackers()]
+            wanted = list(dict.fromkeys(own + [u for u in current if u not in public]
+                                        + _extra_trackers_for(ti)))
+            if wanted != current:
+                entries = []
+                for tier, url in enumerate(wanted):
+                    e = lt.announce_entry(url)
+                    e.tier = tier
+                    entries.append(e)
+                handle.replace_trackers(entries)
+                handle.force_reannounce()
+                logger.info(f"'{name}' added again: its own trackers are back ({len(own)})")
+        except Exception as e:
+            logger.warning(f"Could not restore the trackers of '{name}': {e}")
+
     # ── Add torrent ───────────────────────────────────────────────────────────
 
     def add_magnet(self, magnet_uri: str, save_path: Optional[str] = None) -> str:
         """
-        Add a magnet link and wait for metadata (≤120 s).
+        Add a magnet link and wait for its metadata (up to 10 minutes).
 
         Returns the real torrent name.
-        Raises TimeoutError if metadata is not received within 120 seconds.
+        Raises TimeoutError if metadata is not received within 10 minutes.
         Raises RuntimeError if the libtorrent session is not yet ready.
         """
         if self.ses is None:
@@ -999,17 +1116,14 @@ class TorrentEngine:
 
         vpn_required = load_config().get('vpn_required', False)
 
-        params = {
-            'url': magnet_uri,
-            'save_path': save_path,
-            'storage_mode': lt.storage_mode_t(2),
-        }
-        handle = lt.add_magnet_uri(self.ses, magnet_uri, params)
-        # Same fix as preview_magnet() - add the supplemental tracker list
-        # before the metadata wait below, not after it, so it can actually
-        # help find a peer instead of arriving once the slow part is over.
-        for tracker in _TRACKERS:
-            handle.add_tracker({'url': tracker})
+        # Built before the add, not changed after it: Hydra's public trackers
+        # are in the first announce (they help find a peer with the
+        # metadata), and a magnet that looks private is kept off DHT from the
+        # start instead of after its first lookup (see _magnet_params).
+        params = _magnet_params(magnet_uri)
+        params.save_path = save_path
+        params.storage_mode = lt.storage_mode_t(2)
+        handle = self.ses.add_torrent(params)
 
         # Extract display name from magnet URI for immediate display
         import urllib.parse
@@ -1068,8 +1182,7 @@ class TorrentEngine:
         real_name = ti.name() or "unnamed_torrent"
         logger.info(f"Metadata OK → '{real_name}' ({total_size:,} bytes)")
 
-        for tracker in _TRACKERS:
-            handle.add_tracker({'url': tracker})
+        _settle_extra_trackers(handle, ti)
         handle.force_reannounce()
 
         # Update the placeholder entry with real metadata. Never rename onto a
@@ -1111,6 +1224,7 @@ class TorrentEngine:
 
         existing = self._claim(ti.info_hashes(), for_preview=False)
         if existing is not None:
+            self._restore_own_trackers(existing, ti)
             return existing
 
         real_name = self._unique_store_name(ti.name() or os.path.splitext(filename)[0] or "unnamed_torrent")
@@ -1122,7 +1236,7 @@ class TorrentEngine:
         params.save_path = DOWNLOAD_DIR_INCOMPLETE
         handle = self.ses.add_torrent(params)
 
-        for tracker in _TRACKERS:
+        for tracker in _extra_trackers_for(ti):
             handle.add_tracker({'url': tracker})
         handle.force_reannounce()
 
@@ -1211,11 +1325,11 @@ class TorrentEngine:
         # it's a small handshake, not the file itself), but every file's
         # priority defaults to 0 so the piece picker never requests
         # actual data. commit_preview is what turns real priorities on.
-        params = lt.parse_magnet_uri(magnet_uri)
+        params = _magnet_params(magnet_uri)
         self._claim(params.info_hashes, for_preview=True)
         params.save_path = save_path
         params.storage_mode = lt.storage_mode_t(2)
-        params.flags = (lt.torrent_flags.default_flags
+        params.flags = (params.flags
                          | lt.torrent_flags.default_dont_download) & ~lt.torrent_flags.paused
         # Hydra's own supplemental tracker list (_TRACKERS) used to only
         # get added in commit_preview(), *after* metadata had already
@@ -1224,9 +1338,9 @@ class TorrentEngine:
         # connect to a real peer holding the full torrent) ran on
         # whichever trackers happened to be embedded in that specific
         # magnet plus DHT alone, missing the exact reliability net this
-        # list exists for. Setting it on params before add_torrent()
-        # means the initial announce already includes it.
-        params.trackers = list(dict.fromkeys(list(params.trackers) + _TRACKERS))
+        # list exists for. _magnet_params() puts it on params before
+        # add_torrent(), so the initial announce already includes it (except
+        # for a magnet that looks private).
         handle = self.ses.add_torrent(params)
 
         import urllib.parse
@@ -1371,8 +1485,7 @@ class TorrentEngine:
         real_name = ti.name() or name
         total_size = ti.total_size()
 
-        for tracker in _TRACKERS:
-            handle.add_tracker({'url': tracker})
+        _settle_extra_trackers(handle, ti)
         handle.force_reannounce()
 
         if real_name != name:
@@ -1444,6 +1557,10 @@ class TorrentEngine:
             if not total_size and s.has_metadata:
                 try:
                     ti = handle.torrent_file()
+                    # Restored magnets and ones added while the kill switch held
+                    # everything get their trackers settled here: public list
+                    # off if private, on (and DHT allowed) if public.
+                    _settle_extra_trackers(handle, ti)
                     total_size = ti.total_size()
                     self.store.update(name, size=total_size)
                     real_name = ti.name()
@@ -2239,16 +2356,44 @@ class TorrentEngine:
                     logger.warning(f"Saved metadata unusable for '{name}': {e}")
 
             def _trackers():
-                # read_resume_data() never restores trackers from a
-                # magnet-only add, so pull them back in from the magnet URI
-                # itself - without this the torrent has verified pieces but no
-                # way to reach peers for the rest.
-                if t.get('magnet'):
+                # Every tracker the torrent should have, spelled out: after
+                # read_resume_data(), params.trackers REPLACES all of the
+                # torrent's trackers, the ones in its own .torrent included
+                # (checked on libtorrent 2.0.11 and 2.1.1). Up to v1.4.45 this
+                # returned only Hydra's public list for a torrent added from a
+                # .torrent file, so after every restart such a torrent lost its
+                # own tracker: a private one was announced to the 11 public
+                # trackers and never to its own. Then (unreleased) it returned
+                # nothing for a private torrent, which left it no tracker at
+                # all. Found 2026-12-12 by the seed-time rule check.
+                #
+                # Own trackers: the ones saved in the resume data (the only
+                # place a .torrent's own tracker survives: the saved metadata
+                # is the bare info dict, without announce URLs), the magnet's
+                # (read_resume_data() never restores trackers from a
+                # magnet-only add) and any in the torrent info. Plus Hydra's
+                # public list, but never for a private torrent; leaving it out
+                # also cleans up private torrents an older version announced
+                # publicly.
+                own = []
+                if 'resume' in entry:
                     try:
-                        return list(lt.parse_magnet_uri(t['magnet']).trackers)
+                        own += list(lt.read_resume_data(entry['resume']).trackers)
                     except Exception:
                         pass
-                return list(_TRACKERS)
+                if t.get('magnet'):
+                    try:
+                        own += list(lt.parse_magnet_uri(t['magnet']).trackers)
+                    except Exception:
+                        pass
+                if ti is not None:
+                    try:
+                        own += [tr.url for tr in ti.trackers()]
+                    except Exception:
+                        pass
+                public = set(_TRACKERS)
+                own = [u for u in own if u not in public]
+                return list(dict.fromkeys(own + _extra_trackers_for(ti)))
 
             # 1. Fast resume: only with both pieces present (resume data alone
             # has no file list to verify pieces against), and never for a
@@ -2288,10 +2433,14 @@ class TorrentEngine:
                     handle = self.ses.add_torrent(params)
                 # 3. Nothing saved but the magnet link.
                 elif handle is None and t.get('magnet'):
-                    params = lt.parse_magnet_uri(t['magnet'])
+                    # Same rules as a new magnet; _monitor_download settles the
+                    # trackers once the metadata arrives. (This path used to add
+                    # the public list unconditionally and never take it off, so
+                    # a private magnet restored before its metadata arrived
+                    # kept announcing to public trackers.)
+                    params = _magnet_params(t['magnet'])
                     params.save_path = save_path
                     params.storage_mode = lt.storage_mode_t(2)
-                    params.trackers = list(dict.fromkeys(list(params.trackers) + _TRACKERS))
                     if finished:
                         params.flags = _seed_only_flags(params.flags)
                     handle = self.ses.add_torrent(params)
