@@ -1,0 +1,10 @@
+Hydra 1.4.45, libtorrent 2.1.1.0, mode add
+DHT nodes: 49
+  [public metadata arrived, private still waiting] add-private.bin: metadata=False guard(no DHT/LSD/PeX)=True trackers=1 ['http://127.0.0.1:18877/announce']
+  [public metadata arrived, private still waiting] add-public.bin: metadata=True guard(no DHT/LSD/PeX)=False trackers=12 ['http://127.0.0.1:18877/announce', 'https://tracker.gbitt.info:443/announce', 'https://tracker.tamersunion.org:443/announce'] ...
+  [public metadata arrived, private still waiting] DHT lookups so far: private 0, public 79
+  [after forced DHT announces] add-private.bin: metadata=False guard(no DHT/LSD/PeX)=True trackers=1 ['http://127.0.0.1:18877/announce']
+  [after forced DHT announces] add-public.bin: metadata=True guard(no DHT/LSD/PeX)=False trackers=12 ['http://127.0.0.1:18877/announce', 'https://tracker.gbitt.info:443/announce', 'https://tracker.tamersunion.org:443/announce'] ...
+  [after forced DHT announces] DHT lookups so far: private 0, public 388
+alert types seen: {'dht_outgoing_get_peers_alert': 388, 'tracker_error_alert': 338, 'dht_reply_alert': 14, 'dht_bootstrap_alert': 7, 'add_torrent_alert': 2, 'tracker_reply_alert': 2, 'cache_flushed_alert': 1}
+RESULT add: private DHT lookups 0 (must be 0), public 388 (control, > 0)

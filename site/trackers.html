@@ -1,0 +1,104 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>For private tracker staff: what Hydra sends and how it treats private torrents | Hydra Torrent</title>
+<meta name="description" content="How Hydra Torrent identifies itself to trackers, how it handles private torrents (DHT, peer exchange, local discovery, extra trackers) and how it reports upload and download, with the tests behind each answer.">
+<meta property="og:title" content="For private tracker staff: what Hydra sends">
+<meta property="og:description" content="peer_id and User-Agent, private torrent handling and stats reporting, measured and with the source lines.">
+<meta property="og:image" content="https://hydratorrent.org/img/Downloads.png">
+<meta property="og:url" content="https://hydratorrent.org/trackers.html">
+<meta property="og:site_name" content="Hydra Torrent">
+<meta property="og:type" content="article">
+<link rel="canonical" href="https://hydratorrent.org/trackers.html">
+<link rel="icon" href="/favicon.ico" sizes="48x48">
+<link rel="icon" href="/img/icon-192.png" type="image/png" sizes="192x192">
+<link rel="apple-touch-icon" href="/img/apple-touch-icon.png">
+<style>
+  @font-face { font-family:"JetBrains Mono"; font-weight:400; font-display:swap; src:url(fonts/jetbrains-mono-latin-400-normal.woff2) format("woff2"); }
+  @font-face { font-family:"Inter"; font-weight:400; font-display:swap; src:url(fonts/inter-latin-400-normal.woff2) format("woff2"); }
+  @font-face { font-family:"Inter"; font-weight:600; font-display:swap; src:url(fonts/inter-latin-600-normal.woff2) format("woff2"); }
+  :root { color-scheme: dark; --bg:#0e110f; --panel:#141815; --line:#242b26; --accent:#3fb771; --text:#d9dfda; --muted:#8f9a92; --link:#6fcf97;
+          --mono:"JetBrains Mono", ui-monospace, Consolas, Menlo, monospace; --sans:"Inter", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+  * { box-sizing:border-box; }
+  body { margin:0; background:var(--bg); color:var(--text); font:17px/1.7 var(--sans); }
+  .wrap { max-width:44rem; margin:0 auto; padding:2rem 16px 3rem; }
+  a { color:var(--link); text-underline-offset:3px; } a:hover { color:#fff; }
+  .back { font-size:.9rem; }
+  h1 { font:700 2.1rem/1.15 var(--sans); letter-spacing:-.02em; color:#fff; margin:1.2rem 0 .4rem; }
+  .meta { color:var(--muted); font-size:.92rem; margin:0 0 2rem; }
+  h2 { font:600 1.3rem/1.3 var(--sans); color:#fff; margin:2.4rem 0 .6rem; }
+  p, li { margin:.7rem 0; }
+  code { font-family:var(--mono); font-size:.86em; background:var(--panel); border:1px solid var(--line); border-radius:4px; padding:.05em .35em; overflow-wrap:anywhere; }
+  pre { font:13px/1.55 var(--mono); background:#050805; border:1px solid var(--line); border-radius:6px; padding:.9rem 1rem; overflow-x:auto; color:#bfe3bf; }
+  pre code { background:none; border:0; padding:0; font-size:inherit; }
+  .callout { background:var(--panel); border:1px solid var(--line); border-left:3px solid var(--accent); border-radius:6px; padding:.8rem 1.1rem; }
+  table { border-collapse:collapse; width:100%; font-size:.93rem; margin:1rem 0; }
+  th, td { text-align:left; padding:.45rem .6rem; border-bottom:1px solid var(--line); vertical-align:top; }
+  th { color:#fff; font-weight:600; }
+  footer { margin-top:3rem; padding-top:1rem; border-top:1px solid var(--line); color:var(--muted); font-size:.9rem; }
+</style>
+</head>
+<body>
+<div class="wrap">
+<p class="back"><a href="./">&larr; Hydra Torrent</a></p>
+<h1>For private tracker staff: what Hydra sends, and how it treats private torrents</h1>
+<p class="meta">Hydra Torrent &middot; December 2026 &middot; checked on 1.5.0, with libtorrent 2.1.1</p>
+
+<p>If you run a tracker's client whitelist and someone asked you about Hydra Torrent, this page is for you. It says how Hydra identifies itself, what it does with private torrents, and how it reports upload and download, and for each answer it gives the test or the source line behind it, so you can check instead of taking my word for it.</p>
+<p>Hydra is an open-source (MIT) BitTorrent client for people who run Plex or Jellyfin. It is built on <a href="https://www.libtorrent.org/">libtorrent</a> (rasterbar), the same library as qBittorrent and Deluge. It does not have its own BitTorrent protocol code: peer connections, tracker announces, DHT and the upload and download counters are all libtorrent's.</p>
+
+<h2>How Hydra identifies itself</h2>
+<table>
+  <tr><th></th><th>Hydra 1.5.0</th></tr>
+  <tr><td>peer_id</td><td><code>-HY1500-</code> followed by 12 random bytes (Azureus style: <code>-HY</code>, four digits from the version, <code>-</code>)</td></tr>
+  <tr><td>User-Agent on announces</td><td><code>HydraTorrent/1.5.0</code></td></tr>
+  <tr><td>Handshake client version</td><td><code>HydraTorrent/1.5.0</code></td></tr>
+  <tr><td>Engine</td><td>libtorrent 2.1.1 (Windows, Linux and Docker releases)</td></tr>
+</table>
+<p>Current releases are 1.x, so their peer_ids start with <code>-HY1</code>. The <code>HY</code> code is not used by any other client in libtorrent's or Transmission's client tables (Hydranode, a much older program, is <code>HN</code>). Hydra never presents itself as another client.</p>
+
+<h2>Private torrents</h2>
+<p>A torrent with the private flag must only ever talk to its own tracker. For a private <code>.torrent</code> file, Hydra:</p>
+<ul>
+  <li><strong>never announces it on DHT.</strong> libtorrent refuses to (<code>torrent::should_announce_dht()</code> in <code>src/torrent.cpp</code>, "don't announce private torrents").</li>
+  <li><strong>never announces it on local peer discovery.</strong> libtorrent refuses to, and Hydra turns local peer discovery off for everything anyway.</li>
+  <li><strong>does not use peer exchange for it.</strong> libtorrent creates no peer-exchange plugin for a private torrent (<code>src/ut_pex.cpp</code>).</li>
+  <li><strong>adds no trackers to it.</strong> Hydra adds a list of public trackers to public torrents. libtorrent would let it add them to private ones too, so Hydra checks the private flag first and leaves private torrents with their own tracker only, also after a restart.</li>
+</ul>
+<div class="callout"><p style="margin:0"><strong>Fixed in 1.4.46, and you should know about it:</strong> up to and including 1.4.45, when Hydra restarted, a torrent that had been added from a <code>.torrent</code> file lost its own tracker and got Hydra's public tracker list instead. For a private torrent that meant it was announced to 11 public trackers and no longer to yours. It was found on 2026-12-12 and fixed in 1.4.46, released the same day, with tests that run Hydra's real restart code. Users on 1.4.45 or older should update; adding the same <code>.torrent</code> again repairs a torrent that was affected.</p></div>
+<p>Measured with Hydra's real engine and its normal settings (DHT on), a private and a public torrent in the same session, both told to announce on DHT now, three times:</p>
+<pre><code>DHT get_peers lookups   public torrent: 600   private torrent: 0
+trackers on the private torrent: its own tracker only
+trackers on the public torrent:  its own tracker + Hydra's 11 public trackers</code></pre>
+<h2>Magnet links</h2>
+<p>A magnet has no private flag until its metadata arrives, and behind libtorrent-based seeders a private torrent's metadata may never arrive, because libtorrent does not hand it out (<code>src/ut_metadata.cpp</code>). So Hydra decides from the magnet's own tracker URLs: a private tracker's announce URL carries the user's passkey (<code>/announce/&lt;key&gt;</code>, <code>/&lt;key&gt;/announce</code>, <code>?passkey=</code>, <code>?torrent_pass=</code> and similar), and public tracker URLs do not. A magnet with such a URL is added with none of Hydra's public trackers and with DHT, local discovery and peer exchange switched off for that torrent before it starts. If its metadata later shows a public torrent, they are switched back on. The same applies when Hydra restarts with a magnet whose metadata has not arrived yet.</p>
+<pre><code>private magnet, new:                     DHT lookups 0   trackers: its own only
+private magnet, restored after restart:  DHT lookups 0   trackers: its own only
+public magnet (control):                 DHT lookups 388 / 449
+same restore test, Hydra before this fix: DHT lookups 383, its own + 11 public trackers</code></pre>
+<p>The <code>.torrent</code> file from your site is still the better choice: it carries the private flag from the start, so nothing depends on recognising the URL.</p>
+
+<h2>Upload and download reporting</h2>
+<p>Hydra reports exactly what libtorrent counts. It changes none of libtorrent's reporting settings, and there is no option in Hydra to alter what is sent. In the test, a separate libtorrent client downloaded a 2 MB private torrent from Hydra through a test tracker, and Hydra's next announce reported what the other side received, to the byte:</p>
+<pre><code>received by the other client      2,097,152 bytes
+uploaded= in Hydra's announce     2,097,152
+peer_id=-HY1500-  User-Agent: HydraTorrent/1.5.0</code></pre>
+
+<h2>What these tests do not cover</h2>
+<ul>
+  <li>Peer exchange was checked in libtorrent's source, not live (that needs real peers exchanging peer lists).</li>
+  <li>The <code>stopped</code> event at shutdown and respecting <code>min interval</code> are libtorrent's job and were not measured separately.</li>
+  <li>One machine, Windows 11, a test tracker on loopback. The same checks pass on libtorrent 2.0.11.</li>
+  <li>Seeding time for minimum-seed-time rules is libtorrent's own count (time spent seeding, not paused). See <a href="https://github.com/DelCtrlAlt33/hydra-torrent/tree/main/benchmarks/seed-rules">benchmarks/seed-rules</a>.</li>
+</ul>
+
+<h2>Check it yourself</h2>
+<p>The test script, its raw output and the source references are in the repository: <a href="https://github.com/DelCtrlAlt33/hydra-torrent/tree/main/benchmarks/private-torrents">benchmarks/private-torrents</a>. It runs Hydra's own code against a tracker it starts itself, in a throwaway folder, and prints every announce Hydra makes.</p>
+<p>If something here is wrong, or your whitelist needs something Hydra does not do, please open an issue on <a href="https://github.com/DelCtrlAlt33/hydra-torrent/issues">GitHub</a>. I would rather fix it than have users break your rules.</p>
+
+<footer>No cookies, no analytics. Only use Hydra for things you have the right to download.</footer>
+</div>
+</body>
+</html>

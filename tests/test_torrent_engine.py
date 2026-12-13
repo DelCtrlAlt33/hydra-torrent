@@ -261,7 +261,7 @@ class _FakeErrorStatus:
 
 
 class _FakeErrorHandle:
-    def status(self):
+    def status(self, flags=None):
         return _FakeErrorStatus()
 
 
@@ -303,7 +303,7 @@ class _FakeSeedingStatus:
 
 
 class _FakeSeedingHandle:
-    def status(self):
+    def status(self, flags=None):
         return _FakeSeedingStatus()
 
 
@@ -355,7 +355,7 @@ class _FakeRecheckingStatus:
 
 
 class _FakeRecheckingHandle:
-    def status(self):
+    def status(self, flags=None):
         return _FakeRecheckingStatus()
 
 
@@ -602,7 +602,7 @@ class _FakeBlipHandle:
     def __init__(self):
         self._calls = 0
 
-    def status(self):
+    def status(self, flags=None):
         self._calls += 1
         if self._calls == 1:
             return _FakeBlipStatus(state=4, is_finished=True, is_seeding=False, progress=1.0, total_done=0)
@@ -1275,7 +1275,7 @@ class _PauseTrackingHandle:
         self.paused = paused
         self.calls = []
 
-    def status(self):
+    def status(self, flags=None):
         return _PauseTrackingStatus(self.paused)
 
     def pause(self):
@@ -1417,22 +1417,58 @@ def test_store_save_is_throttled_but_state_changes_save_immediately(tmp_path, mo
     store = hd.DaemonStore(path=str(tmp_path / "transfers.json"))
     saves = []
     monkeypatch.setattr(store, "save", lambda p: saves.append(p))
+    # State changes save at once, but never closer together than this (an
+    # import of thousands of torrents used to rewrite the file per add).
+    store._SAVE_MIN_GAP = 0.05
+    settle = lambda: time.sleep(0.15)
+    # "Immediate" saves run on a background thread straight away, never on
+    # the caller's thread, so give them a moment.
+    soon = lambda: time.sleep(0.03)
 
     store.add("a", "magnet:?xt=urn:btih:x", 1, None)
+    soon()
     assert len(saves) == 1                       # structural change: immediate
 
     for i in range(50):
         store.update("a", speed_down=float(i), progress=float(i))
+    settle()
     assert len(saves) == 1                       # routine progress: throttled
 
     store.update("a", status="Paused")
+    soon()
     assert len(saves) == 2                       # persisted field changed: immediate
 
     store.update("a", status="Paused")
+    settle()
     assert len(saves) == 2                       # same value again: nothing new
 
     store.remove("a")
+    soon()
     assert len(saves) == 3
+
+    store.add("b", "magnet:?xt=urn:btih:y", 1, None)
+    store.add("c", "magnet:?xt=urn:btih:z", 1, None)
+    assert len(saves) == 3                       # right after a save: held back...
+    settle()
+    assert len(saves) == 4                       # ...and saved once, shortly after
+
+
+def test_store_never_saves_on_the_callers_thread(tmp_path, monkeypatch):
+    """With 30,000 torrents a save took 0.8s and ran inside update(), so a
+    restart rewrote the whole file once per torrent re-added (hours)."""
+    store = hd.DaemonStore(path=str(tmp_path / "transfers.json"))
+    saves = []
+    def slow_save(p):
+        time.sleep(0.3)
+        saves.append(p)
+    monkeypatch.setattr(store, "save", slow_save)
+    store.add("a", "magnet:?xt=urn:btih:x", 1, None)
+    t0 = time.perf_counter()
+    for i in range(200):
+        store.update("a", paused=bool(i % 2))    # every one a "save now" change
+    assert time.perf_counter() - t0 < 0.2, "update() waited for a save"
+    time.sleep(0.3 + 0.6 + 0.3 + 0.2)            # first save, gap (2 x save time), second save
+    assert len(saves) == 2, "changes made during a save go into one more save, not 200"
 
 
 # ---------------------------------------------------------------------------

@@ -1,0 +1,7 @@
+# INVALID for comparison: libtorrent 2.0.11, before the restart tracker fix (restored torrents had no tracker). Kept for the record.
+Hydra 1.4.45 libtorrent 2.0.11.0; imports took 0.9s
+[restart] launch -> all 30000 seeding: 24.0s; working set 393 MB, private 384 MB
+[restart] paused: Counter({False: 30000})
+[restart] idle CPU over 60s with 30000 seeding: 3.6% of one core; working set 360 MB, private 351 MB
+[restart] shutdown (resume data + transfers.json) took 6.2s
+commit: caee544 + uncommitted save/idle fixes

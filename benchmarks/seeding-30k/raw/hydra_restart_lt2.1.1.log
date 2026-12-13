@@ -1,0 +1,13 @@
+# INVALID for comparison: run before the restart tracker fix. Hydra's restored torrents had NO tracker (trackers per torrent: 0), so they never announced, while qBittorrent's did. Kept for the record.
+Hydra 1.4.45 libtorrent 2.1.1.0; imports took 1.1s
+[restart] launch -> all 30000 seeding: 23.1s; working set 412 MB, private 409 MB
+[restart] paused: Counter({False: 30000})
+[restart] idle CPU over 60s with 30000 seeding: 3.3% of one core; working set 406 MB, private 400 MB
+[restart] shutdown (resume data + transfers.json) took 6.2s
+--- repeat run
+Hydra 1.4.45 libtorrent 2.1.1.0; imports took 1.0s
+[restart] launch -> all 30000 seeding: 23.2s; working set 412 MB, private 407 MB
+[restart] paused: Counter({False: 30000})
+[restart] idle CPU over 60s with 30000 seeding: 3.8% of one core; working set 406 MB, private 402 MB
+[restart] shutdown (resume data + transfers.json) took 6.2s
+code: commit 03bc8c3 + uncommitted fix (no get_torrent_status); venv from requirements.txt

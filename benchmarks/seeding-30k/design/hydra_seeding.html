@@ -1,0 +1,151 @@
+<!DOCTYPE html>
+<html><head><meta charset="utf-8"><title>Hydra Torrent - Seeding (experiment)</title>
+<style>
+:root{--bg:#0a0a0a;--card:#0f1a0f;--border:#1a331a;--accent:#00ff41;--dim:#008f11;--red:#ff3b3b;--yellow:#ccff00;--purple:#9b59ff}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--accent);font:14px 'Segoe UI',system-ui,sans-serif}
+.mono{font-family:Consolas,'Courier New',monospace}
+header{display:flex;align-items:center;height:48px;padding:0 24px;border-bottom:1px solid var(--border);background:#0b120b}
+.brand{display:flex;align-items:center;gap:8px;width:250px}
+.brand img{width:22px;height:22px;border-radius:50%}
+.brand .v{color:#1f5a1f;font:11px Consolas,monospace}
+.tab{color:var(--dim);padding:13px 18px;font-size:15px;cursor:pointer}
+.tab.active{color:var(--accent);font-weight:600;border-bottom:2px solid var(--accent)}
+.right{margin-left:auto;display:flex;gap:14px;align-items:center;font-weight:600;font-size:13px}
+.prot{border:1px solid var(--dim);border-radius:16px;padding:5px 14px;font-weight:500}
+.prot:before{content:"\25CF  "}
+main{max-width:1640px;margin:0 auto;padding:18px 24px}
+.panel{background:#000;border:1px solid var(--border);border-radius:3px;padding:14px 16px}
+.phead{font:12px Consolas,monospace;letter-spacing:.5px;color:var(--dim);display:flex;gap:6px}
+.phead b{color:var(--accent);font-weight:400}
+.phead .r{margin-left:auto}
+.log{margin-top:12px;font:12px/1.9 Consolas,monospace}
+.log .t{color:var(--dim)}
+.log .c{display:inline-block;width:70px}
+.log .c.red{color:var(--red)} .log .c.yel{color:var(--yellow)} .log .c.grn{color:var(--accent)}
+.log .m{color:#2fbf4a}
+.log a{color:var(--accent);margin-left:10px;text-decoration:underline;cursor:pointer}
+.filter{display:flex;gap:10px;margin:16px 0}
+.filter input{flex:1;background:var(--bg);border:1px solid var(--border);color:var(--accent);padding:12px 16px;font:14px 'Segoe UI'}
+.filter button{background:transparent;border:1px solid var(--border);color:var(--dim);padding:0 16px;font:12px Consolas,monospace;cursor:pointer}
+.filter button.on{background:var(--accent);color:#000;border-color:var(--accent);font-weight:700}
+.row{background:var(--card);border:1px solid var(--border);margin-bottom:8px;position:relative}
+.row.open{border-color:var(--dim)}
+.rh{display:grid;grid-template-columns:24px 18px 1fr 110px 140px 120px 120px 110px 70px;align-items:center;height:56px;padding:0 16px;cursor:pointer;font-size:14px}
+.rh .chev{color:var(--dim);font-size:11px}
+.row.open .chev{color:var(--accent)}
+.rh .dot{width:8px;height:8px;border-radius:50%}
+.rh .nm{font-size:17px;font-weight:500}
+.rh .s{color:var(--dim)}
+.rh .s b{color:var(--accent);font-weight:500}
+.rh .warn{color:var(--red)}
+.rh .ok{color:var(--dim)}
+.bar{position:absolute;left:0;bottom:0;height:3px;background:var(--accent)}
+.body{display:none;padding:6px 52px 16px}
+.row.open .body{display:block}
+.pills{display:flex;gap:8px;margin:10px 0 14px}
+.pill{border:1px solid var(--border);border-radius:14px;padding:5px 14px;font-size:12px;color:var(--dim);cursor:pointer}
+.pill.on{background:var(--accent);color:#000;border-color:var(--accent)}
+.sub{font:12px Consolas,monospace;color:var(--dim);margin-bottom:10px}
+.sub b{color:var(--accent);font-weight:400}
+table{width:100%;border-collapse:collapse;font:13px Consolas,monospace}
+th{text-align:left;padding:4px 6px 8px;color:var(--dim);font-size:10px;font-weight:700;letter-spacing:.5px;border-bottom:1px solid var(--border)}
+td{padding:7px 6px;border-bottom:1px solid rgba(255,255,255,.04);white-space:nowrap}
+td.n{color:var(--dim)}
+.owe{color:var(--yellow)} .bad{color:var(--red)} .done{color:var(--dim)}
+.x{border:1px solid var(--border);color:var(--dim);width:28px;height:28px;display:inline-flex;align-items:center;justify-content:center;font-size:12px}
+th.sort{cursor:pointer;user-select:none}
+th.sort:hover{color:var(--accent)}
+th.sorted{color:var(--accent)}
+.sd{display:inline-block;width:7px;height:7px;border-radius:50%;margin-right:8px;vertical-align:middle}
+.sd.act{background:var(--accent);box-shadow:0 0 6px var(--accent)}
+.sd.idle{background:#1f4a1f}
+input[type=checkbox]{accent-color:#00ff41;margin:0}
+.cat{font-size:10px;border:1px solid var(--border);padding:1px 6px;border-radius:8px;color:var(--dim)}
+.low{color:var(--yellow)}
+.bulk{display:none;align-items:center;gap:10px;background:#000;border:1px solid var(--dim);padding:8px 12px;margin-bottom:10px;font:12px Consolas,monospace}
+.bulk.on{display:flex}
+.bulk span{margin-right:auto}
+.bulk button{background:transparent;border:1px solid var(--border);color:var(--accent);padding:4px 12px;font:12px Consolas,monospace;cursor:pointer}
+.bulk button.d{color:var(--red);border-color:#4a1a1a}
+.rh{grid-template-columns:24px 18px 1fr 110px 170px 110px 120px 110px 70px!important}
+</style></head><body>
+<header>
+ <div class="brand"><img src="https://hydratorrent.org/img/icon-192.png" alt=""><span>Hydra Torrent</span><span class="v">v1.4.46</span></div>
+ <div class="tab">Transfers</div><div class="tab active">Seeding</div><div class="tab">Search</div><div class="tab">Auto-DL</div><div class="tab">Settings</div>
+ <div class="right"><span>0 B/s &#8595;</span><span>14.8 MB/s &#8593;</span><span class="prot">Protected</span></div>
+</header>
+<main>
+ <div class="panel">
+  <div class="phead"><span>HYDRA://SEED</span>&middot;<b>4,812 torrents</b>&middot;<b>5 trackers</b>&middot;<b>61 uploading</b><span class="r">uploaded <b>186.3 TB</b> &middot; free <b>18.4 TB</b> / 96 TB</span></div>
+  <div class="log">
+   <div><span class="t">14:42:25</span>&nbsp; <span class="c red">[h&amp;r]</span><span class="m">tracker-beta.me &middot; 2 stopped before 7d &middot; 3d left</span><a>resume</a></div>
+   <div><span class="t">14:31:02</span>&nbsp; <span class="c red">[unreg]</span><span class="m">tracker-alpha.cc &middot; 11 removed by tracker</span><a>remove</a></div>
+   <div><span class="t">13:58:47</span>&nbsp; <span class="c yel">[files]</span><span class="m">4 missing on disk &middot; /mnt/media/movies</span><a>locate</a></div>
+   <div><span class="t">13:12:09</span>&nbsp; <span class="c grn">[space]</span><span class="m">412 done + idle 90d &middot; 1.9 TB reclaimable</span><a>review</a></div>
+  </div>
+ </div>
+
+ <div class="filter"><input placeholder="filter 4,812 torrents..."><button class="on">ALL</button><button>OWED</button><button>DONE</button><button>PROBLEMS</button></div>
+
+ <div id="rows"></div>
+</main>
+<script>
+const T=[
+ ["tracker-alpha.cc",1722,"71.2 TB",96,11,"4.2 MB/s",0.92],
+ ["music-tracker.org",1142,"48.9 TB",31,0,"6.1 MB/s",0.97],
+ ["tracker-beta.me",1038,"38.0 TB",212,2,"2.9 MB/s",0.79],
+ ["tv-tracker.net",604,"21.7 TB",18,0,"1.4 MB/s",0.97],
+ ["book-tracker.io",311,"6.5 TB",4,0,"210 KB/s",0.99]];
+// name, cat, sizeGB, seeds, peers, upGB, seededDays, owes, upKB, added, active
+const ITEMS=[
+ ["Nosferatu.1922.1080p.BluRay.x264-NOIR","movie",7.8,3,1,3.2,4.1,"3d 22h",312,"2026-12-08",1],
+ ["Charade.1963.2160p.UHD.BluRay.x265-HQ","movie",21.4,41,0,2.6,1.2,"5d 19h",0,"2026-12-11",0],
+ ["The.General.1926.1080p.BluRay.REMUX-ARC","movie",24.9,2,2,194.2,412,"",1840,"2025-10-27",1],
+ ["Detour.1945.720p.BluRay.x264-GRP","movie",4.4,188,0,13.3,288,"",0,"2026-02-27",0],
+ ["Carnival.of.Souls.1962.1080p.BluRay.x264-NOIR","movie",8.1,0,0,0,0,"unregistered",0,"2026-11-30",0],
+ ["Safety.Last.1923.1080p.BluRay.x264-ARC","movie",6.6,6,0,35.9,601,"",0,"2025-04-20",0],
+ ["Space.Series.S03.1080p.WEB-DL-EPI","tv",38.2,4,3,71.0,96,"",2210,"2026-09-07",1],
+ ["Old.Western.Serial.S01.720p.WEB-DL-GRP","tv",12.5,1,0,40.1,350,"",0,"2025-12-27",0],
+ ["Bach - Goldberg Variations (1981) [FLAC 24-96]","music",1.6,9,1,22.4,733,"",640,"2024-12-09",1],
+ ["Chopin - Nocturnes (1965) [FLAC]","music",0.4,57,0,0.9,44,"",0,"2026-10-29",0]];
+const fmt=g=>g>=1000?(g/1000).toFixed(2)+" TB":g>=1?g.toFixed(1)+" GB":(g*1000).toFixed(0)+" MB";
+const days=d=>d<1?Math.round(d*24)+"h":d<7?Math.floor(d)+"d "+Math.round((d%1)*24)+"h":Math.round(d)+"d";
+const COLS=[["",null],["NAME",0],["CAT",1],["SIZE",2],["SEEDS",3],["PEERS",4],["UPLOADED",5],["RATIO",11],["SEEDED",6],["OWES",7],["UP",8],["ADDED",9]];
+let sortK=3, sortDir=1;
+function rowsHtml(){
+ const it=ITEMS.map(r=>[...r.slice(0,11),r[2]?r[5]/r[2]:0]);
+ it.sort((a,b)=>{const x=a[sortK],y=b[sortK];return (x>y?1:x<y?-1:0)*sortDir});
+ return it.map(r=>{
+  const owe=r[7]=="unregistered"?'<td class="bad">unregistered</td>':r[7]?`<td class="owe">${r[7]}</td>`:'<td class="done">-</td>';
+  return `<tr><td><input type="checkbox" onchange="bulk()"></td><td><span class="sd ${r[10]?'act':'idle'}"></span>${r[0]}</td><td><span class="cat">${r[1]}</span></td><td class="n">${fmt(r[2])}</td><td class="${r[3]<=3?'low':'n'}">${r[3]}</td><td class="n">${r[4]}</td><td>${fmt(r[5])}</td><td>${r[11].toFixed(2)}</td><td class="n">${r[6]?days(r[6]):'-'}</td>${owe}<td class="n">${r[8]?(r[8]>=1000?(r[8]/1000).toFixed(1)+' MB/s':r[8]+' KB/s'):'idle'}</td><td class="n">${r[9]}</td></tr>`}).join("");
+}
+function head(){return '<tr>'+COLS.map(([h,k],i)=>i==0?'<th><input type="checkbox" onchange="all_(this)"></th>':`<th class="sort${k===sortK?' sorted':''}" onclick="srt(${k})">${h}${k===sortK?(sortDir>0?' &#9650;':' &#9660;'):''}</th>`).join('')+'</tr>'}
+function srt(k){sortDir=(k===sortK)?-sortDir:(k==0||k==1?1:-1);sortK=k;draw()}
+function all_(c){document.querySelectorAll('.row.open tbody input').forEach(x=>x.checked=c.checked);bulk()}
+function bulk(){const n=document.querySelectorAll('.row.open tbody input:checked').length;const b=document.getElementById('bulk');if(b){b.classList.toggle('on',n>0);b.querySelector('span').textContent=n+' selected';}}
+function draw(){const tb=document.getElementById('tb');if(tb){tb.querySelector('thead').innerHTML=head();tb.querySelector('tbody').innerHTML=rowsHtml();bulk();}}
+sortK=3;sortDir=1;
+document.getElementById("rows").innerHTML=T.map((t,i)=>`
+<div class="row${i==2?' open':''}">
+ <div class="rh" onclick="this.parentNode.classList.toggle('open')">
+  <span class="chev">${i==2?'&#9660;':'&#9654;'}</span><span class="dot" style="background:${t[4]?'var(--red)':'var(--accent)'}"></span>
+  <span class="nm">${t[0]}</span>
+  <span class="s"><b>${t[1].toLocaleString()}</b> seeding</span>
+  <span class="s"><b>${t[2]}</b> sent by Hydra</span>
+  <span class="s"><b style="color:var(--yellow)">${t[3]}</b> owed</span>
+  <span class="${t[4]?'warn':'ok'}">${t[4]?t[4]+' problems':'clean'}</span>
+  <span class="s">${t[5]}&#8593;</span>
+  <span style="text-align:right"><span class="x">&#8942;</span></span>
+ </div>
+ <div class="bar" style="width:${t[6]*100}%;background:${t[4]?'var(--purple)':'var(--accent)'}"></div>
+ <div class="body">
+  <div class="pills"><span class="pill on">OWED</span><span class="pill">DONE</span><span class="pill">PROBLEMS</span><span class="pill">RULES</span></div>
+  <div class="sub">HYDRA://TRACKER &middot; <b>${t[0]}</b> &middot; seed 7d per torrent &middot; site ratio: see ${t[0]}</div>
+  ${i==2?`<div class="bulk" id="bulk"><span></span><button>pause</button><button>resume</button><button>recheck</button><button class="d">remove</button></div>
+  <table id="tb"><thead></thead><tbody></tbody></table>`:''}
+ </div>
+</div>`).join("");
+draw();
+</script>
+</body></html>

@@ -1,0 +1,23 @@
+2026-12-12 17:19:52,973 - INFO - New daemon API key generated and saved to hydra_config.json
+2026-12-12 17:19:53,096 - INFO - Loaded 4 transfer(s) from <work>\seedrules3\transfers.json
+2026-12-12 17:19:53,106 - INFO - 'private-rule' reached seed ratio 2.00 but is kept: priv.example wants 0.0 h more seeding
+2026-12-12 17:19:53,108 - INFO - 'private-moved' reached seed ratio 2.00 but is kept: priv.example wants 0.0 h more seeding
+2026-12-12 17:19:53,109 - INFO - 'private-norule' reached seed ratio 2.00 but is kept: its tracker other.example has no seeding rule, so a private torrent is never removed automatically
+2026-12-12 17:19:53,118 - INFO - 'public' reached seed ratio 2.00 (target 1.5) - auto-removing
+Hydra 1.4.45, libtorrent 2.1.1.0; seed ratio 1.5, rule priv.example = 1 h; saved seed time 59 min 45 s each
+t=  0.0s  private-rule=3585s  private-moved=3585s  private-norule=3585s  public=removed
+t=  5.0s  private-rule=3590s  private-moved=3590s  private-norule=3590s  public=removed
+t= 10.0s  private-rule=3595s  private-moved=3595s  private-norule=3595s  public=removed
+2026-12-12 17:20:08,132 - INFO - 'private-rule' reached seed ratio 2.00 (target 1.5) - auto-removing
+2026-12-12 17:20:08,132 - INFO - 'private-moved' reached seed ratio 2.00 (target 1.5) - auto-removing
+t= 15.0s  private-rule=removed  private-moved=removed  private-norule=3600s  public=removed
+t= 20.0s  private-rule=removed  private-moved=removed  private-norule=3605s  public=removed
+t= 25.1s  private-rule=removed  private-moved=removed  private-norule=3610s  public=removed
+t= 30.1s  private-rule=removed  private-moved=removed  private-norule=3615s  public=removed
+t= 35.1s  private-rule=removed  private-moved=removed  private-norule=3620s  public=removed
+t= 40.1s  private-rule=removed  private-moved=removed  private-norule=3625s  public=removed
+
+RESULT private-rule    removed after 15.0 s
+RESULT private-moved   removed after 15.0 s
+RESULT private-norule  still seeding after 45 s
+RESULT public          removed after 0.0 s

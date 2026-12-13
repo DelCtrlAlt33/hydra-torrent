@@ -4,7 +4,7 @@ No imports from other hydra modules - keeps this file importable in any context.
 """
 
 from enum import Enum
-from typing import List, Optional
+from typing import Any, List, Optional, Dict
 from pydantic import BaseModel, Field
 
 
@@ -117,6 +117,10 @@ class DaemonStatus(BaseModel):
     total_download_rate: float = 0.0   # bytes/sec
     total_upload_rate: float = 0.0     # bytes/sec
     num_torrents: int = 0
+    # The Seeding tab: {'on', 'choice' (None = never chosen), 'reason' it came
+    # on by itself: 'import', 'private', 'rules', 'size' or ''}
+    seeding_tab: Dict[str, Any] = {}
+    seeding_count: int = 0             # torrents in the Seeding tab
 
 
 class IntegrationHealth(BaseModel):
@@ -162,9 +166,15 @@ class ConfigResponse(BaseModel):
     auto_move_to_plex: bool = True
     vpn_required: bool = False
     seed_ratio: float = 0.0           # 0 = seed forever; >0 = auto-remove at ratio
+    # Tracker host -> minimum seeding hours before the seed ratio may remove a
+    # torrent from it. Private torrents from a tracker not listed are never
+    # removed automatically.
+    tracker_rules: Dict[str, float] = {}
     download_rate_limit: int = 0      # bytes/sec; 0 = unlimited
     upload_rate_limit: int = 0        # bytes/sec; 0 = unlimited
     peer_port: int = 0                # BitTorrent listening port; 0 = default (6001)
+    seeding_tab: bool = False         # finished torrents move to the Seeding tab (now)
+    seeding_tab_choice: Optional[bool] = None   # the user's choice; None = never chosen (off)
     daemon_api_key: str = ""          # read-only; displayed for tray config copy
     platform: str = ""                # read-only; host OS string for bug reports
     ui_password_source: str = ""      # read-only; "env", "config" or "" (no web UI password)
@@ -184,11 +194,13 @@ class ConfigUpdate(BaseModel):
     auto_move_to_plex: Optional[bool] = None
     vpn_required: Optional[bool] = None
     seed_ratio: Optional[float] = None
+    tracker_rules: Optional[Dict[str, float]] = None
     download_rate_limit: Optional[int] = None   # bytes/sec; 0 = unlimited
     upload_rate_limit: Optional[int] = None     # bytes/sec; 0 = unlimited
     # BitTorrent listening port; 0 = default. For a VPN that forwards a port
     # to you (PIA, ProtonVPN, AirVPN), which picks the number itself.
     peer_port: Optional[int] = Field(default=None, ge=0, le=65535)
+    seeding_tab: Optional[bool] = None
 
 
 # ---------------------------------------------------------------------------
@@ -261,3 +273,33 @@ class AddRssRuleRequest(BaseModel):
 class PatchRssRuleRequest(BaseModel):
     enabled: Optional[bool] = None
     quality: Optional[str] = None
+
+
+class SeedingMatch(BaseModel):
+    """Every Seeding-tab torrent matching this, as the tab shows them:
+    tracker (omitted = all trackers, '' = unknown), filter, q (name search)."""
+    tracker: Optional[str] = None
+    filter: str = 'all'
+    q: str = ''
+
+
+class SeedingBulkRequest(BaseModel):
+    """Pause, resume, recheck or remove many seeding torrents at once (the
+    Seeding tab's selection). Either names, or match ("select all matching";
+    the match is re-evaluated when the action runs) minus exclude. remove
+    keeps the files."""
+    names: List[str] = Field(default=[], max_length=2000)
+    match: Optional[SeedingMatch] = None
+    exclude: List[str] = Field(default=[], max_length=2000)
+    action: str
+
+
+class QbitImportRequest(BaseModel):
+    """A qBittorrent BT_backup folder, and path mappings [[from, to], ...] for
+    a qBittorrent that saw its files under other paths (Docker, another PC)."""
+    path: str
+    remap: List[List[str]] = Field(default=[], max_length=50)
+    check_files: bool = True
+    # Import everything paused, to look it over before anything announces to
+    # a tracker (e.g. a private tracker whose rules don't list Hydra yet).
+    start_paused: bool = False

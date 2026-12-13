@@ -1,0 +1,10 @@
+# qBittorrent import through Hydra's UI: 30,000-torrent BT_backup (qBittorrent 5.3.1 format, libtorrent 2.x naming), empty Hydra on libtorrent 2.1.1, headless Chrome, 2026-12-12
+scan: 22.4s
+preview: 30,000 torrents in qBittorrent · 30,000 can be imported (30,000 complete, 0 not finished) · 1.8 GB | qBittorrent saved them in: | <scratch>\tmp.8Chtzblj1J\data (30,000)
+import: 35.9s
+result: imported 30,000: 30,000 seeding, 0 downloading, 0 paused
+Hydra now: 30000 transfers, 30000 seeding, statuses {"Seeding": 30000}
+all-time upload carried over: 0 bytes
+seeding summary: {"torrents": 30000, "uploaded": 0, "speed_up": 0, "trackers": 1, "matching": 30000, "owed": 30000, "done": 0, "problems": 0, "earning": 0, "attention": 0, "failed": 0, "unregistered": 0, "tracker_errors": 18624}
+page errors: []
+after an abrupt stop and restart: Seeding tab has 30000 torrents, 2s after starting

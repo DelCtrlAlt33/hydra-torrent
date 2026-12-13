@@ -1,0 +1,12 @@
+daemon CPU, no UI connected, 30s: 5.0% of one core
+page DOM ready: 1.0s
+  0 rows at 1.0s (page answered in 0.01s)
+first row visible: 119.9s
+  30000 rows at 119.9s (page answered in 117.91s)
+all rows: 119.9s; worst page answer while loading: 117.9s
+steady 32s with the page open:
+  page main thread blocked by long tasks: 29.3s of 32s (90%), longest 6.5s
+  page answer time: median 0.01s, worst 9.02s
+  WebSocket: 3 pushes, 50.2 MB total, 16.7 MB each
+  JS heap 63 MB; daemon CPU 17.8% of one core
+daemon CPU after the page closed, 30s: 12.0% of one core

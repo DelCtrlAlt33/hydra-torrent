@@ -1,0 +1,21 @@
+# Seeding tab + Transfers with 30,000 long-term seeds, Hydra on libtorrent 2.1.1 (release venv), headless Chrome 158, 2026-12-12
+daemon CPU, no page open, 60s: 10.0%
+page loaded, Seeding tab count shown: 1.31s (30,000); Transfers rows: 0
+[Transfers tab] 60s open: main thread blocked 0.00s (0.0%), longest task 0 ms; page answer median 2 ms, worst 13 ms; WebSocket 4 pushes, 0.0 KB total, largest 0.0 KB; daemon CPU 8.3%
+  open Seeding tab (summary drawn): 106 ms, longest task 0 ms
+  head: HYDRA://SEED · 30,000 torrents · 1 tracker · 0 uploading sent by Hydra 0 B · - ↑
+  log: [no rule]127.0.0.1 · no seeding time set, so their torrents are never removed automaticallyset rules
+  open the tracker (first page of rows): 119 ms, longest task 0 ms
+  pager: 1-100 of 30,000
+  sort by uploaded: 113 ms, longest task 0 ms
+  next page: 115 ms, longest task 0 ms
+  pager: 101-200 of 30,000
+  filter DONE: 96 ms, longest task 0 ms
+  filter ALL: 80 ms, longest task 0 ms
+  search '01234': 369 ms, longest task 0 ms
+  tracker row: ▶ 127.0.0.1 30,000 seeding · 1 match 0 B sent by Hydra 30,000 owed clean - ↑
+  bulk pause of 3: first one now paused=True status=Paused
+  bulk resume: first one now paused=False status=Seeding
+[Seeding tab, a tracker open] 60s open: main thread blocked 0.00s (0.0%), longest task 0 ms; page answer median 2 ms, worst 8 ms; WebSocket 3 pushes, 0.0 KB total, largest 0.0 KB; daemon CPU 9.2%
+JS heap 6 MB; page errors: []
+daemon CPU after the page closed, 60s: 4.4%

@@ -78,6 +78,10 @@ Your browser will show a certificate warning the first time. That is expected: H
 
 ![Search to download](screenshots/Search.gif)
 
+**You seed, maybe on private trackers, maybe thousands of torrents.** Hydra keeps private torrents off DHT and public trackers, holds each torrent until its tracker's required seeding time is met, and finds torrents a tracker has deleted or whose files went missing. Big libraries get their own Seeding tab, tested with 30,000 torrents (after a restart they are all seeding again in about 26 seconds; qBittorrent took 412 on the same machine). Coming from qBittorrent? Import its library, with seeding time and upload history, without re-checking a thing. If you just download, none of this gets in your way: the Seeding tab stays hidden until you need it. Details in [docs/seeding.md](docs/seeding.md).
+
+![The Seeding tab: torrents grouped by tracker, with what needs attention in plain words](screenshots/Seeding.png)
+
 **On your phone, from the couch.** Open Hydra in your phone's browser: the map, your downloads, search and every setting work on a small screen, and a single tap opens a search result.
 
 ![Hydra on a phone: transfers with the live map, search results, and the theme picker](screenshots/Phone.png)
@@ -91,7 +95,10 @@ Your browser will show a certificate warning the first time. That is expected: H
 - Passport: every country you've traded with lights up, with a card per country (first peer, data each way, which clients people there use)
 - Built-in WireGuard for Docker and Unraid: drop in your provider's config, no separate VPN container
 - Pick which files to download from a torrent
-- Seed ratio limits with auto-remove
+- Seed ratio limits with auto-remove, and a minimum seeding time per tracker so nothing is removed too early (no hit-and-runs)
+- Private torrents stay private: never announced to DHT, peer exchange or any tracker but their own
+- A Seeding tab for big libraries: grouped by tracker, finds unregistered torrents and missing files, bulk actions, fast at 30,000 torrents
+- Import from qBittorrent: takes over its torrents with their seeding time and upload history, no re-check
 - RSS rules that grab new episodes as they drop
 - Auto-sort to Plex and/or Jellyfin with a library scan on completion
 - HTTPS (self-signed certificate), rate limiting, and an optional web UI password with brute-force lockout
@@ -132,6 +139,7 @@ None of this is needed to download torrents. Add what you want, when you want it
 | Auto-file downloads into Plex or Jellyfin | [docs/plex-jellyfin.md](docs/plex-jellyfin.md) |
 | Search torrents and set up auto-download rules | [docs/search-jackett.md](docs/search-jackett.md) |
 | Keep my library on a NAS (SMB and NFS) | [docs/nas-storage.md](docs/nas-storage.md) |
+| Seed a lot, use private trackers, or import from qBittorrent | [docs/seeding.md](docs/seeding.md) |
 | Run Hydra and Jackett together behind a VPN in Docker | [docs/recommended-setup.md](docs/recommended-setup.md) |
 | Update to a new version | [docs/updating.md](docs/updating.md) |
 | Fix a problem | [docs/troubleshooting.md](docs/troubleshooting.md) |

@@ -44,3 +44,31 @@ import pytest
 def hydra_base_dir():
     """The isolated HYDRA_BASE directory used for this test session."""
     return _TEST_BASE
+
+
+@pytest.fixture(autouse=True)
+def _seeding_tab_starts_off():
+    """The Seeding tab is off by default (finished torrents stay in Transfers)
+    and turns itself on when a test imports, seeds a private torrent or sets a
+    rule; that is saved in the shared test config. Every test starts from the
+    default, so one test switching it on can't change what the next one sees."""
+    def reset():
+        hd = sys.modules.get("hydra_daemon")
+        if hd is not None:
+            hd.DaemonStore.split = False
+        try:
+            import config
+            config.save_config_values(remove=("seeding_tab", "seeding_tab_reason"))
+        except Exception:
+            pass
+    reset()
+    yield
+    reset()
+
+
+@pytest.fixture
+def seeding_tab_on(monkeypatch):
+    """For tests of the Seeding tab itself: the user has it on."""
+    import hydra_daemon as hd
+    monkeypatch.setattr(hd.DaemonStore, "split", True)
+    return hd

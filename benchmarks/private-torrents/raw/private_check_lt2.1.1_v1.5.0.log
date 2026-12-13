@@ -1,0 +1,21 @@
+Hydra 1.5.0, libtorrent 2.1.1.0; peer_fingerprint setting: -HY1500-  user_agent: HydraTorrent/1.5.0
+private torrent: private-check.bin priv=True hashes=['2220fe753e2cb685ecf51751170ce5942825298a', 'e4e76552e9c36a0668e6552b624403cd6e094416']
+public torrent:  public-check.bin priv=False hashes=['d478fcdd5467970396a76e7e122827d67a29ad83', 'fe93220b6c7d874bbcfda0aafcec7bcd52505e98']
+
+DHT over 60s: routing table reached 128 nodes; forced announces of both torrents: 3 rounds; get_peers lookups sent for the PUBLIC torrent: 600, for the PRIVATE torrent: 0
+trackers on private-check.bin: ['http://127.0.0.1:18867/announce']
+trackers on public-check.bin: ['http://127.0.0.1:18867/announce', 'https://tracker.gbitt.info:443/announce', 'https://tracker.tamersunion.org:443/announce', 'http://tracker.opentrackr.org:1337/announce', 'udp://tracker.opentrackr.org:1337/announce', 'udp://open.tracker.cl:1337/announce', 'udp://tracker.openbittorrent.com:6969/announce', 'udp://open.demonii.com:1337/announce', 'udp://open.stealth.si:80/announce', 'udp://tracker.torrent.eu.org:451/announce', 'udp://exodus.desync.com:6969/announce', 'udp://bt1.archive.org:6969/announce']
+
+leecher: finished=True payload received from Hydra 2,097,152 bytes (torrent size 2,097,152)
+
+Hydra's announces for the private torrent (stub tracker log):
+  t=   0.1s event=started   peer_id=-HY1500- UA=HydraTorrent/1.5.0 uploaded=0 downloaded=0 left=0
+  t=   0.1s event=started   peer_id=-HY1500- UA=HydraTorrent/1.5.0 uploaded=0 downloaded=0 left=0
+  t=  60.5s event=-         peer_id=-HY1500- UA=HydraTorrent/1.5.0 uploaded=0 downloaded=0 left=0
+  t=  60.5s event=-         peer_id=-HY1500- UA=HydraTorrent/1.5.0 uploaded=0 downloaded=0 left=0
+  t=  66.5s event=-         peer_id=-HY1500- UA=HydraTorrent/1.5.0 uploaded=2,097,152 downloaded=0 left=0
+  t=  66.5s event=-         peer_id=-HY1500- UA=HydraTorrent/1.5.0 uploaded=2,097,152 downloaded=0 left=0
+
+RESULT private torrent: DHT lookups 0 (must be 0); trackers 1 (must be 1); last reported uploaded 2,097,152 vs received by leecher 2,097,152
+RESULT public torrent (control): DHT lookups 600 (should be > 0); trackers 12
+

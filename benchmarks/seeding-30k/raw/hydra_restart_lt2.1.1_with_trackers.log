@@ -1,0 +1,15 @@
+# Hydra on libtorrent 2.1.1 after the restart tracker fix (2026-12-12): every torrent keeps its tracker and announces, like qBittorrent's.
+--- run 1
+Hydra 1.4.45 libtorrent 2.1.1.0; imports took 1.1s
+[restart] launch -> all 30000 seeding: 25.7s; working set 616 MB, private 613 MB
+[restart] paused: Counter({False: 30000})
+[restart] trackers per torrent: Counter({1: 30000})
+[restart] idle CPU over 60s with 30000 seeding: 5.2% of one core; working set 616 MB, private 613 MB
+[restart] shutdown (resume data + transfers.json) took 6.3s
+--- run 2
+Hydra 1.4.45 libtorrent 2.1.1.0; imports took 1.0s
+[restart] launch -> all 30000 seeding: 26.6s; working set 621 MB, private 619 MB
+[restart] paused: Counter({False: 30000})
+[restart] trackers per torrent: Counter({1: 30000})
+[restart] idle CPU over 60s with 30000 seeding: 4.7% of one core; working set 620 MB, private 619 MB
+[restart] shutdown (resume data + transfers.json) took 6.5s

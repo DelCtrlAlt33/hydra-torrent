@@ -9,6 +9,7 @@ VPN detection on every /status call.
 import json
 import os
 import threading
+import time
 
 import libtorrent as lt
 import pytest
@@ -154,6 +155,7 @@ def test_transfers_carry_no_pieces_list(tmp_path):
     store = hd.DaemonStore(path=str(path))
     store.add("t", "magnet:?xt=urn:btih:" + "a" * 40, 10, None)
     assert "pieces" not in store.snapshot()[0]
+    time.sleep(0.1)                              # saves run on a background thread
     assert "pieces" not in json.loads(path.read_text(encoding="utf-8"))["t"]
 
 
@@ -261,7 +263,10 @@ def test_all_peers_comes_from_active_transfers_only(monkeypatch):
     store = hd.DaemonStore()
     for name, status, extra in (
         ("downloading", "Downloading", {}),
-        ("seeding", "Seeding", {}),
+        ("seeding", "Seeding", {"peers": 2}),
+        # Nobody connected: nothing to show, and with 30,000 seeding torrents
+        # asking each for its peers every 5 s was 30,000 calls per refresh.
+        ("seeding, nobody connected", "Seeding", {"peers": 0, "seeds": 0}),
         ("paused", "Paused", {}),
         ("held by kill switch", "Downloading", {"vpn_paused": True}),
         ("failed", "Failed", {}),
@@ -377,7 +382,7 @@ class _JustCommittedStatus:
 
 
 class _JustCommittedHandle:
-    def status(self):
+    def status(self, flags=None):
         return _JustCommittedStatus()
 
     def resume(self):

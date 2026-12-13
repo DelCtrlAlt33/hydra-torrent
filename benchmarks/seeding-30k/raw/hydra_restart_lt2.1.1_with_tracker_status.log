@@ -1,0 +1,10 @@
+# After unregistered detection (one alert reader handling tracker replies too), libtorrent 2.1.1, 30,000 torrents with trackers, two runs.
+Hydra 1.4.45 libtorrent 2.1.1.0; imports took 1.0s
+[restart] launch -> all 30000 seeding: 29.6s; working set 626 MB, private 620 MB
+[restart] paused: Counter({False: 30000})
+[restart] trackers per torrent: Counter({1: 30000})
+[restart] idle CPU over 60s with 30000 seeding: 4.5% of one core; working set 622 MB, private 616 MB
+[restart] shutdown (resume data + transfers.json) took 6.0s
+[restart] launch -> all 30000 seeding: 28.4s; working set 619 MB, private 611 MB
+[restart] idle CPU over 60s with 30000 seeding: 5.7% of one core; working set 618 MB, private 609 MB
+[restart] shutdown (resume data + transfers.json) took 5.8s

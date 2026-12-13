@@ -31,7 +31,6 @@ import time
 import base64
 import urllib.parse
 import platform
-import queue
 import shutil
 import secrets
 import threading
@@ -96,6 +95,8 @@ from daemon_models import (
     CommitPreviewRequest,
     ConfigResponse,
     ConfigUpdate,
+    SeedingBulkRequest,
+    QbitImportRequest,
     DaemonStatus,
     HealthStatus,
     IntegrationHealth,
@@ -268,6 +269,174 @@ def _settle_extra_trackers(handle, ti) -> None:
     logger.info("Private torrent: announcing to its own tracker only")
 
 
+# ---------------------------------------------------------------------------
+# Per-tracker minimum seeding time
+#
+# Private trackers count a torrent removed before it has seeded long enough
+# as a hit-and-run, and enough of those get the account warned or banned. The
+# global seed ratio used to remove a torrent the moment its ratio was reached,
+# which on a popular torrent can be within the hour. A tracker rule ("seed at
+# least 72 h") now has to be met first, and a private torrent from a tracker
+# without a rule is never removed automatically.
+# ---------------------------------------------------------------------------
+
+_PUBLIC_TRACKER_HOSTS = frozenset(
+    (urllib.parse.urlparse(u).hostname or '').lower() for u in _TRACKERS)
+_MAX_RULE_HOURS = 24 * 365
+
+
+def _tracker_host(url_or_host: str) -> str:
+    """'https://www.Tracker.example:443/announce/KEY' -> 'tracker.example'.
+    Takes a bare host name too (what a user types into Settings)."""
+    text = (url_or_host or '').strip()
+    if '://' not in text:
+        text = 'http://' + text
+    try:
+        host = (urllib.parse.urlparse(text).hostname or '').lower().rstrip('.')
+    except Exception:
+        return ''
+    return host[4:] if host.startswith('www.') else host
+
+
+def _normalize_tracker_rules(rules) -> dict:
+    """{host: minimum seeding hours}, hosts cleaned up, bad entries dropped."""
+    out = {}
+    for key, hours in (rules or {}).items():
+        host = _tracker_host(str(key))
+        try:
+            hours = float(hours)
+        except (TypeError, ValueError):
+            continue
+        if host and 0 <= hours <= _MAX_RULE_HOURS:
+            out[host] = hours
+    return out
+
+
+def _rule_hours_for(host: str, rules: dict) -> Optional[float]:
+    """The rule for a tracker host. 'tracker.example' also covers announce
+    hosts under it, like 'announce.tracker.example'."""
+    if not host:
+        return None
+    for rule_host, hours in rules.items():
+        if host == rule_host or host.endswith('.' + rule_host):
+            return hours
+    return None
+
+
+def _torrent_tracker(handle) -> tuple:
+    """(private, tracker host) for a torrent. Private if its info dict says
+    so, or, failing that, if a tracker URL carries a passkey. The host is its
+    first tracker that is not one of Hydra's public ones."""
+    urls = []
+    try:
+        urls = [t['url'] for t in handle.trackers()]
+    except Exception:
+        pass
+    private = False
+    try:
+        ti = handle.torrent_file()
+        private = bool(ti is not None and ti.priv())
+    except Exception:
+        pass
+    private = private or _magnet_may_be_private(urls)
+    for url in urls:
+        host = _tracker_host(url)
+        if host and host not in _PUBLIC_TRACKER_HOSTS:
+            return private, host
+    return private, ''
+
+
+# What a tracker answers when it has deleted a torrent ("failure reason" in
+# its announce reply). The same idea as qbit_manage's list. Only a tracker's
+# own failure text is matched, never a network error.
+_UNREGISTERED_WORDS = (
+    'unregistered', 'not registered', 'torrent not found', 'torrent is not found', 'not exist',
+    'unknown torrent', 'infohash not found', 'info hash not found', 'info_hash not found',
+    'torrent has been deleted', 'torrent deleted', 'torrent was deleted', 'trumped', 'nuked',
+    'retitled', 'dupe', 'complete season uploaded', 'season pack', 'packs are available',
+    'specifically banned', 'torrent is not authorized', 'torrent not authorized', 'upgraded',
+    "i'm sorry dave", 'problem with description', 'problem with file', 'problem with pack',
+    'torrent existed',
+)
+# ...unless it is about the user's client or account ("unregistered client",
+# "passkey not registered"): that is a tracker problem, not a deleted torrent,
+# and must never feed "remove all unregistered".
+_NOT_ABOUT_THE_TORRENT = ('client', 'passkey', 'user', 'account', 'whitelist', 'banned ip', 'your ip')
+
+
+# A network error talking to a tracker (no answer, connection refused, name
+# not found...), as opposed to the tracker's own failure message.
+_CANT_REACH = "can't reach the tracker"
+
+
+def _seeding_mode() -> dict:
+    """The Seeding tab's state: on (finished torrents move there after a day),
+    why it came on by itself ('import', 'private', 'rules', 'size', or '' if
+    the user chose), and the user's own choice (None = never chosen)."""
+    cfg = load_config()
+    choice = cfg.get('seeding_tab')
+    forced = choice is not True and DaemonStore.split
+    return {'on': DaemonStore.split, 'choice': choice,
+            'reason': 'size' if forced else (cfg.get('seeding_tab_reason') or '') if choice else ''}
+
+
+def _apply_seeding_mode(cfg: Optional[dict] = None) -> None:
+    """Set DaemonStore.split from the setting, or from the library's size:
+    past SPLIT_LIMIT finished torrents they go to the Seeding tab whatever the
+    setting, or Transfers would freeze."""
+    cfg = cfg if cfg is not None else load_config()
+    on = cfg.get('seeding_tab') is True
+    if not on:
+        try:
+            on = store.finished_count() > DaemonStore.SPLIT_LIMIT
+        except NameError:                    # store not created yet (tests building their own)
+            pass
+    if on != DaemonStore.split:
+        DaemonStore.split = on
+        logger.info(f"Seeding tab {'on' if on else 'off'}"
+                    + (" (over %d finished torrents)" % DaemonStore.SPLIT_LIMIT if on and cfg.get('seeding_tab') is not True else ''))
+        try:
+            store._changed.set()             # Transfers gains or loses the finished torrents
+            engine._seeding_cache = None
+        except NameError:
+            pass
+
+
+def _auto_enable_seeding_tab(reason: str) -> bool:
+    """Turn the Seeding tab on because what the user is doing needs it
+    (importing a library, private-tracker torrents, a seeding rule), unless
+    they have chosen either way: a choice is never overridden. The page says
+    so once, with a way back."""
+    cfg = load_config()
+    if cfg.get('seeding_tab') is not None:
+        return False
+    cfg = save_config_values({'seeding_tab': True, 'seeding_tab_reason': reason})
+    logger.info(f"Seeding tab turned on ({reason})")
+    _apply_seeding_mode(cfg)
+    return True
+
+
+def _classify_tracker_failure(reason: str) -> str:
+    """'unregistered' if a tracker's failure message says the torrent is gone,
+    otherwise 'error'."""
+    text = (reason or '').lower()
+    if not text or any(w in text for w in _NOT_ABOUT_THE_TORRENT):
+        return 'error'
+    return 'unregistered' if any(w in text for w in _UNREGISTERED_WORDS) else 'error'
+
+
+def _seed_time_owed(private: bool, host: str, seeded_seconds: float, rules: dict) -> Optional[float]:
+    """Seconds this torrent still has to seed before it may be removed
+    automatically, or None if it may go now. A private torrent whose tracker
+    has no rule owes an unknown amount: infinity, so it is never removed by
+    the seed ratio. A public torrent with no rule owes nothing."""
+    hours = _rule_hours_for(host, rules)
+    if hours is None:
+        return float('inf') if private else None
+    remaining = hours * 3600 - seeded_seconds
+    return remaining if remaining > 0 else None
+
+
 # Fields kept internally but never sent over the API
 _INTERNAL_FIELDS = frozenset({'handle', 'prev_bytes', 'prev_time', 'hidden'})
 
@@ -361,7 +530,16 @@ class DaemonStore:
     # meant constant disk writes and a log line per save). Structural changes
     # and changes to persisted state (status, pause flags, move results) are
     # still saved immediately.
+    #
+    # Saves never run on the thread that made the change: one background save
+    # at a time, and changes made during a save go into the next one. With
+    # 30,000 torrents a save took 0.8s and was done inline by whoever called
+    # update(), so a restart rewrote the whole 23 MB file once per torrent
+    # re-added (about 7 hours for all of them). Both gaps also grow with how
+    # long a save takes, so a big list never spends most of its time saving.
     _SAVE_INTERVAL = 2.0
+    # Changes that are saved "immediately" are still at most this far apart.
+    _SAVE_MIN_GAP = 0.5
     _SAVE_NOW_KEYS = frozenset({
         'status', 'paused', 'intended_pause', 'vpn_paused', 'hidden',
         'moved_to_plex', 'plex_path', 'moved_files', 'moved_map', 'error', 'size',
@@ -372,8 +550,19 @@ class DaemonStore:
         self._data: dict = {}
         self._lock = threading.Lock()
         self.path = path
-        self.ws_queue: queue.SimpleQueue = queue.SimpleQueue()
-        self._last_save = 0.0
+        # Set by every change, cleared by the WebSocket broadcaster when it
+        # sends. The broadcaster builds one snapshot per send (at most ~10 a
+        # second) instead of every update building a full copy of every
+        # transfer: with thousands of seeding torrents that was quadratic, and
+        # needed more than 5 seconds of CPU for each second of updates.
+        self._changed = threading.Event()
+        self._last_save_end = float('-inf')   # monotonic time the last save finished
+        self._last_save_secs = 0.0            # how long it took
+        self._save_busy = False               # a save is queued or running
+        self._save_running = False            # ...and has started (its snapshot may be taken)
+        self._save_again = False              # a "save now" change came in during it
+        self._save_due = 0.0                  # monotonic time the queued save will run
+        self._save_gen = 0                    # bumped to retire a queued save (moved sooner)
 
     # ── Mutations ────────────────────────────────────────────────────────────
 
@@ -412,6 +601,7 @@ class DaemonStore:
 
     def update(self, name: str, **kwargs) -> None:
         save_now = False
+        shown = True
         with self._lock:
             entry = self._data.get(name)
             if entry is not None:
@@ -419,8 +609,13 @@ class DaemonStore:
                     k in self._SAVE_NOW_KEYS and entry.get(k) != v
                     for k, v in kwargs.items()
                 )
+                was_shown = not self.is_long_term_seed(entry)
                 entry.update(kwargs)
-        self._push_snapshot(force_save=save_now)
+                shown = was_shown or not self.is_long_term_seed(entry)
+        # A change to a long-term seed doesn't touch what Transfers shows, so
+        # it doesn't wake the WebSocket broadcaster (which would rebuild the
+        # Transfers list, scanning every torrent, up to 10 times a second).
+        self._push_snapshot(force_save=save_now, notify=shown)
 
     def remove(self, name: str) -> None:
         with self._lock:
@@ -447,6 +642,11 @@ class DaemonStore:
             entry = self._data.get(name)
             return entry['handle'] if entry and 'handle' in entry else None
 
+    def handle_map(self) -> dict:
+        """{torrent handle: name} for every transfer with a handle."""
+        with self._lock:
+            return {v['handle']: k for k, v in self._data.items() if v.get('handle') is not None}
+
     def all_names(self) -> List[str]:
         with self._lock:
             return list(self._data.keys())
@@ -454,6 +654,91 @@ class DaemonStore:
     def hidden_count(self) -> int:
         with self._lock:
             return sum(1 for v in self._data.values() if v.get('hidden'))
+
+    # A finished torrent stays in Transfers this long ("just finished"), then
+    # moves to the Seeding tab. Transfers used to show every torrent, and
+    # with 30,000 seeding ones every WebSocket push was 16.7 MB and froze the
+    # page for minutes (benchmarks/seeding-30k, "Browser UI").
+    JUST_FINISHED = 24 * 3600
+    # A finished torrent in one of these is a seed. Checking: a failed seed
+    # being tried again (retry_failed_seed).
+    SEED_STATUSES = ('Seeding', 'Paused', 'Failed', 'Checking')
+    # Whether finished torrents move to the Seeding tab at all. Off by default:
+    # a casual downloader keeps everything in Transfers (see _apply_seeding_mode).
+    split = False
+    # More finished torrents than this and they go to the Seeding tab anyway:
+    # Transfers can't show thousands (the page froze, benchmarks/seeding-30k).
+    SPLIT_LIMIT = 2000
+
+    def finished_count(self) -> int:
+        """Finished torrents (seeding, paused, failed), however long ago."""
+        with self._lock:
+            return sum(1 for v in self._data.values()
+                       if v.get('completed_at') is not None and v.get('status') in self.SEED_STATUSES
+                       and not v.get('hidden'))
+
+    def long_term_count(self) -> int:
+        """How many torrents the Seeding tab holds (cached a few seconds: the
+        page asks every 5 s)."""
+        now = time.monotonic()
+        cached = getattr(self, '_lt_count', None)
+        if cached and now - cached[0] < 10:
+            return cached[1]
+        t = time.time()
+        with self._lock:
+            n = sum(1 for v in self._data.values() if not v.get('hidden') and self.is_long_term_seed(v, t))
+        self._lt_count = (now, n)
+        return n
+
+    @classmethod
+    def is_long_term_seed(cls, entry: dict, now: Optional[float] = None) -> bool:
+        """Finished more than JUST_FINISHED ago (and not downloading again).
+        completed_at 0 = finished before Hydra recorded when (an upgrade):
+        long ago. None = never finished."""
+        if not cls.split:
+            return False                     # Seeding tab off: everything stays in Transfers
+        done = entry.get('completed_at')
+        if done is None or entry.get('status') not in cls.SEED_STATUSES:
+            return False
+        # Imported (from qBittorrent): an existing library, not something that
+        # just finished here. However recently it finished, it goes straight
+        # to the Seeding tab: importing thousands into Transfers is exactly
+        # what used to freeze the page.
+        if entry.get('imported_from'):
+            return True
+        return (now if now is not None else time.time()) - done >= cls.JUST_FINISHED
+
+    def transfers_snapshot(self) -> list:
+        """What the Transfers tab shows: everything but long-term seeds."""
+        now = time.time()
+        with self._lock:
+            return [self._clean(v) for v in self._data.values()
+                    if not v.get('hidden') and not self.is_long_term_seed(v, now)]
+
+    def seeding_values(self, fields: tuple) -> list:
+        """Just these fields of every long-term seed, as tuples. For the
+        Seeding tab: copying 30,000 whole entries (seeding_entries) was half
+        the time it took to build the tab's summary."""
+        if not self.split:
+            return []
+        now = time.time()
+        cutoff = self.JUST_FINISHED
+        out = []
+        with self._lock:
+            for v in self._data.values():
+                done = v.get('completed_at')
+                if (done is None or v.get('hidden') or v.get('status') not in self.SEED_STATUSES
+                        or (now - done < cutoff and not v.get('imported_from'))):
+                    continue
+                out.append(tuple(v.get(f) for f in fields))
+        return out
+
+    def seeding_entries(self) -> list:
+        """The Seeding tab's torrents: long-term seeds, API-safe copies."""
+        now = time.time()
+        with self._lock:
+            return [self._clean(v) for v in self._data.values()
+                    if not v.get('hidden') and self.is_long_term_seed(v, now)]
 
     def snapshot(self, name: Optional[str] = None) -> list:
         """
@@ -486,10 +771,17 @@ class DaemonStore:
                     # a restart: if the daemon restarted mid-preview, _resume_persisted
                     # would otherwise reattach and reveal a torrent the user never
                     # actually confirmed adding.
-                    if v.get('status') in _resumable and not v.get('hidden'):
+                    # A failed seed is kept too (it used to vanish at the next
+                    # restart): it stays under the Seeding tab's problems until
+                    # it is fixed or removed.
+                    failed_seed = (v.get('status') in ('Failed', 'Checking')
+                                   and v.get('completed_at') is not None)
+                    if (v.get('status') in _resumable or failed_seed) and not v.get('hidden'):
                         data[k] = self._clean(v)
             try:
-                atomic_file.write_json(path, data, indent=2)
+                # No indent: indenting made the file 4.5x slower to write
+                # (0.73s vs 0.16s at 30,000 torrents), and only Hydra reads it.
+                atomic_file.write_json(path, data)
                 logger.debug(f"Saved {len(data)} transfer(s) to {path}")
             except Exception as e:
                 logger.error(f"DaemonStore.save failed: {e}")
@@ -534,19 +826,89 @@ class DaemonStore:
     def _clean(self, entry: dict) -> dict:
         return {k: v for k, v in entry.items() if k not in _INTERNAL_FIELDS}
 
-    def _push_snapshot(self, force_save: bool = False) -> None:
+    def take_changed(self) -> bool:
+        """True if anything changed since the last call (and resets it)."""
+        if self._changed.is_set():
+            self._changed.clear()
+            return True
+        return False
+
+    def _push_snapshot(self, force_save: bool = False, notify: bool = True) -> None:
         try:
-            self.ws_queue.put_nowait(self.snapshot())
-            if self.path:
-                now = time.monotonic()
-                if force_save or now - self._last_save >= self._SAVE_INTERVAL:
-                    self._last_save = now
-                    try:
-                        self.save(self.path)
-                    except Exception:
-                        pass
+            if notify:
+                self._changed.set()
+            if not self.path:
+                return
+            with self._lock:
+                since = time.monotonic() - self._last_save_end
+                if self._save_busy:
+                    # A save is already queued or running. A queued one will
+                    # include this change. One that is already running may
+                    # have missed it: a "save now" change then gets one more
+                    # save after it; a routine change waits for the next.
+                    if force_save and self._save_running:
+                        self._save_again = True
+                    elif force_save:
+                        # Queued for later (a routine save waits out the
+                        # interval): a "save now" change brings it forward.
+                        due = time.monotonic() + max(0.0, self._min_gap() - since)
+                        if due < self._save_due - 0.01:
+                            self._save_gen += 1
+                            self._start_save(max(0.0, due - time.monotonic()))
+                    return
+                if force_save:
+                    # Saved just now: save again once the gap is up instead
+                    # of rewriting the whole file for every change. Adding
+                    # thousands of torrents (an import) rewrote all of them
+                    # on every add, which got slower with each one.
+                    delay = max(0.0, self._min_gap() - since)
+                else:
+                    # A routine change (upload totals, seeding time) is saved
+                    # at most once per interval. One inside the interval is
+                    # saved when it is up: it used to wait for another change
+                    # after the interval, so the last change before a torrent
+                    # went quiet only reached disk at a clean shutdown (found
+                    # upgrading a real library: idle seeds never saved).
+                    delay = max(0.0, self._interval() - since)
+                self._save_busy = True
+                self._start_save(delay)
         except Exception:
             pass
+
+    def _min_gap(self) -> float:
+        return max(self._SAVE_MIN_GAP, 2 * self._last_save_secs)
+
+    def _interval(self) -> float:
+        return max(self._SAVE_INTERVAL, 10 * self._last_save_secs)
+
+    def _start_save(self, delay: float) -> None:
+        # Called with self._lock held (or from _save_now's own thread).
+        self._save_due = time.monotonic() + delay
+        timer = threading.Timer(delay, self._save_now, args=(self._save_gen,))
+        timer.daemon = True
+        timer.start()
+
+    def _save_now(self, gen: int = None) -> None:
+        with self._lock:
+            if gen is not None and gen != self._save_gen:
+                return                        # replaced by a sooner save
+            self._save_running = True
+        started = time.monotonic()
+        try:
+            self.save(self.path)
+        except Exception:
+            pass
+        finished = time.monotonic()
+        with self._lock:
+            self._last_save_secs = finished - started
+            self._last_save_end = finished
+            again = self._save_again
+            self._save_again = False
+            self._save_running = False
+            if not again:
+                self._save_busy = False
+            if again:
+                self._start_save(self._min_gap())
 
 
 # ---------------------------------------------------------------------------
@@ -709,7 +1071,25 @@ class TorrentEngine:
         self.vpn_ip: Optional[str] = None
         self.geo_reader = None
         self._resume_lock = threading.Lock()
+        # One reader of libtorrent's alert queue (_pump_alerts): alerts from
+        # one pop_alerts() are freed by the next, so two readers crash it.
+        self._alert_lock = threading.Lock()
+        self._resume_answers: dict = {}      # handle -> resume data (or None: failed)
+        self._tracker_status: dict = {}      # name -> what its own tracker last said
+        self._handle_names: dict = {}
+        self._handle_names_at = 0.0
+        self.alert_listeners: list = []      # called with every alert (tests, benchmarks)
+        self._pump_thread = None
+        self._unresolved: list = []
+        # Set once the torrents saved at the last shutdown are all back in the
+        # session. Until then known_hashes() doesn't know all of them, so the
+        # qBittorrent import waits (it would add duplicates).
+        self.restored = threading.Event()
+        self._seeding_tab_decided = False    # see _monitor_seeding          # tracker answers whose torrent isn't known yet
         self._stopping = threading.Event()
+        self._seeders: dict = {}
+        self._seeders_lock = threading.Lock()
+        self._seed_thread: Optional[threading.Thread] = None
         self.country_stats = CountryStats(_COUNTRY_STATS_PATH)
         try:
             self.geo_reader = maxminddb.open_database(_resource_path('geoip-country.mmdb'))
@@ -746,6 +1126,8 @@ class TorrentEngine:
                     self.store.update(name, vpn_paused=True, paused=True)
 
         self._resume_persisted()
+        self.restored.set()                  # every saved torrent is back in the session
+        _apply_seeding_mode()
         self.vpn_guard.start(self._on_vpn_change)
         threading.Thread(target=self._resume_data_loop, daemon=True, name="resume-data").start()
         threading.Thread(target=self._country_stats_loop, daemon=True, name="country-stats").start()
@@ -827,11 +1209,134 @@ class TorrentEngine:
             # looks like it works but resume data is never actually
             # collected. error_notification kept too so a failed save still
             # surfaces instead of just timing out silently.
-            'alert_mask': int(lt.alert.category_t.storage_notification | lt.alert.category_t.error_notification),
+            # tracker_notification: tracker replies, for the Seeding tab's
+            # tracker status and unregistered detection (_note_tracker_alert).
+            'alert_mask': int(lt.alert.category_t.storage_notification | lt.alert.category_t.error_notification
+                              | lt.alert.category_t.tracker_notification),
+            # 30,000 torrents announcing at start fill the default 2,000 at once.
+            'alert_queue_size': 10000,
         })
         self.ses.add_dht_router("router.utorrent.com", 6881)
         self.ses.add_dht_router("router.bittorrent.com", 6881)
         self.ses.add_dht_router("dht.transmissionbt.com", 6881)
+        if self._pump_thread is None or not self._pump_thread.is_alive():
+            self._pump_thread = threading.Thread(target=self._alert_loop, daemon=True, name="alerts")
+            self._pump_thread.start()
+
+    # ── libtorrent alerts ─────────────────────────────────────────────────────
+
+    _ALERT_POLL = 0.5
+
+    def _alert_loop(self) -> None:
+        while not self._stopping.wait(self._ALERT_POLL):
+            self._pump_alerts()
+
+    def _pump_alerts(self) -> None:
+        """Read libtorrent's alerts and hand each to whoever needs it. The only
+        place that pops alerts. Everything is taken out of an alert here: it
+        is freed by the next pop_alerts()."""
+        if self.ses is None:
+            return
+        with self._alert_lock:
+            try:
+                alerts = self.ses.pop_alerts()
+            except Exception:
+                return
+            for a in alerts:
+                try:
+                    if isinstance(a, lt.save_resume_data_alert):
+                        self._resume_answers[a.handle] = lt.write_resume_data_buf(a.params)
+                    elif isinstance(a, lt.save_resume_data_failed_alert):
+                        self._resume_answers[a.handle] = None
+                    elif isinstance(a, (lt.tracker_error_alert, lt.tracker_reply_alert, lt.tracker_warning_alert)):
+                        self._note_tracker_alert(a)
+                    for listener in self.alert_listeners:
+                        listener(a)
+                except Exception:
+                    pass
+            self._retry_unresolved()
+
+    def _name_for_handle(self, handle) -> Optional[str]:
+        name = self._handle_names.get(handle)
+        if name is not None:
+            return name
+        now = time.monotonic()
+        if now - self._handle_names_at < 2.0:
+            return None
+        self._handle_names_at = now
+        self._handle_names = self.store.handle_map()
+        return self._handle_names.get(handle)
+
+    _TRACKER_ANSWER_KEEP = 30 * 60      # about one announce interval
+    _UNRESOLVED_KEEP = 120.0             # seconds an answer may wait for its torrent's name
+
+    def _note_tracker_alert(self, a) -> None:
+        """Remember what a torrent's own tracker last said. Hydra's public
+        trackers are skipped: they fail often and are not the torrent's.
+        Everything needed is copied out of the alert here (it is freed by the
+        next pop_alerts())."""
+        url = a.tracker_url() if callable(a.tracker_url) else a.tracker_url   # a method in the bindings
+        if _tracker_host(url) in _PUBLIC_TRACKER_HOSTS:
+            return
+        if isinstance(a, lt.tracker_warning_alert):
+            msg = a.message()
+            note = ('warning', msg.split('warning:', 1)[1].strip() if 'warning:' in msg else msg)
+        elif isinstance(a, lt.tracker_reply_alert):
+            note = ('ok', '')
+        else:
+            reason = a.failure_reason()
+            note = ('failure', reason) if reason else ('neterror', a.error.message() or 'no answer')
+        self._apply_tracker_note(a.handle, note, time.time())
+
+    def _apply_tracker_note(self, handle, note, when) -> None:
+        name = self._name_for_handle(handle)
+        if name is None:
+            # Not known yet: at start, answers come in while torrents are
+            # still being re-added. Kept and tried again (_retry_unresolved),
+            # not dropped: the next announce is half an hour away.
+            if len(self._unresolved) < 100000:
+                self._unresolved.append((handle, note, when))
+            return
+        kind, text = note
+        old = self._tracker_status.get(name, {})
+        if kind == 'warning':
+            new = dict(old) if old else {'state': 'ok', 'msg': ''}
+            new['warning'], new['warning_at'] = text, when
+        elif kind == 'ok':
+            new = {'state': 'ok', 'msg': ''}
+            if old.get('warning') and when - old.get('warning_at', 0) < 2 * 3600:
+                new['warning'], new['warning_at'] = old['warning'], old['warning_at']
+        elif kind == 'failure':
+            new = {'state': _classify_tracker_failure(text), 'msg': text}
+        else:
+            # Couldn't reach it on this address. libtorrent announces from
+            # every network interface and to every address a tracker has
+            # (IPv4 and IPv6); some of those often fail while one gets the
+            # real answer. What the tracker actually said wins: a network
+            # error only counts once nothing better has come for a while.
+            if (old.get('state') in ('ok', 'unregistered')
+                    and when - old.get('at', 0) < self._TRACKER_ANSWER_KEEP):
+                return
+            # Shown in plain words; libtorrent's own text ("An existing
+            # connection was forcibly closed by the remote host") is kept
+            # as the detail, for the tooltip.
+            new = {'state': 'error', 'msg': _CANT_REACH, 'net': True, 'detail': text}
+        if old.get('at', 0) > when:
+            return                          # an older answer, retried late
+        new['at'] = when
+        if new.get('state') == 'unregistered' and old.get('state') != 'unregistered':
+            logger.warning(f"'{name}': its tracker says it is gone: {new['msg']}")
+        self._tracker_status[name] = new
+
+    def _retry_unresolved(self) -> None:
+        if not self._unresolved or time.monotonic() - self._handle_names_at < 2.0:
+            return
+        waiting, self._unresolved = self._unresolved, []
+        self._handle_names_at = 0.0           # rebuild the map now
+        cutoff = time.time() - self._UNRESOLVED_KEEP
+        for handle, note, when in waiting:
+            if when >= cutoff:
+                self._apply_tracker_note(handle, note, when)
 
     def apply_rate_limits(self, download_limit: int, upload_limit: int) -> None:
         """Live-apply bandwidth limits to the running session (0 = unlimited)."""
@@ -1299,6 +1804,105 @@ class TorrentEngine:
     # commit_preview() turns it into a real transfer; DELETE (same endpoint
     # as any other transfer) discards it with nothing ever downloaded.
 
+    # ── qBittorrent import ────────────────────────────────────────────────────
+
+    def known_hashes(self) -> set:
+        """Info-hashes (v1, and truncated v2) of every torrent Hydra has."""
+        out = set()
+        for handle in self.store.handle_map():
+            try:
+                ih = handle.info_hashes()
+                if ih.has_v1():
+                    out.add(str(ih.v1))
+                if ih.has_v2():
+                    out.add(str(ih.v2)[:40])
+            except Exception:
+                pass
+        return out
+
+    _IMPORT_CHUNK = 500
+
+    def import_qbit(self, items, progress=None, start_paused: bool = False) -> dict:
+        """Take over torrents read from qBittorrent (qbit_import.scan): no
+        re-download and no hash check. Complete torrents seed straight away;
+        complete ones whose files are not where qBittorrent had them come in
+        as failed seeds (fix the path, then recheck); incomplete ones carry on
+        downloading, or stay paused if they were paused. Their resume data is
+        written to disk before anything is added, so a crash can't lose them."""
+        import qbit_import as qi
+        new_entries, names = {}, []
+        counts = {'seeding': 0, 'downloading': 0, 'paused': 0, 'files_missing': 0, 'no_metadata': 0}
+        now = time.time()
+        for item in items:
+            if item.problem or item.duplicate:
+                continue
+            name = self._unique_store_name(item.name)
+            host = next((h for h in (_tracker_host(u) for u in item.trackers)
+                         if h and h not in _PUBLIC_TRACKER_HOSTS), '')
+            fields = dict(save_path=item.save_path, total_uploaded=item.uploaded,
+                          start_time=float(item.added_time or now), tracker_host=host,
+                          is_private=item.private, imported_from='qBittorrent',
+                          qbit_category=item.category, qbit_tags=list(item.tags))
+            if item.torrent is None:
+                # qBittorrent never got its metadata: bring it in as a magnet,
+                # paused (the user can resume it to try again).
+                magnet = (f"magnet:?xt=urn:btih:{item.hashes[0]}&dn={urllib.parse.quote(name)}"
+                          + ''.join('&tr=' + urllib.parse.quote(t, safe='') for t in item.trackers))
+                self.store.add(name, magnet, 0, None)
+                self.store.update(name, status='Paused', paused=True, intended_pause=True, **fields)
+                counts['no_metadata'] += 1
+                continue
+            ti = lt.torrent_info(item.torrent)
+            paused = item.paused or start_paused
+            new_entries[name] = {
+                'resume': qi.resume_for_hydra(item, paused=paused),
+                'metadata': lt.bencode({b'info': lt.bdecode(bytes(ti.info_section()))}),
+            }
+            size = ti.total_size()
+            fields['ratio'] = item.uploaded / size if size else 0.0
+            if item.complete:
+                fields['completed_at'] = float(item.completed_time) if item.completed_time else 0.0
+                fields['progress'] = 100.0
+                if item.files_ok is False:
+                    fields.update(status='Failed', paused=True,
+                                  error=f"files not found where qBittorrent had them ({item.missing}): "
+                                        f"put them back or fix the path, then recheck")
+                    counts['files_missing'] += 1
+                else:
+                    fields.update(status='Seeding', intended_pause=paused, paused=paused)
+                    counts['paused' if paused else 'seeding'] += 1
+            else:
+                fields.update(status='Paused' if paused else 'Downloading', intended_pause=paused, paused=paused)
+                counts['paused' if paused else 'downloading'] += 1
+            self.store.add(name, '', size, None)
+            self.store.update(name, **fields)
+            names.append(name)
+        self._merge_resume_entries(new_entries)
+        for start in range(0, len(names), self._IMPORT_CHUNK):
+            chunk = names[start:start + self._IMPORT_CHUNK]
+            self._resume_persisted(names=chunk, resume_data=new_entries)
+            if progress:
+                progress(min(start + len(chunk), len(names)), len(names))
+        counts['imported'] = len(names) + counts['no_metadata']
+        logger.info(f"qBittorrent import: {counts}")
+        return counts
+
+    def _merge_resume_entries(self, entries: dict) -> None:
+        """Add resume data for new transfers to resume_data.json now."""
+        if not entries:
+            return
+        with self._resume_lock:
+            encoded = {}
+            if os.path.exists(_RESUME_DATA_PATH):
+                try:
+                    with open(_RESUME_DATA_PATH, 'r', encoding='utf-8') as f:
+                        encoded = json.load(f)
+                except Exception:
+                    encoded = {}
+            encoded.update({n: {k: base64.b64encode(v).decode('ascii') for k, v in e.items()}
+                            for n, e in entries.items()})
+            atomic_file.write_json(_RESUME_DATA_PATH, encoded)
+
     def _unique_store_name(self, base: str) -> str:
         name = base
         n = 2
@@ -1716,10 +2320,14 @@ class TorrentEngine:
                 # nothing ever corrected it afterward. The torrent is
                 # complete at this point by definition, so bytes_done and
                 # speed_down have exactly one correct value each now.
-                self.store.update(
-                    name, status='Seeding', progress=100.0, eta='Seeding',
-                    bytes_done=total_size, speed_down=0.0,
-                )
+                finished_fields = dict(status='Seeding', progress=100.0, eta='Seeding',
+                                       bytes_done=total_size, speed_down=0.0)
+                # A paused seed that is resumed comes through here again:
+                # keep when it really finished, or it would move back to
+                # Transfers for a day.
+                if (self.store.get(name) or {}).get('completed_at') is None:
+                    finished_fields['completed_at'] = time.time()
+                self.store.update(name, **finished_fields)
                 # Record "all pieces verified" now, not at the next clean exit:
                 # after a crash the older resume data would bring this torrent
                 # back as seeding only the pieces it had back then.
@@ -1959,120 +2567,320 @@ class TorrentEngine:
 
     # ── Seeding monitor ────────────────────────────────────────────────────────
 
+    # One thread polls every seeding torrent, instead of one thread each:
+    # a seeder with thousands of torrents had thousands of threads.
+    _SEED_POLL = 5.0
+    # Torrents that are uploading or have peers are polled every _SEED_POLL
+    # seconds. All the rest are swept (errors, seed limits, settings changes)
+    # every _SEED_POLL seconds up to 10,000 torrents, then less often: 15 s at
+    # 30,000. Polling 30,000 idle torrents every 5 s was most of the CPU an
+    # idle Hydra used; nothing about an idle torrent changes in those 5 s.
+    _SEED_SWEEP_PER_TORRENT = 0.0005
+
     def _monitor_seeding(self, name: str, handle) -> None:
-        """Lightweight upload-stats monitor while a torrent is seeding.
+        """Hand a finished torrent to the shared seeding loop.
 
-        Tracks cumulative upload across daemon restarts via total_uploaded offset.
-        Checks seed_ratio from config each loop; auto-removes when target is hit.
+        Tracks cumulative upload across daemon restarts via total_uploaded
+        offset, and checks seed_ratio on every poll. The first poll runs here,
+        straight away; _seeding_loop does the rest every _SEED_POLL seconds.
         """
-
-        # Snapshot state at seeding start
         t0 = self.store.get(name)
-        total_size = t0.get('size', 0) if t0 else 0
-        # Bytes already uploaded in previous daemon sessions (persisted in transfers.json)
-        upload_offset = t0.get('total_uploaded', 0) if t0 else 0
+        if t0 is not None and t0.get('completed_at') is None:
+            # Seeding since before Hydra recorded when a torrent finished:
+            # treat it as finished long ago (it goes to the Seeding tab).
+            self.store.update(name, completed_at=0.0)
+        state = {
+            'total_size': t0.get('size', 0) if t0 else 0,
+            # Bytes already uploaded in previous daemon sessions (persisted in transfers.json)
+            'upload_offset': t0.get('total_uploaded', 0) if t0 else 0,
+            # Upload speed bookkeeping, kept here rather than in the store:
+            # writing it to the store every poll made every one of 30,000
+            # seeding torrents a "change" every 5 s, so the UI snapshot and
+            # the routine save of transfers.json never stopped. None = no
+            # reading yet. (The store's prev_bytes is the download monitor's
+            # byte count, so starting from it gave a bogus first speed.)
+            'prev_bytes': None,
+            'prev_time': None,
+        }
+        state['private'], state['tracker_host'] = _torrent_tracker(handle)
+        # Saved with the transfer, so the Seeding tab can still group and
+        # judge it while it is paused or failed (then it is not in this loop).
+        if t0 is not None and (t0.get('tracker_host'), t0.get('is_private')) != (state['tracker_host'], state['private']):
+            self.store.update(name, tracker_host=state['tracker_host'], is_private=state['private'])
+        if state['private'] and not DaemonStore.split and not self._seeding_tab_decided:
+            # Private-tracker torrents: seeding rules and hit-and-run warnings
+            # matter now. Checked once: after that the choice is made.
+            self._seeding_tab_decided = True
+            _auto_enable_seeding_tab('private')
+        if not self._seed_tick(name, handle, state, load_config()):
+            return
+        with self._seeders_lock:
+            self._seeders[name] = (handle, state)
+            if self._seed_thread is None or not self._seed_thread.is_alive():
+                self._seed_thread = threading.Thread(
+                    target=self._seeding_loop, daemon=True, name="seeding")
+                self._seed_thread.start()
 
-        while True:
-            t = self.store.get(name)
-            if t is None:
-                break
-
-            try:
-                s = handle.status()
-            except Exception:
-                break
-
-            if s.error:
-                # _monitor_download already catches this (disk full,
-                # permission denied, a file deleted out from under it,
-                # etc.) - the seeding loop never checked at all, so the
-                # exact same failure post-completion (e.g. someone deletes
-                # the files, or the disk goes read-only, while still
-                # seeding) previously just kept reporting stats forever
-                # instead of surfacing anything.
-                err_msg = str(s.error)
-                logger.error(f"Torrent error for '{name}' while seeding: {err_msg}")
-                self.store.update(name, status='Failed', error=err_msg)
+    def _seeding_loop(self) -> None:
+        last_sweep = float('-inf')
+        while not self._stopping.is_set():
+            cfg = load_config()
+            with self._seeders_lock:
+                items = list(self._seeders.items())
+            now = time.monotonic()
+            if now - last_sweep >= max(self._SEED_POLL, len(items) * self._SEED_SWEEP_PER_TORRENT):
+                last_sweep = now
+                todo = items
+                if not DaemonStore.split and len(items) > DaemonStore.SPLIT_LIMIT:
+                    _apply_seeding_mode(cfg)     # past the limit: Transfers can't hold them
+            else:
+                todo = [item for item in items if item[1][1].get('active')]
+            # Each torrent's status is asked for on its own (handle.status(0)
+            # in _seed_tick). Never session.get_torrent_status(): with any
+            # Python filter it crashes the whole process (access violation)
+            # on libtorrent 2.1.1, the version Hydra ships, while 2.0.11 is
+            # fine. Found 2026-12-12 before release; see
+            # test_seeding_loop_never_uses_get_torrent_status.
+            for name, (handle, state) in todo:
                 try:
-                    self.ses.remove_torrent(handle)
-                except Exception:
-                    pass
-                break
+                    keep = self._seed_tick(name, handle, state, cfg)
+                except Exception as e:
+                    logger.warning(f"Seeding poll failed for '{name}': {e}")
+                    keep = True
+                if not keep:
+                    with self._seeders_lock:
+                        if self._seeders.get(name, (None,))[0] is handle:
+                            del self._seeders[name]
+            self._stopping.wait(self._SEED_POLL)
 
-            current_time = time.time()
-            prev_bytes = t.get('prev_bytes', 0)
-            prev_time = t.get('prev_time', current_time)
-            delta_bytes = s.total_upload - prev_bytes
-            delta_time = current_time - prev_time
+    def _seed_tick(self, name: str, handle, state: dict, cfg: dict, s=None) -> bool:
+        """One poll of one seeding torrent. False = stop watching it.
+
+        s: the torrent's status if the caller already has it (the seeding loop
+        fetches every torrent's in one query)."""
+        total_size = state['total_size']
+        upload_offset = state['upload_offset']
+        t = self.store.get(name)
+        if t is None:
+            return False
+
+        if s is None:
+            try:
+                s = handle.status(0)
+            except Exception:
+                return False
+
+        if s.error:
+            # _monitor_download already catches this (disk full,
+            # permission denied, a file deleted out from under it,
+            # etc.) - the seeding loop never checked at all, so the
+            # exact same failure post-completion (e.g. someone deletes
+            # the files, or the disk goes read-only, while still
+            # seeding) previously just kept reporting stats forever
+            # instead of surfacing anything.
+            err_msg = str(s.error)
+            logger.error(f"Torrent error for '{name}' while seeding: {err_msg}")
+            # Paused, not removed from the session: it stays a real torrent,
+            # so "recheck" can bring it back once its files are, and "remove"
+            # works. Removing it left nothing to act on.
+            try:
+                handle.pause()
+            except Exception:
+                pass
+            self.store.update(name, status='Failed', error=err_msg, paused=True)
+            return False
+
+        if (getattr(s, 'has_metadata', False) and not getattr(s, 'is_finished', True)
+                and s.state not in (lt.torrent_status.checking_files, lt.torrent_status.checking_resume_data)):
+            # Not an error to libtorrent: when a finished torrent's files are
+            # missing or a different size at a restart, it rejects the resume
+            # data and quietly treats the torrent as incomplete. It can't
+            # download (restored seeds are in upload mode), but it kept saying
+            # "Seeding" (found testing an upgrade in Docker without the media
+            # mounted). The usual cause is a drive or share not mounted yet.
+            err_msg = (f"{100 - s.progress * 100:.0f}% of its data is missing or changed: files moved or "
+                       f"deleted, or a drive or network share not mounted when Hydra started. "
+                       f"Put them back and recheck")
+            logger.warning(f"Seed '{name}' is no longer complete: {err_msg}")
+            try:
+                handle.pause()
+            except Exception:
+                pass
+            self.store.update(name, status='Failed', error=err_msg, paused=True)
+            return False
+
+        current_time = time.time()
+        if state['prev_time'] is None:
+            speed_up = 0.0
+        else:
+            delta_bytes = s.total_upload - state['prev_bytes']
+            delta_time = current_time - state['prev_time']
             # Same guard as _monitor_download's speed_down - a too-small
             # delta_time produces a spurious spike, not a real reading.
             if delta_time >= 0.5:
-                speed_up = delta_bytes / delta_time
+                speed_up = max(0.0, delta_bytes / delta_time)
             else:
                 speed_up = t.get('speed_up', float(s.upload_rate))
+        state['prev_bytes'] = s.total_upload
+        state['prev_time'] = current_time
+        # For the Seeding tab; kept here, not in the store (see prev_bytes).
+        try:
+            state['seeded'] = s.seeding_duration.total_seconds()
+        except Exception:
+            pass
+        # Polled every _SEED_POLL seconds while it has something going on;
+        # otherwise it waits for the next sweep of every torrent.
+        state['active'] = bool(speed_up > 0 or s.num_peers > 0) and not t.get('intended_pause', False)
 
-            # Cumulative upload = previous sessions + this session
-            all_time_upload = upload_offset + s.total_upload
-            ratio = all_time_upload / total_size if total_size > 0 else 0.0
+        # Cumulative upload = previous sessions + this session
+        all_time_upload = upload_offset + s.total_upload
+        ratio = all_time_upload / total_size if total_size > 0 else 0.0
 
-            if t.get('intended_pause', False):
-                if not s.paused:
-                    handle.pause()
-                self.store.update(name,
-                    status='Paused', paused=True, speed_up=0.0,
-                    ratio=ratio, total_uploaded=all_time_upload,
-                    prev_bytes=s.total_upload, prev_time=current_time,
-                    # Defense-in-depth alongside the one-time fix where
-                    # seeding starts: a seeding torrent is complete by
-                    # definition, every single iteration, not just the
-                    # first one - keep asserting that rather than ever
-                    # leaving it to whatever an earlier snapshot said.
-                    bytes_done=total_size, speed_down=0.0,
-                )
-            else:
-                if s.paused and not t.get('vpn_paused', False):
-                    handle.resume()
-                elif t.get('vpn_paused', False) and not s.paused:
-                    handle.pause()      # see _monitor_download: auto-manager un-pause
-                self.store.update(name,
-                    # This thread only ever runs for a torrent already
-                    # known complete - the real completion handoff from
-                    # _monitor_download, or a restart-resume that found
-                    # status already 'Seeding' in transfers.json. Echoing
-                    # libtorrent's raw internal state here instead of just
-                    # asserting 'Seeding' (the same "true by definition,
-                    # every iteration" principle bytes_done/speed_down
-                    # already get below) meant a torrent whose resume data
-                    # had to be skipped - moved_to_plex forces a bare
-                    # magnet re-add, since saved resume data still points
-                    # at the pre-move path - showed as "Downloading" or
-                    # "Checking" for real, on the real Windows client,
-                    # while libtorrent re-verified the already-complete
-                    # file against its new post-move location. Nothing was
-                    # actually being re-downloaded; it was already there.
-                    status='Seeding',
-                    speed_up=speed_up,
-                    peers=s.num_peers,
-                    seeds=s.num_seeds,
-                    paused=bool(s.paused),
-                    ratio=ratio,
-                    total_uploaded=all_time_upload,
-                    prev_bytes=s.total_upload,
-                    prev_time=current_time,
-                    bytes_done=total_size, speed_down=0.0,
-                )
+        if t.get('intended_pause', False):
+            if not s.paused:
+                handle.pause()
+            self._update_if_changed(name, t,
+                status='Paused', paused=True, speed_up=0.0,
+                ratio=ratio, total_uploaded=all_time_upload,
+                # Defense-in-depth alongside the one-time fix where
+                # seeding starts: a seeding torrent is complete by
+                # definition, every single iteration, not just the
+                # first one - keep asserting that rather than ever
+                # leaving it to whatever an earlier snapshot said.
+                bytes_done=total_size, speed_down=0.0,
+            )
+        else:
+            if s.paused and not t.get('vpn_paused', False):
+                handle.resume()
+            elif t.get('vpn_paused', False) and not s.paused:
+                handle.pause()      # see _monitor_download: auto-manager un-pause
+            self._update_if_changed(name, t,
+                # This thread only ever runs for a torrent already
+                # known complete - the real completion handoff from
+                # _monitor_download, or a restart-resume that found
+                # status already 'Seeding' in transfers.json. Echoing
+                # libtorrent's raw internal state here instead of just
+                # asserting 'Seeding' (the same "true by definition,
+                # every iteration" principle bytes_done/speed_down
+                # already get below) meant a torrent whose resume data
+                # had to be skipped - moved_to_plex forces a bare
+                # magnet re-add, since saved resume data still points
+                # at the pre-move path - showed as "Downloading" or
+                # "Checking" for real, on the real Windows client,
+                # while libtorrent re-verified the already-complete
+                # file against its new post-move location. Nothing was
+                # actually being re-downloaded; it was already there.
+                status='Seeding',
+                speed_up=speed_up,
+                peers=s.num_peers,
+                seeds=s.num_seeds,
+                paused=bool(s.paused),
+                ratio=ratio,
+                total_uploaded=all_time_upload,
+                bytes_done=total_size, speed_down=0.0,
+            )
 
-            # Auto-remove when seed ratio target is reached
-            seed_ratio = float(load_config().get('seed_ratio', 0) or 0)
-            if seed_ratio > 0 and ratio >= seed_ratio:
+        # Auto-remove when the seed ratio target is reached, but only once
+        # the torrent's tracker rule is met (see _seed_time_owed).
+        seed_ratio = float(cfg.get('seed_ratio', 0) or 0)
+        if seed_ratio > 0 and ratio >= seed_ratio:
+            seeded = s.seeding_duration.total_seconds()
+            owed = _seed_time_owed(state.get('private', False), state.get('tracker_host', ''),
+                                   seeded, _normalize_tracker_rules(cfg.get('tracker_rules')))
+            if owed is None:
                 logger.info(
                     f"'{name}' reached seed ratio {ratio:.2f} "
                     f"(target {seed_ratio}) - auto-removing"
                 )
                 self.remove(name, delete_files=False)
-                break
+                return False
+            if not state.get('owed_logged'):
+                state['owed_logged'] = True
+                why = (f"its tracker {state.get('tracker_host') or '(unknown)'} has no seeding rule, "
+                       f"so a private torrent is never removed automatically"
+                       if owed == float('inf') else
+                       f"{state.get('tracker_host')} wants {owed / 3600:.1f} h more seeding")
+                logger.info(f"'{name}' reached seed ratio {ratio:.2f} but is kept: {why}")
+        return True
 
-            time.sleep(5)
+    _SEEDING_CACHE_SECS = 2.0
+    _SEED_FIELDS = ('name', 'status', 'error', 'size', 'total_uploaded', 'ratio', 'seeds', 'peers',
+                    'speed_up', 'paused', 'start_time', 'completed_at', 'tracker_host', 'is_private')
+
+    def seeding_rows(self) -> list:
+        """One row per long-term seed for the Seeding tab, from the store and
+        the seeding loop's own state (tracker, seed time), so building them
+        writes nothing. Cached briefly: the tab asks for a summary and a page
+        of rows together, and each build looks at every torrent."""
+        now = time.monotonic()
+        cached = getattr(self, '_seeding_cache', None)
+        if cached and now - cached[0] < self._SEEDING_CACHE_SECS:
+            return cached[1]
+        rules = _normalize_tracker_rules(load_config().get('tracker_rules'))
+        with self._seeders_lock:
+            states = {n: st for n, (_h, st) in self._seeders.items()}
+        rows = []
+        empty: dict = {}
+        for (name, status, error, size, uploaded, ratio, seeds, peers, speed_up,
+             paused, added, completed_at, saved_host, saved_private) in self.store.seeding_values(self._SEED_FIELDS):
+            st = states.get(name, empty)
+            if st is not empty:
+                host, private = st.get('tracker_host', ''), bool(st.get('private', False))
+            elif saved_host is not None:
+                host, private = saved_host, bool(saved_private)
+            else:
+                # Not in the seeding loop (paused or failed) and saved by an
+                # older version: ask the torrent once and keep the answer.
+                host, private = '', False
+                handle = self.store.get_handle(name)
+                if handle is not None:
+                    private, host = _torrent_tracker(handle)
+                    self.store.update(name, tracker_host=host, is_private=private)
+            seeded = st.get('seeded')
+            problem = status == 'Failed' or bool(error)
+            trk = self._tracker_status.get(name, empty)
+            tracker_state = trk.get('state', '')
+            if problem or tracker_state == 'unregistered':
+                # Deleted by its tracker: nothing left to owe it.
+                owed = None
+            else:
+                owed = _seed_time_owed(private, host, seeded or 0.0, rules)
+            rows.append({
+                'name': name,
+                'tracker': host,
+                'private': private,
+                'status': status,
+                'error': error,
+                'size': size or 0,
+                'uploaded': uploaded or 0,
+                'ratio': round(float(ratio or 0), 3),
+                'seeds': seeds or 0,
+                'peers': peers or 0,
+                'speed_up': float(speed_up or 0),
+                'seeded': seeded,
+                # seconds still owed; -1 = private torrent whose tracker has
+                # no rule (owed, amount unknown); None = nothing owed
+                'owed': (-1 if owed == float('inf') else owed),
+                'paused': bool(paused),
+                'problem': problem,
+                # what its own tracker last said: ok, error, unregistered
+                # ('' = no answer yet), its message, and any warning
+                'tracker_state': tracker_state,
+                'tracker_msg': trk.get('msg', ''),
+                'tracker_net': bool(trk.get('net')),        # msg is "can't reach the tracker"
+                'tracker_detail': trk.get('detail', ''),     # the network error itself
+                'tracker_warning': trk.get('warning', ''),
+                'added': added,
+                'completed_at': completed_at,
+            })
+        self._seeding_cache = (now, rows)
+        return rows
+
+    def _update_if_changed(self, name: str, current: dict, **fields) -> None:
+        """store.update, but only when a value really differs: an idle
+        seeding torrent then costs no UI snapshot and no file save."""
+        if any(current.get(k) != v for k, v in fields.items()):
+            self.store.update(name, **fields)
 
     # ── Pause / resume / remove ───────────────────────────────────────────────
 
@@ -2085,6 +2893,74 @@ class TorrentEngine:
             except Exception:
                 pass
             self.store.update(name, status='Paused', paused=True)
+            self._poll_seeder_soon(name)
+
+    _RETRY_CHECK_LIMIT = 30 * 60
+
+    def retry_failed_seed(self, name: str) -> bool:
+        """Recheck a failed seed (Seeding tab: recheck or resume). If every
+        piece is back it seeds again; if not it stays failed and says how much
+        is missing. It never downloads: the torrent stays in upload mode.
+        False if it isn't a failed seed with a torrent to check."""
+        t = self.store.get(name)
+        handle = self.store.get_handle(name)
+        if not t or handle is None or t.get('status') != 'Failed' or t.get('completed_at') is None:
+            return False
+        self.store.update(name, status='Checking', error=None, paused=False, intended_pause=False)
+        try:
+            handle.set_flags(lt.torrent_flags.upload_mode)
+            handle.unset_flags(lt.torrent_flags.auto_managed)
+            handle.resume()
+            handle.force_recheck()
+        except Exception as e:
+            self.store.update(name, status='Failed', error=f"could not recheck: {e}", paused=True)
+            return True
+        threading.Thread(target=self._finish_retry, args=(name, handle), daemon=True,
+                         name=f"retry-{name[:20]}").start()
+        logger.info(f"Rechecking failed seed '{name}'")
+        return True
+
+    def _finish_retry(self, name: str, handle) -> None:
+        checking = (lt.torrent_status.checking_files, lt.torrent_status.checking_resume_data)
+        deadline = time.time() + self._RETRY_CHECK_LIMIT
+        time.sleep(1)
+        while not self._stopping.is_set() and time.time() < deadline:
+            try:
+                s = handle.status(0)
+            except Exception:
+                return
+            if s.state not in checking:
+                break
+            time.sleep(1)
+        else:
+            return
+        if (self.store.get(name) or {}).get('status') != 'Checking':
+            return                                  # removed or changed meanwhile
+        if s.error:
+            err = str(s.error)
+        elif s.progress >= 0.9999:
+            self.store.update(name, status='Seeding', error=None, paused=False)
+            logger.info(f"Failed seed '{name}' is complete again: seeding")
+            self._monitor_seeding(name, handle)
+            return
+        else:
+            err = (f"{100 - s.progress * 100:.0f}% of its data is missing or changed: "
+                   f"put the files back and recheck, or remove it")
+        try:
+            handle.pause()
+        except Exception:
+            pass
+        self.store.update(name, status='Failed', error=err, paused=True)
+        logger.warning(f"Failed seed '{name}' is still incomplete: {err}")
+
+    def _poll_seeder_soon(self, name: str) -> None:
+        """Have the seeding loop look at this torrent on its next poll (every
+        _SEED_POLL seconds) instead of the next sweep of every torrent, which
+        is up to 15 s apart at 30,000: a resumed seed kept saying "Paused"."""
+        with self._seeders_lock:
+            entry = self._seeders.get(name)
+            if entry is not None:
+                entry[1]['active'] = True
 
     def resume(self, name: str) -> None:
         handle = self.store.get_handle(name)
@@ -2102,6 +2978,7 @@ class TorrentEngine:
         except Exception:
             pass
         self.store.update(name, paused=False)
+        self._poll_seeder_soon(name)
 
     def remove(self, name: str, delete_files: bool = False) -> None:
         entry = self.store.get(name)
@@ -2152,6 +3029,9 @@ class TorrentEngine:
                 for t in self.store.snapshot():
                     if t.get('vpn_paused') or t.get('status') in ('Failed', 'Paused'):
                         continue
+                    # Nobody connected, nothing to sample (see get_all_peers).
+                    if t.get('status') == 'Seeding' and not t.get('peers') and not t.get('seeds'):
+                        continue
                     for p in self.get_peer_info(t['name']):
                         p['transfer'] = t['name']
                         peers.append(p)
@@ -2164,7 +3044,9 @@ class TorrentEngine:
     # ── Fast-resume data ─────────────────────────────────────────────────────
 
     _RESUME_SAVE_INTERVAL = 300  # seconds
-    _RESUME_ALERT_WAIT = 5.0     # seconds to wait for libtorrent's answers
+    _RESUME_ALERT_WAIT = 5.0     # seconds to wait for libtorrent's answers, per batch
+    _RESUME_BATCH = 500           # well under libtorrent's alert_queue_size
+    _RESUME_RETRY_AFTER = 0.5     # no answer for this long: ask again
 
     def _resume_data_loop(self) -> None:
         """Save resume data every few minutes, not only on a clean exit. A
@@ -2214,34 +3096,58 @@ class TorrentEngine:
 
     def _save_resume_data_locked(self, quiet: bool) -> None:
         names = self.store.all_names()
-        pending: dict = {}
+        handles = []
         for name in names:
             handle = self.store.get_handle(name)
-            if not handle or not handle.is_valid():
-                continue
-            try:
-                handle.save_resume_data()
-                pending[name] = handle
-            except Exception:
-                pass
-
-        if not pending:
+            if handle and handle.is_valid():
+                handles.append((name, handle))
+        if not handles:
             return
-        requested = len(pending)
+        requested = len(handles)
 
+        # Asked for in batches, each collected before the next is asked for:
+        # libtorrent keeps at most alert_queue_size alerts and drops the rest,
+        # so asking all at once lost most of them past ~2,000 torrents (5,000
+        # seeding torrents saved only 1,931). Alerts are matched to their
+        # torrent through a dict; the old scan of every pending torrent per
+        # alert was quadratic.
         results: dict = {}
-        deadline = time.time() + self._RESUME_ALERT_WAIT
-        while pending and time.time() < deadline:
-            for alert in self.ses.pop_alerts():
-                name = None
-                if isinstance(alert, (lt.save_resume_data_alert, lt.save_resume_data_failed_alert)):
-                    name = next((n for n, h in pending.items() if h == alert.handle), None)
-                if name is None:
-                    continue
-                if isinstance(alert, lt.save_resume_data_alert):
+        with self._alert_lock:
+            self._resume_answers.clear()        # nothing left over from an earlier save
+        for start in range(0, len(handles), self._RESUME_BATCH):
+            pending: dict = {}
+            for name, handle in handles[start:start + self._RESUME_BATCH]:
+                try:
+                    handle.save_resume_data()
+                    pending[handle] = name
+                except Exception:
+                    pass
+            deadline = time.time() + self._RESUME_ALERT_WAIT
+            # A full alert queue drops answers without any error. When the
+            # answers stop coming, ask the torrents still missing again.
+            last_answer = time.time()
+            retries = 0
+            while pending and time.time() < deadline:
+                if time.time() - last_answer > self._RESUME_RETRY_AFTER and retries < 3:
+                    retries += 1
+                    last_answer = time.time()
+                    for handle in list(pending):
+                        try:
+                            handle.save_resume_data()
+                        except Exception:
+                            pending.pop(handle, None)
+                # The answers arrive as alerts, read by _pump_alerts (the one
+                # reader of the alert queue); take the ones for this batch.
+                self._pump_alerts()
+                with self._alert_lock:
+                    answered = [(h, self._resume_answers.pop(h)) for h in list(self._resume_answers) if h in pending]
+                for handle, buf in answered:
+                    name = pending.pop(handle, None)
+                    if name is None or buf is None:
+                        continue
+                    last_answer = time.time()
                     try:
-                        entry = {'resume': lt.write_resume_data_buf(alert.params)}
-                        handle = pending[name]
+                        entry = {'resume': buf}
                         if handle.has_metadata():
                             # info_section() is the raw info-dict only; wrap
                             # it back into a {'info': ...} structure so
@@ -2253,9 +3159,8 @@ class TorrentEngine:
                         results[name] = entry
                     except Exception as e:
                         logger.warning(f"Could not encode resume data for '{name}': {e}")
-                pending.pop(name, None)
-            if pending:
-                time.sleep(0.1)
+                if pending:
+                    time.sleep(0.05)
 
         try:
             # Start from what is already saved, for torrents still here: one
@@ -2299,7 +3204,7 @@ class TorrentEngine:
 
     # ── Resume persisted ──────────────────────────────────────────────────────
 
-    def _resume_persisted(self) -> None:
+    def _resume_persisted(self, names: Optional[list] = None, resume_data: Optional[dict] = None) -> None:
         """
         Re-attach libtorrent handles for persisted torrents from transfers.json.
         Covers both seeding and still-downloading (or downloading-but-paused)
@@ -2318,8 +3223,12 @@ class TorrentEngine:
         against the real (new) location is the only correct option anyway.
         """
         kill_switch_active = load_config().get('vpn_required', False) and not self.vpn_ip
-        resume_data = self._load_resume_data()
-        names = self.store.all_names()
+        # names / resume_data: just these transfers, from this resume data
+        # (the qBittorrent import adds its torrents through here too).
+        if resume_data is None:
+            resume_data = self._load_resume_data()
+        if names is None:
+            names = self.store.all_names()
         for name in names:
             t = self.store.get(name)
             # Torrents added from a .torrent file or URL (Jackett results, file
@@ -2327,7 +3236,13 @@ class TorrentEngine:
             # here and never re-attached after a restart: they sat in the list
             # frozen at their last progress, and "remove + delete files" could
             # not touch their data. They restore from saved metadata below.
-            if not t or t.get('status') == 'Failed':
+            if not t:
+                continue
+            # A failed seed comes back too, paused and still failed (see
+            # retry_failed_seed); a failed download does not.
+            failed_seed = (t.get('status') in ('Failed', 'Checking')
+                           and t.get('completed_at') is not None)
+            if t.get('status') == 'Failed' and not failed_seed:
                 continue
 
             # Where the torrent was saved, NOT 'plex_path'. A moved torrent used
@@ -2339,7 +3254,7 @@ class TorrentEngine:
             # row said "Seeding". Moved files are now mapped one by one to
             # where they really are (_moved_layout), from the original folder.
             save_path = t.get('save_path') or DOWNLOAD_DIR_INCOMPLETE
-            finished = t.get('status') == 'Seeding'
+            finished = t.get('status') == 'Seeding' or failed_seed
             moved = bool(t.get('moved_to_plex') or t.get('moved_files') or t.get('moved_map'))
             handle = None
             waiting_for_layout = False
@@ -2424,6 +3339,19 @@ class TorrentEngine:
                     params.save_path = save_path
                     params.storage_mode = lt.storage_mode_t(2)
                     params.trackers = _trackers()
+                    # The saved resume data can't be used here (its file
+                    # paths are stale), but its time counters still are.
+                    # Without them a moved torrent's seeding time restarted
+                    # at 0 on every restart, so a tracker's minimum seeding
+                    # time (_seed_time_owed) could never be reached.
+                    if 'resume' in entry:
+                        try:
+                            old = lt.read_resume_data(entry['resume'])
+                            params.seeding_time = old.seeding_time
+                            params.active_time = old.active_time
+                            params.finished_time = old.finished_time
+                        except Exception:
+                            pass
                     if moved:
                         layout = _moved_layout(ti, t)
                         if layout:
@@ -2468,6 +3396,13 @@ class TorrentEngine:
                 # showing real throughput and peers while still labeled
                 # vpn paused, because nothing here had ever re-checked it
                 # against the current VPN state.
+                if failed_seed:
+                    handle.pause()
+                    err = t.get('error') or 'stopped by a restart while being checked: recheck it again'
+                    self.store.update(name, handle=handle, status='Failed', error=err,
+                                      paused=True, prev_bytes=0, prev_time=time.time())
+                    logger.warning(f"Restored failed seed (paused): '{name}': {err}")
+                    continue
                 if t.get('intended_pause', False) or kill_switch_active:
                     handle.pause()
                     vpn_paused = kill_switch_active and not t.get('intended_pause', False)
@@ -2482,12 +3417,7 @@ class TorrentEngine:
                     paused=vpn_paused or t.get('intended_pause', False),
                 )
                 if t.get('status') == 'Seeding':
-                    threading.Thread(
-                        target=self._monitor_seeding,
-                        args=(name, handle),
-                        daemon=True,
-                        name=f"seed-{name[:24]}",
-                    ).start()
+                    self._monitor_seeding(name, handle)
                     logger.info(f"Resumed seeding: '{name}'")
                 else:
                     threading.Thread(
@@ -2609,26 +3539,29 @@ async def rate_limit_middleware(request: Request, call_next):
 
 async def _ws_broadcaster() -> None:
     """
-    Drains store.ws_queue and broadcasts the latest snapshot to all clients.
-    Capped at ≤10 broadcasts per second by the 0.1 s sleep.
+    Broadcasts a fresh snapshot to all clients whenever the store changed.
+    At most 10 a second, fewer for a long transfer list (see gap below).
     Sends a heartbeat snapshot every 20 s when idle to prevent NAT from
     dropping the connection on quiet (no active downloads) sessions.
     """
     last_send = 0.0
+    last_size = 0
     while True:
         try:
-            # Drain all queued snapshots; only the latest one matters
-            snapshot = None
-            while True:
-                try:
-                    snapshot = store.ws_queue.get_nowait()
-                except queue.Empty:
-                    break
-
-            # Heartbeat: re-send current state if nothing has been sent in 20 s
             now = asyncio.get_event_loop().time()
-            if snapshot is None and _ws_clients and now - last_send >= 20.0:
-                snapshot = store.snapshot()
+            # Every send is the whole list. With a few thousand torrents that
+            # is megabytes, so a big list goes out at most every couple of
+            # seconds instead of ten times a second.
+            gap = 0.1 if last_size <= 500 else 1.0 if last_size <= 2000 else 2.0
+            snapshot = None
+            if _ws_clients and now - last_send >= gap and store.take_changed():
+                # One snapshot per send, built here rather than on every change
+                snapshot = store.transfers_snapshot()
+            # Heartbeat: re-send current state if nothing has been sent in 20 s
+            elif _ws_clients and now - last_send >= 20.0:
+                snapshot = store.transfers_snapshot()
+            if snapshot is not None:
+                last_size = len(snapshot)
 
             if snapshot is not None and _ws_clients:
                 last_send = now
@@ -2676,7 +3609,7 @@ async def websocket_endpoint(websocket: WebSocket) -> None:
     _ws_clients.add(websocket)
     # Push current state immediately so the client doesn't have to wait
     try:
-        await websocket.send_json(store.snapshot())
+        await websocket.send_json(store.transfers_snapshot())
     except Exception:
         _ws_clients.discard(websocket)
         return
@@ -2736,6 +3669,8 @@ def get_status() -> DaemonStatus:
         total_download_rate=float(ses_status.get('download_rate', 0)),
         total_upload_rate=float(ses_status.get('upload_rate', 0)),
         num_torrents=len(store.all_names()) - store.hidden_count(),
+        seeding_tab=_seeding_mode(),
+        seeding_count=store.long_term_count() if DaemonStore.split else 0,
     )
 
 
@@ -3205,12 +4140,290 @@ def get_all_peers() -> List[dict]:
     for t in store.snapshot():
         if t.get('vpn_paused') or t.get('status') in ('Failed', 'Paused'):
             continue
+        # A seeding torrent with nobody connected has no peers to show. With
+        # 30,000 seeding torrents, asking each for its peer list every 5 s
+        # was 30,000 libtorrent calls per map refresh.
+        if t.get('status') == 'Seeding' and not t.get('peers') and not t.get('seeds'):
+            continue
         result.append({
             'transfer': t['name'],
             'status': t.get('status'),
             'peers': [PeerInfo(**p).model_dump() for p in engine.get_peer_info(t['name'])],
         })
     return result
+
+
+# ---------------------------------------------------------------------------
+# Seeding tab
+#
+# Built for tens of thousands of torrents: the browser never gets the whole
+# list, only a summary and one page of rows. Transfers sending every torrent
+# on every update is what froze the UI at 30,000 (benchmarks/seeding-30k).
+# ---------------------------------------------------------------------------
+
+_SEED_FILTERS = ('all', 'owed', 'done', 'problems', 'earning', 'attention', 'failed', 'unregistered')
+# Most rows one request returns ("show more" grows the list to this). Never
+# the whole list: past this, narrow it down with a filter or search.
+_SEED_PAGE_MAX = 1000
+_SEED_SORTS = {
+    'name': lambda r: r['name'].lower(),
+    'size': lambda r: r['size'],
+    'seeds': lambda r: r['seeds'],
+    'peers': lambda r: r['peers'],
+    'uploaded': lambda r: r['uploaded'],
+    'ratio': lambda r: r['ratio'],
+    'seeded': lambda r: r['seeded'] or 0,
+    # nothing owed < owed N seconds < owed but the tracker has no rule
+    'owes': lambda r: 0 if r['owed'] is None else 1e12 if r['owed'] < 0 else r['owed'],
+    'up': lambda r: r['speed_up'],
+    'added': lambda r: r['added'] or 0,
+}
+
+
+def _seed_tags(row: dict) -> set:
+    """What a Seeding-tab row counts as. owed: still owes its tracker seeding
+    time (or its tracker has no rule and it is private). done: owes nothing,
+    so it may be removed. problems: failed or erroring. earning: uploading
+    now. attention: problems, or owed but paused (heading for a hit-and-run)."""
+    tags = set()
+    if row['problem']:
+        tags.update(('problems', 'failed', 'attention'))
+    elif row.get('tracker_state') == 'unregistered':
+        tags.update(('problems', 'unregistered', 'attention'))
+    elif row['owed'] is not None:
+        tags.add('owed')
+        if row['paused']:
+            tags.add('attention')
+    else:
+        tags.add('done')
+    if row['speed_up'] > 0:
+        tags.add('earning')
+    return tags
+
+
+@app.get("/seeding/summary", dependencies=[Depends(_require_api_key)])
+def seeding_summary(filter: str = 'all', q: str = '') -> dict:
+    """Counts for the Seeding tab: totals, and one line per tracker. With a
+    filter or search, each tracker also says how many of its torrents match
+    ('matching'), so the tab can show them without fetching any rows."""
+    if filter not in _SEED_FILTERS:
+        raise HTTPException(status_code=400, detail=f"filter must be one of {', '.join(_SEED_FILTERS)}")
+    needle = q.strip().lower()
+    totals = {'torrents': 0, 'uploaded': 0, 'speed_up': 0.0, 'trackers': 0, 'matching': 0,
+              'owed': 0, 'done': 0, 'problems': 0, 'earning': 0, 'attention': 0,
+              'failed': 0, 'unregistered': 0, 'tracker_errors': 0}
+    trackers: dict = {}
+    for r in engine.seeding_rows():
+        tags = _seed_tags(r)
+        tr = trackers.setdefault(r['tracker'], {
+            'tracker': r['tracker'], 'torrents': 0, 'uploaded': 0, 'speed_up': 0.0, 'matching': 0,
+            'private': False, 'owed': 0, 'done': 0, 'problems': 0, 'earning': 0, 'attention': 0,
+            'failed': 0, 'unregistered': 0, 'tracker_errors': 0, 'tracker_msg': '', 'tracker_net': False})
+        if (filter == 'all' or filter in tags) and (not needle or needle in r['name'].lower()):
+            tr['matching'] += 1
+            totals['matching'] += 1
+        for agg in (totals, tr):
+            agg['torrents'] += 1
+            agg['uploaded'] += r['uploaded']
+            agg['speed_up'] += r['speed_up']
+            for tag in tags:
+                agg[tag] += 1
+            if r['tracker_state'] == 'error':
+                agg['tracker_errors'] += 1
+        if r['tracker_state'] == 'error' and (not tr['tracker_msg'] or (tr['tracker_net'] and not r['tracker_net'])):
+            # One example of what it says; the tracker's own words beat
+            # "can't reach the tracker" (some addresses fail, others answer).
+            tr['tracker_msg'] = r['tracker_msg']
+            tr['tracker_net'] = r['tracker_net']
+        tr['private'] = tr['private'] or r['private']
+    totals['trackers'] = len(trackers)
+    rules = _normalize_tracker_rules(load_config().get('tracker_rules'))
+    for tr in trackers.values():
+        tr['rule_hours'] = _rule_hours_for(tr['tracker'], rules)
+    return {'totals': totals,
+            'trackers': sorted(trackers.values(), key=lambda t: (-t['torrents'], t['tracker']))}
+
+
+def _seed_matching(tracker: Optional[str], filter: str, q: str) -> list:
+    """The Seeding-tab rows a tracker / filter / search selects."""
+    if filter not in _SEED_FILTERS:
+        raise HTTPException(status_code=400, detail=f"filter must be one of {', '.join(_SEED_FILTERS)}")
+    needle = q.strip().lower()
+    return [r for r in engine.seeding_rows()
+            if (tracker is None or r['tracker'] == tracker)
+            and (filter == 'all' or filter in _seed_tags(r))
+            and (not needle or needle in r['name'].lower())]
+
+
+@app.get("/seeding/list", dependencies=[Depends(_require_api_key)])
+def seeding_list(tracker: Optional[str] = None, filter: str = 'all', q: str = '',
+                 sort: str = 'name', dir: str = 'asc', offset: int = 0, limit: int = 100) -> dict:
+    """One page of Seeding-tab rows. tracker: a tracker host ('' = unknown,
+    omitted = all trackers); filter: all, owed, done, problems, earning or
+    attention; q: part of the name; sort: name, size, seeds, peers, uploaded,
+    ratio, seeded, owes, up or added."""
+    if sort not in _SEED_SORTS:
+        raise HTTPException(status_code=400, detail=f"sort must be one of {', '.join(_SEED_SORTS)}")
+    offset = max(0, offset)
+    limit = max(1, min(limit, _SEED_PAGE_MAX))
+    rows = _seed_matching(tracker, filter, q)
+    rows.sort(key=_SEED_SORTS[sort], reverse=(dir == 'desc'))
+    return {'total': len(rows), 'offset': offset, 'rows': rows[offset:offset + limit]}
+
+
+@app.post("/seeding/bulk", dependencies=[Depends(_require_api_key)])
+def seeding_bulk(req: SeedingBulkRequest) -> dict:
+    """Pause, resume, recheck or remove (keeping the files) the selected
+    torrents. Returns how many it acted on and the names it could not find."""
+    if req.action not in ('pause', 'resume', 'recheck', 'remove'):
+        raise HTTPException(status_code=400, detail="action must be pause, resume, recheck or remove")
+    if bool(req.names) == bool(req.match):
+        raise HTTPException(status_code=400, detail="give either names or match")
+    if req.match is not None:
+        # "Select all matching": decided now, from the current state, so a
+        # torrent that changed (say it finished owing time) since the page
+        # was drawn is judged by what it is now.
+        engine._seeding_cache = None
+        skip = set(req.exclude)
+        names = [r['name'] for r in _seed_matching(req.match.tracker, req.match.filter, req.match.q)
+                 if r['name'] not in skip]
+    else:
+        names = req.names
+    done, missing = 0, []
+    for name in names:
+        if store.get(name) is None:
+            missing.append(name)
+            continue
+        try:
+            failed = (store.get(name) or {}).get('status') == 'Failed'
+            if req.action in ('recheck', 'resume') and failed:
+                if not engine.retry_failed_seed(name):
+                    missing.append(name)
+                    continue
+            elif req.action == 'pause':
+                engine.pause(name)
+            elif req.action == 'resume':
+                engine.resume(name)
+            elif req.action == 'remove':
+                engine.remove(name, delete_files=False)
+            else:
+                handle = store.get_handle(name)
+                if handle is None:
+                    missing.append(name)
+                    continue
+                handle.force_recheck()
+            done += 1
+        except Exception as e:
+            logger.warning(f"Seeding {req.action} failed for '{name}': {e}")
+            missing.append(name)
+    engine._seeding_cache = None
+    logger.info(f"Seeding tab: {req.action} {done} torrent(s)")
+    return {'done': done, 'missing': missing}
+
+
+# ---------------------------------------------------------------------------
+# Import from qBittorrent (qbit_import.py reads, TorrentEngine.import_qbit adds)
+# ---------------------------------------------------------------------------
+
+_qbit_job: dict = {'phase': 'idle'}
+_qbit_job_lock = threading.Lock()
+
+
+def _qbit_rules(req: QbitImportRequest) -> list:
+    rules = []
+    for pair in req.remap:
+        if len(pair) != 2 or not str(pair[0]).strip():
+            raise HTTPException(status_code=400, detail="each path mapping is [from, to]")
+        rules.append((str(pair[0]).strip(), str(pair[1]).strip()))
+    return rules
+
+
+def _qbit_folder(path: str) -> str:
+    path = os.path.normpath(os.path.expanduser((path or '').strip()))
+    if not os.path.isdir(path):
+        raise HTTPException(status_code=400, detail=f"Folder not found: {path}")
+    return path
+
+
+def _start_qbit_job(phase: str, work) -> dict:
+    if not engine.restored.is_set():
+        raise HTTPException(status_code=409, detail="Hydra is still loading its own torrents: try again in a moment")
+    with _qbit_job_lock:
+        if _qbit_job.get('phase') in ('scanning', 'importing'):
+            raise HTTPException(status_code=409, detail="An import is already running")
+        _qbit_job.clear()
+        _qbit_job.update(phase=phase, done=0, total=0, started=time.time())
+
+    def run():
+        try:
+            work()
+        except Exception as e:
+            logger.error(f"qBittorrent import failed: {e}")
+            _qbit_job.update(phase='error', error=str(e))
+    threading.Thread(target=run, daemon=True, name=f"qbit-{phase}").start()
+    return _qbit_public_job()
+
+
+def _qbit_public_job() -> dict:
+    return {k: v for k, v in _qbit_job.items() if k != 'items'}
+
+
+@app.get("/import/qbit/candidates", dependencies=[Depends(_require_api_key)])
+def qbit_candidates() -> dict:
+    """qBittorrent BT_backup folders found in the usual places."""
+    import qbit_import
+    out = []
+    for d in qbit_import.candidate_dirs():
+        try:
+            n = sum(1 for e in os.scandir(d) if e.name.endswith(qbit_import.FASTRESUME))
+        except OSError:
+            n = 0
+        out.append({'path': d, 'torrents': n})
+    return {'folders': out}
+
+
+@app.post("/import/qbit/scan", dependencies=[Depends(_require_api_key)])
+def qbit_scan(req: QbitImportRequest) -> dict:
+    """Read the folder and say what an import would do. Changes nothing."""
+    import qbit_import
+    folder, rules = _qbit_folder(req.path), _qbit_rules(req)
+
+    def work():
+        known = engine.known_hashes()
+        items = qbit_import.scan(folder, rules, req.check_files, known,
+                                 progress=lambda d, n: _qbit_job.update(done=d, total=n))
+        _qbit_job.update(phase='ready', items=items, folder=folder, rules=rules,
+                         summary=qbit_import.summarize(items))
+    return _start_qbit_job('scanning', work)
+
+
+@app.post("/import/qbit/start", dependencies=[Depends(_require_api_key)])
+def qbit_start(req: QbitImportRequest) -> dict:
+    """Import what the last scan found (same folder and path mapping)."""
+    folder, rules = _qbit_folder(req.path), _qbit_rules(req)
+    with _qbit_job_lock:
+        ready = (_qbit_job.get('phase') == 'ready' and _qbit_job.get('folder') == folder
+                 and _qbit_job.get('rules') == rules)
+        items = _qbit_job.get('items') if ready else None
+        summary = _qbit_job.get('summary') if ready else None
+    if items is None:
+        raise HTTPException(status_code=409, detail="Scan the folder first, with the same path mapping")
+
+    def work():
+        _qbit_job.update(summary=summary)
+        # Importing a library is what big seeders do: the Seeding tab is where
+        # it lands (unless the user turned the tab off themselves).
+        _auto_enable_seeding_tab('import')
+        result = engine.import_qbit(items, progress=lambda d, n: _qbit_job.update(done=d, total=n),
+                                    start_paused=req.start_paused)
+        engine._seeding_cache = None
+        _qbit_job.update(phase='done', result=result)
+    return _start_qbit_job('importing', work)
+
+
+@app.get("/import/qbit/job", dependencies=[Depends(_require_api_key)])
+def qbit_job() -> dict:
+    return _qbit_public_job()
 
 
 @app.get("/stats/countries", dependencies=[Depends(_require_api_key)])
@@ -3535,7 +4748,8 @@ _EDITABLE_CONFIG_KEYS = frozenset({
     'plex_url', 'plex_token', 'jellyfin_url', 'jellyfin_api_key', 'jackett_api_key',
     'indexing_server', 'download_dir_incomplete', 'media_dir_movies', 'media_dir_tv',
     'download_dir_other', 'auto_move_to_plex', 'vpn_required', 'seed_ratio',
-    'download_rate_limit', 'upload_rate_limit', 'peer_port',
+    'download_rate_limit', 'upload_rate_limit', 'peer_port', 'tracker_rules',
+    'seeding_tab',
 })
 
 
@@ -3559,9 +4773,12 @@ def get_config() -> ConfigResponse:
         auto_move_to_plex=bool(cfg.get('auto_move_to_plex', True)),
         vpn_required=bool(cfg.get('vpn_required', False)),
         seed_ratio=float(cfg.get('seed_ratio', 0) or 0),
+        tracker_rules=_normalize_tracker_rules(cfg.get('tracker_rules')),
         download_rate_limit=int(cfg.get('download_rate_limit', 0) or 0),
         upload_rate_limit=int(cfg.get('upload_rate_limit', 0) or 0),
         peer_port=int(cfg.get('peer_port', 0) or 0),
+        seeding_tab=bool(DaemonStore.split),
+        seeding_tab_choice=cfg.get('seeding_tab'),
         daemon_api_key=API_KEY,
         platform=platform.platform(),
         ui_password_source=ui_auth.password_source(cfg),
@@ -3639,6 +4856,18 @@ def update_config(req: ConfigUpdate) -> dict:
         return {"saved": []}
     if 'peer_port' in updates and updates['peer_port'] and not 1024 <= updates['peer_port'] <= 65535:
         raise HTTPException(status_code=400, detail="Peer port must be between 1024 and 65535 (or 0 for the default)")
+    if 'tracker_rules' in updates:
+        rules = updates['tracker_rules']
+        for host, hours in rules.items():
+            if not _tracker_host(host):
+                raise HTTPException(status_code=400, detail=f"'{host}' is not a tracker address")
+            if not 0 <= hours <= _MAX_RULE_HOURS:
+                raise HTTPException(status_code=400, detail=f"Seeding time for {host} must be 0 to {_MAX_RULE_HOURS} hours")
+        if len(rules) > 500:
+            raise HTTPException(status_code=400, detail="At most 500 tracker rules")
+        updates['tracker_rules'] = _normalize_tracker_rules(rules)
+    if 'seeding_tab' in updates:
+        updates['seeding_tab_reason'] = ''       # the user chose: no "turned on because" note
     port_changed = 'peer_port' in updates and (updates['peer_port'] or 0) != (cfg.get('peer_port') or 0)
     kill_switch_was_on = bool(cfg.get('vpn_required', False))
     try:
@@ -3662,7 +4891,11 @@ def update_config(req: ConfigUpdate) -> dict:
     _apply_live_folder_settings(updates)
     if port_changed:
         engine.apply_peer_port()
-    return {"saved": list(updates.keys())}
+    if 'seeding_tab' in updates:
+        _apply_seeding_mode(cfg)
+    elif updates.get('tracker_rules'):
+        _auto_enable_seeding_tab('rules')        # a seeding rule: the Seeding tab is where it shows
+    return {"saved": [k for k in updates if k != 'seeding_tab_reason']}
 
 
 _JACKETT_NOT_SET_UP = ("Search needs Jackett. Add your Jackett URL and API key in "

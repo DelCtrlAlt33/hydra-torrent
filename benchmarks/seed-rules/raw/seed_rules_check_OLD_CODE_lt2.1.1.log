@@ -1,0 +1,14 @@
+# BEFORE THE FIX: hydra_daemon.py as of commit 535886c (2026-12-12), same seed_rules_check.py (tracker_rules ignored: the setting did not exist).
+2026-12-12 17:20:51,845 - INFO - New daemon API key generated and saved to hydra_config.json
+2026-12-12 17:20:51,981 - INFO - Loaded 4 transfer(s) from <work>\seedrules_old\transfers.json
+2026-12-12 17:20:51,988 - INFO - 'private-rule' reached seed ratio 2.00 (target 1.5) - auto-removing
+2026-12-12 17:20:51,989 - INFO - 'private-moved' reached seed ratio 2.00 (target 1.5) - auto-removing
+2026-12-12 17:20:51,990 - INFO - 'private-norule' reached seed ratio 2.00 (target 1.5) - auto-removing
+2026-12-12 17:20:51,991 - INFO - 'public' reached seed ratio 2.00 (target 1.5) - auto-removing
+Hydra 1.4.45, libtorrent 2.1.1.0; seed ratio 1.5, rule priv.example = 1 h; saved seed time 59 min 45 s each
+t=  0.0s  private-rule=removed  private-moved=removed  private-norule=removed  public=removed
+
+RESULT private-rule    removed after 0.0 s
+RESULT private-moved   removed after 0.0 s
+RESULT private-norule  removed after 0.0 s
+RESULT public          removed after 0.0 s
