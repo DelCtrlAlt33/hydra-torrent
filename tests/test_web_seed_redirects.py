@@ -291,7 +291,11 @@ def ocr_item(tmp_path):
     for i in range(4):
         (src / f"d_small_{i}.txt").write_bytes(os.urandom(5000))
     fs = lt.file_storage()
-    lt.add_files(fs, str(src))
+    # In name order. lt.add_files takes the order the disk lists them in, which
+    # on Linux and macOS is not by name. With the OCR file ahead of the big one,
+    # libtorrent gives up on the server before any of the big file arrives.
+    for f in sorted(src.iterdir()):
+        fs.add_file(f"book/{f.name}", f.stat().st_size)
     t = lt.create_torrent(fs, piece_size=PIECE, flags=lt.create_torrent.v1_only)
     lt.set_piece_hashes(t, str(tmp_path / "src"))
     ti = lt.torrent_info(lt.bencode(t.generate()))
