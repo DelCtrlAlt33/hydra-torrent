@@ -44,17 +44,17 @@
 <div class="wrap">
 <p class="back"><a href="./">&larr; Hydra Torrent</a></p>
 <h1>For private tracker staff: what Hydra sends, and how it treats private torrents</h1>
-<p class="meta">Hydra Torrent &middot; December 2026 &middot; checked on 1.5.0, with libtorrent 2.1.1</p>
+<p class="meta">Hydra Torrent &middot; December 2026 &middot; checked on 1.5.1, with libtorrent 2.1.1</p>
 
 <p>If you run a tracker's client whitelist and someone asked you about Hydra Torrent, this page is for you. It says how Hydra identifies itself, what it does with private torrents, and how it reports upload and download, and for each answer it gives the test or the source line behind it, so you can check instead of taking my word for it.</p>
 <p>Hydra is an open-source (MIT) BitTorrent client for people who run Plex or Jellyfin. It is built on <a href="https://www.libtorrent.org/">libtorrent</a> (rasterbar), the same library as qBittorrent and Deluge. It does not have its own BitTorrent protocol code: peer connections, tracker announces, DHT and the upload and download counters are all libtorrent's.</p>
 
 <h2>How Hydra identifies itself</h2>
 <table>
-  <tr><th></th><th>Hydra 1.5.0</th></tr>
-  <tr><td>peer_id</td><td><code>-HY1500-</code> followed by 12 random bytes (Azureus style: <code>-HY</code>, then major, minor and patch version, one character each (0-9, then A-Z and a-z above 9), then <code>0-</code>; 1.5.1 is <code>-HY1510-</code>)</td></tr>
-  <tr><td>User-Agent on announces</td><td><code>HydraTorrent/1.5.0</code></td></tr>
-  <tr><td>Handshake client version</td><td><code>HydraTorrent/1.5.0</code></td></tr>
+  <tr><th></th><th>Hydra 1.5.1</th></tr>
+  <tr><td>peer_id</td><td><code>-HY1510-</code> followed by 12 random bytes (Azureus style: <code>-HY</code>, then major, minor and patch version, one character each (0-9, then A-Z and a-z above 9), then <code>0-</code>; 1.5.0 was <code>-HY1500-</code>)</td></tr>
+  <tr><td>User-Agent on announces</td><td><code>HydraTorrent/1.5.1</code></td></tr>
+  <tr><td>Handshake client version</td><td><code>HydraTorrent/1.5.1</code></td></tr>
   <tr><td>Engine</td><td>libtorrent 2.1.1 (Windows, Linux and Docker releases)</td></tr>
 </table>
 <p>Current releases are 1.x, so their peer_ids start with <code>-HY1</code>. The <code>HY</code> code is not used by any other client in libtorrent's or Transmission's client tables (Hydranode, a much older program, is <code>HN</code>). Hydra never presents itself as another client.</p>
@@ -69,14 +69,14 @@
 </ul>
 <div class="callout"><p style="margin:0"><strong>Fixed in 1.4.46, and you should know about it:</strong> up to and including 1.4.45, when Hydra restarted, a torrent that had been added from a <code>.torrent</code> file lost its own tracker and got Hydra's public tracker list instead. For a private torrent that meant it was announced to 11 public trackers and no longer to yours. It was found on 2026-12-12 and fixed in 1.4.46, released the same day, with tests that run Hydra's real restart code. Users on 1.4.45 or older should update; adding the same <code>.torrent</code> again repairs a torrent that was affected.</p></div>
 <p>Measured with Hydra's real engine and its normal settings (DHT on), a private and a public torrent in the same session, both told to announce on DHT now, three times:</p>
-<pre><code>DHT get_peers lookups   public torrent: 600   private torrent: 0
+<pre><code>DHT get_peers lookups   public torrent: 315   private torrent: 0
 trackers on the private torrent: its own tracker only
 trackers on the public torrent:  its own tracker + Hydra's 11 public trackers</code></pre>
 <h2>Magnet links</h2>
 <p>A magnet has no private flag until its metadata arrives, and behind libtorrent-based seeders a private torrent's metadata may never arrive, because libtorrent does not hand it out (<code>src/ut_metadata.cpp</code>). So Hydra decides from the magnet's own tracker URLs: a private tracker's announce URL carries the user's passkey (<code>/announce/&lt;key&gt;</code>, <code>/&lt;key&gt;/announce</code>, <code>?passkey=</code>, <code>?torrent_pass=</code> and similar), and public tracker URLs do not. A magnet with such a URL is added with none of Hydra's public trackers and with DHT, local discovery and peer exchange switched off for that torrent before it starts. If its metadata later shows a public torrent, they are switched back on. The same applies when Hydra restarts with a magnet whose metadata has not arrived yet.</p>
 <pre><code>private magnet, new:                     DHT lookups 0   trackers: its own only
 private magnet, restored after restart:  DHT lookups 0   trackers: its own only
-public magnet (control):                 DHT lookups 388 / 449
+public magnet (control):                 DHT lookups 374 / 486
 same restore test, Hydra before this fix: DHT lookups 383, its own + 11 public trackers</code></pre>
 <p>The <code>.torrent</code> file from your site is still the better choice: it carries the private flag from the start, so nothing depends on recognising the URL.</p>
 
@@ -84,7 +84,13 @@ same restore test, Hydra before this fix: DHT lookups 383, its own + 11 public t
 <p>Hydra reports exactly what libtorrent counts. It changes none of libtorrent's reporting settings, and there is no option in Hydra to alter what is sent. In the test, a separate libtorrent client downloaded a 2 MB private torrent from Hydra through a test tracker, and Hydra's next announce reported what the other side received, to the byte:</p>
 <pre><code>received by the other client      2,097,152 bytes
 uploaded= in Hydra's announce     2,097,152
-peer_id=-HY1500-  User-Agent: HydraTorrent/1.5.0</code></pre>
+peer_id=-HY1510-  User-Agent: HydraTorrent/1.5.1</code></pre>
+
+<h2>Hit-and-runs</h2>
+<p>Hydra can remove a torrent by itself once it reaches a seed ratio, which on a tracker with a minimum seeding time would cause hit-and-runs. So users can set the hours each tracker needs, and the ratio then removes nothing until that time is met. A private torrent whose tracker has no rule is never removed automatically. Users can still remove a torrent by hand. In the test, all four torrents had already passed the ratio:</p>
+<pre><code>private, 1 hour rule (2 torrents):   kept, removed when the hour was up
+private, tracker without a rule:     kept
+public:                              removed at the ratio</code></pre>
 
 <h2>What these tests do not cover</h2>
 <ul>

@@ -1,0 +1,169 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>What Hydra can handle, and how it was measured | Hydra Torrent</title>
+<meta name="description" content="A race against qBittorrent and Transmission, 30,000 torrents, a qBittorrent import, stalled downloads, seeding rules and a VPN drop: what Hydra Torrent did in each test, how it was run, and what was not tested.">
+<meta property="og:title" content="What Hydra can handle, and how it was measured">
+<meta property="og:description" content="A race against qBittorrent and Transmission, 30,000 torrents, a qBittorrent import, stalled downloads, seeding rules and a VPN drop: what Hydra Torrent did in each test, how it was run, and what was not tested.">
+<meta property="og:image" content="https://hydratorrent.org/img/Downloads.png">
+<meta property="og:url" content="https://hydratorrent.org/tested.html">
+<meta property="og:site_name" content="Hydra Torrent">
+<meta property="og:type" content="article">
+<link rel="canonical" href="https://hydratorrent.org/tested.html">
+<link rel="icon" href="/favicon.ico" sizes="48x48">
+<link rel="icon" href="/img/icon-192.png" type="image/png" sizes="192x192">
+<link rel="apple-touch-icon" href="/img/apple-touch-icon.png">
+<style>
+  @font-face { font-family:"JetBrains Mono"; font-weight:400; font-display:swap; src:url(fonts/jetbrains-mono-latin-400-normal.woff2) format("woff2"); }
+  @font-face { font-family:"Inter"; font-weight:400; font-display:swap; src:url(fonts/inter-latin-400-normal.woff2) format("woff2"); }
+  @font-face { font-family:"Inter"; font-weight:600; font-display:swap; src:url(fonts/inter-latin-600-normal.woff2) format("woff2"); }
+  :root { color-scheme: dark; --bg:#0e110f; --panel:#141815; --line:#242b26; --accent:#3fb771; --text:#d9dfda; --muted:#8f9a92; --link:#6fcf97;
+          --mono:"JetBrains Mono", ui-monospace, Consolas, Menlo, monospace; --sans:"Inter", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+  * { box-sizing:border-box; }
+  body { margin:0; background:var(--bg); color:var(--text); font:17px/1.7 var(--sans); }
+  .wrap { max-width:44rem; margin:0 auto; padding:2rem 16px 3rem; }
+  a { color:var(--link); text-underline-offset:3px; } a:hover { color:#fff; }
+  .back { font-size:.9rem; }
+  h1 { font:700 2.1rem/1.15 var(--sans); letter-spacing:-.02em; color:#fff; margin:1.2rem 0 .4rem; }
+  .meta { color:var(--muted); font-size:.92rem; margin:0 0 2rem; }
+  h2 { font:600 1.3rem/1.3 var(--sans); color:#fff; margin:2.4rem 0 .6rem; }
+  p, li { margin:.7rem 0; }
+  code { font-family:var(--mono); font-size:.86em; background:var(--panel); border:1px solid var(--line); border-radius:4px; padding:.05em .35em; overflow-wrap:anywhere; }
+  pre { font:13px/1.55 var(--mono); background:#050805; border:1px solid var(--line); border-radius:6px; padding:.9rem 1rem; overflow-x:auto; color:#bfe3bf; }
+  pre code { background:none; border:0; padding:0; font-size:inherit; }
+  .callout { background:var(--panel); border:1px solid var(--line); border-left:3px solid var(--accent); border-radius:6px; padding:.8rem 1.1rem; }
+  table { border-collapse:collapse; width:100%; font-size:.93rem; margin:1rem 0; }
+  th, td { text-align:left; padding:.45rem .6rem; border-bottom:1px solid var(--line); vertical-align:top; }
+  th { color:#fff; font-weight:600; }
+  footer { margin-top:3rem; padding-top:1rem; border-top:1px solid var(--line); color:var(--muted); font-size:.9rem; }
+  svg.race { display:block; width:100%; height:auto; margin:1rem 0 .2rem; }
+  svg.race text { font:12px var(--sans); fill:var(--muted); } svg.race text.n { fill:var(--text); font-weight:600; }
+  svg.race .g { stroke:var(--line); stroke-width:1; }
+  .cap { color:var(--muted); font-size:.9rem; margin:.2rem 0 1.2rem; }
+  details { margin:1rem 0; } summary { cursor:pointer; color:var(--link); }
+  table.full { font-size:.8rem; } table.full td:first-child { overflow-wrap:anywhere; } .no { color:var(--muted); }
+  .scroll { overflow-x:auto; }
+</style>
+</head>
+<body>
+<div class="wrap">
+<p class="back"><a href="./">&larr; Hydra Torrent</a></p>
+<h1>What Hydra can handle, and how it was measured</h1>
+<p class="meta">Hydra Torrent &middot; December 2026</p>
+
+<p>Anyone can say their torrent client is fast and reliable. This page is what Hydra did when I tested it, including the parts that went against it. The scripts and raw results are in the repository, so you can run them yourself.</p>
+
+<!--RACE-->
+<h2>A race to finish</h2>
+<p>I gave Hydra 1.5.1, qBittorrent 5.3.1 and Transmission 4.1.5 the same 24 torrents at the same moment, on the same machine. They were picked at random from two public-domain collections at the Internet Archive, before anything ran, and Hydra had never seen any of them. Torrents like these often have few or no seeders and come mostly from the Archive's own web servers, which is where downloads tend to stall.</p>
+<svg class="race" viewBox="0 0 640 300" role="img" aria-label="Torrents finished over the first 30 minutes: Hydra 23 of 24, Transmission 21 of 24, qBittorrent 0 of 24">
+<line x1="34" x2="522" y1="266.0" y2="266.0" class="g"/><text x="26" y="270.0" text-anchor="end">0</text>
+<line x1="34" x2="522" y1="203.0" y2="203.0" class="g"/><text x="26" y="207.0" text-anchor="end">6</text>
+<line x1="34" x2="522" y1="140.0" y2="140.0" class="g"/><text x="26" y="144.0" text-anchor="end">12</text>
+<line x1="34" x2="522" y1="77.0" y2="77.0" class="g"/><text x="26" y="81.0" text-anchor="end">18</text>
+<line x1="34" x2="522" y1="14.0" y2="14.0" class="g"/><text x="26" y="18.0" text-anchor="end">24</text>
+<text x="34.0" y="284" text-anchor="middle">0</text>
+<text x="115.3" y="284" text-anchor="middle">5</text>
+<text x="196.7" y="284" text-anchor="middle">10</text>
+<text x="278.0" y="284" text-anchor="middle">15</text>
+<text x="359.3" y="284" text-anchor="middle">20</text>
+<text x="440.7" y="284" text-anchor="middle">25</text>
+<text x="522.0" y="284" text-anchor="middle">30 min</text>
+<path d="M34.0 266.0H522.0" fill="none" stroke="#3987e5" stroke-width="2" stroke-linejoin="round"/>
+<circle cx="522.0" cy="266.0" r="4.5" fill="#3987e5" stroke="#0e110f" stroke-width="2"/><text x="532.0" y="270.0" class="n">qBittorrent 0</text>
+<path d="M34.0 266.0H60.0V255.5H68.2V245.0H76.3V234.5H76.3V224.0H76.3V213.5H76.3V203.0H92.6V192.5H92.6V182.0H92.6V171.5H100.7V161.0H108.9V150.5H117.0V140.0H157.8V129.5H157.8V119.0H157.8V108.5H157.8V98.0H165.9V87.5H206.6V77.0H206.6V66.5H206.6V56.0H206.6V45.5H522.0" fill="none" stroke="#d95926" stroke-width="2" stroke-linejoin="round"/>
+<circle cx="522.0" cy="45.5" r="4.5" fill="#d95926" stroke="#0e110f" stroke-width="2"/><text x="532.0" y="49.5" class="n">Transmission 21</text>
+<path d="M34.0 266.0H42.3V255.5H51.7V245.0H60.0V234.5H60.0V224.0H68.2V213.5H76.3V203.0H76.3V192.5H76.3V182.0H76.3V171.5H84.4V161.0H92.6V150.5H92.6V140.0H92.6V129.5H92.6V119.0H100.7V108.5H100.7V98.0H108.9V87.5H108.9V77.0H125.2V66.5H125.2V56.0H125.2V45.5H133.3V35.0H133.3V24.5H522.0" fill="none" stroke="#199e70" stroke-width="3" stroke-linejoin="round"/>
+<circle cx="522.0" cy="24.5" r="4.5" fill="#199e70" stroke="#0e110f" stroke-width="2"/><text x="532.0" y="28.5" class="n">Hydra 23</text>
+</svg>
+<p class="cap">Torrents completely finished, out of 24, over the first 30 minutes.</p>
+<table>
+  <tr><th>Finished after</th><th>Hydra</th><th>Transmission</th><th>qBittorrent</th></tr>
+  <tr><td>5 minutes</td><td>18 of 24</td><td>11 of 24</td><td>0 of 24</td></tr>
+  <tr><td>10 minutes</td><td>23 of 24</td><td>17 of 24</td><td>0 of 24</td></tr>
+  <tr><td>15 minutes</td><td>23 of 24</td><td>21 of 24</td><td>0 of 24</td></tr>
+  <tr><td>30 minutes</td><td>23 of 24</td><td>21 of 24</td><td>0 of 24</td></tr>
+  <tr><td>60 minutes</td><td>23 of 24</td><td>21 of 24</td><td>0 of 24</td></tr>
+  <tr><td>3 hours (the end)</td><td>24 of 24</td><td>21 of 24</td><td>1 of 24</td></tr>
+</table>
+<p>Hydra finished all 24, Transmission 21 and qBittorrent 1. Afterwards I checked every client's files against the torrents, piece by piece, and everything reported as finished really was complete.</p>
+<p>It wasn't a clean sweep. Hydra had 23 done in just over 6 minutes, but the last one took an hour and 16 minutes: it stalled, and only finished when Hydra tried again an hour later. That wait is a weakness in Hydra that I plan to fix. Transmission was quicker than Hydra on 6 of the 24, and its last three stopped at 98% or more. Most of qBittorrent's downloads got more than halfway, and 9 of them passed 90%, but only one finished.</p>
+<details><summary>Every torrent, with its time</summary><div class="scroll">
+<table class="full">
+  <tr><th>Torrent</th><th>MB</th><th>Hydra</th><th>Transmission</th><th>qBittorrent</th></tr>
+  <tr><td>1, audiobook</td><td>64</td><td>0.5 min</td><td>1.6 min</td><td><span class="no">94.8%</span></td></tr>
+  <tr><td>2, audiobook</td><td>27</td><td>1.1 min</td><td>3.6 min</td><td><span class="no">53.9%</span></td></tr>
+  <tr><td>3, audiobook</td><td>55</td><td>1.6 min</td><td>7.6 min</td><td><span class="no">73.0%</span></td></tr>
+  <tr><td>4, audiobook</td><td>36</td><td>1.6 min</td><td>7.6 min</td><td><span class="no">70.6%</span></td></tr>
+  <tr><td>5, audiobook</td><td>64</td><td>2.1 min</td><td>8.1 min</td><td><span class="no">69.6%</span></td></tr>
+  <tr><td>6, audiobook</td><td>59</td><td>2.6 min</td><td>10.6 min</td><td><span class="no">52.8%</span></td></tr>
+  <tr><td>7, audiobook</td><td>79</td><td>4.1 min</td><td>10.6 min</td><td><span class="no">74.1%</span></td></tr>
+  <tr><td>8, audiobook</td><td>47</td><td>3.1 min</td><td>7.6 min</td><td><span class="no">74.8%</span></td></tr>
+  <tr><td>9, audiobook</td><td>34</td><td>2.6 min</td><td>2.6 min</td><td><span class="no">60.9%</span></td></tr>
+  <tr><td>10, audiobook</td><td>80</td><td>2.6 min</td><td>2.1 min</td><td><span class="no">87.7%</span></td></tr>
+  <tr><td>11, audiobook</td><td>77</td><td>3.6 min</td><td>10.6 min</td><td><span class="no">79.8%</span></td></tr>
+  <tr><td>12, audiobook</td><td>112</td><td>2.6 min</td><td>2.6 min</td><td><span class="no">88.7%</span></td></tr>
+  <tr><td>13, audiobook</td><td>25</td><td>3.6 min</td><td>5.1 min</td><td><span class="no">87.5%</span></td></tr>
+  <tr><td>14, audiobook</td><td>88</td><td>3.6 min</td><td>2.6 min</td><td><span class="no">85.1%</span></td></tr>
+  <tr><td>15, film</td><td>24</td><td>4.6 min</td><td><span class="no">98.9%</span></td><td><span class="no">94.0%</span></td></tr>
+  <tr><td>16, film</td><td>33</td><td>3.6 min</td><td>4.6 min</td><td><span class="no">98.2%</span></td></tr>
+  <tr><td>17, film</td><td>97</td><td>4.6 min</td><td>10.6 min</td><td>1 h 56 min</td></tr>
+  <tr><td>18, film</td><td>30</td><td>4.1 min</td><td>3.6 min</td><td><span class="no">97.3%</span></td></tr>
+  <tr><td>19, film</td><td>53</td><td>5.6 min</td><td>7.6 min</td><td><span class="no">98.9%</span></td></tr>
+  <tr><td>20, film</td><td>28</td><td>1 h 15 min</td><td><span class="no">98.0%</span></td><td><span class="no">0.0%</span></td></tr>
+  <tr><td>21, film</td><td>70</td><td>6.1 min</td><td><span class="no">99.8%</span></td><td><span class="no">97.0%</span></td></tr>
+  <tr><td>22, film</td><td>54</td><td>5.6 min</td><td>3.6 min</td><td><span class="no">98.9%</span></td></tr>
+  <tr><td>23, film</td><td>46</td><td>5.6 min</td><td>2.6 min</td><td><span class="no">98.6%</span></td></tr>
+  <tr><td>24, film</td><td>38</td><td>6.1 min</td><td>4.1 min</td><td><span class="no">98.3%</span></td></tr>
+</table>
+</div><p class="cap">A percentage means it had not finished when the race ended.</p></details>
+<p><a href="https://github.com/DelCtrlAlt33/hydra-torrent/blob/main/benchmarks/archive-race/RESULTS.md">Rules, scripts and raw results</a></p>
+
+<h2>30,000 torrents</h2>
+<p>A big library is hardest on a client when it restarts: every torrent has to be loaded and seeding again before you are back. I gave Hydra and qBittorrent 5.3.1 the same 30,000 torrents on the same PC.</p>
+<table>
+  <tr><th></th><th>Hydra</th><th>qBittorrent 5.3.1</th></tr>
+  <tr><td>Start until all 30,000 are seeding</td><td><strong>24 to 30 seconds</strong></td><td>3 to 7 minutes</td></tr>
+  <tr><td>Shutting down</td><td><strong>about 6 seconds</strong></td><td>about 1 minute 35 seconds</td></tr>
+  <tr><td>CPU while idle, share of one core</td><td>4.1 to 5.7%</td><td><strong>3.2 to 4.1%</strong></td></tr>
+  <tr><td>Memory in use while idle</td><td>about 610 MB</td><td><strong>380 MB</strong></td></tr>
+</table>
+<p>So Hydra comes back far sooner, and qBittorrent uses less memory once it is running. qBittorrent varied a lot from run to run (6 minutes 52, 4 minutes 59, then 2 minutes 58), so the table shows the whole range. Hydra was timed without its window or web page, and qBittorrent with its window, so it is not a perfect match. Hydra's page was tested separately: with 30,000 torrents loaded it is usable in 1.3 seconds, and opening the Seeding tab, sorting or changing page takes about a tenth of a second.</p>
+<p><a href="https://github.com/DelCtrlAlt33/hydra-torrent/blob/main/benchmarks/seeding-30k/RESULTS.md">Full method, raw numbers and the runs I got wrong</a></p>
+
+<h2>Moving in from qBittorrent</h2>
+<p>Hydra read a 30,000-torrent qBittorrent library in 22 seconds and had all of it seeding 36 seconds later. Nothing was downloaded or checked again, and seeding time, upload totals, trackers, categories and tags come along. At about one torrent a second on that PC, checking them all again would have taken over 8 hours. qBittorrent's own files are only read, never changed.</p>
+<p><a href="https://github.com/DelCtrlAlt33/hydra-torrent/blob/main/benchmarks/qbit-import/RESULTS.md">How the import was tested</a></p>
+
+<h2>Downloads that stall</h2>
+<p>Some torrents have no seeders, only a web server that holds the files, and they can stop partway for good. On my own server 589 torrents were stuck like that. After I taught Hydra to find the server that really has the files, 572 of them finished within two hours, complete. The other 17 had one more quirk, so Hydra now also fetches missing pieces itself, and checks each one against the torrent before using it.</p>
+<p>If a download needs a piece that nobody has, Hydra says it is stuck and why. If only extras are missing, never a video, audio or book file, it finishes without them after a while and tells you so.</p>
+<p><a href="https://github.com/DelCtrlAlt33/hydra-torrent/blob/main/CHANGELOG.md">The whole story, in the changelog</a></p>
+
+<h2>Private trackers</h2>
+<p>You can set how long each tracker needs you to seed. In the test, a private torrent that had already reached its ratio was kept until the tracker's hour was up, then removed. A private torrent whose tracker has no rule is never removed automatically, because Hydra can't know what you owe. Private torrents were never looked up on DHT, and the upload Hydra reported matched what the other side received, to the byte. Hydra always identifies itself as Hydra. All of this was checked again on 1.5.1.</p>
+<p><a href="https://github.com/DelCtrlAlt33/hydra-torrent/blob/main/benchmarks/seed-rules/RESULTS.md">Seeding rules</a> &middot; <a href="https://github.com/DelCtrlAlt33/hydra-torrent/blob/main/benchmarks/private-torrents/RESULTS.md">Private torrents</a> &middot; <a href="trackers.html">Run a tracker? This page is for you</a></p>
+
+<h2>When the VPN drops</h2>
+<p>I cut a real WireGuard tunnel in the middle of a download and listed every connection Hydra had open, twice a second. None of them used the real connection. The first run did find a leak, in how Hydra fetched .torrent links, and it was fixed.</p>
+<p><a href="kill-switch.html">The kill switch test, and the leak it found</a></p>
+
+<div class="callout"><p style="margin:0">Testing is also how the bugs get found. Every one worth explaining is in the <a href="https://github.com/DelCtrlAlt33/hydra-torrent/blob/main/CHANGELOG.md">changelog</a>, with what caused it.</p></div>
+
+<h2>What these tests don't show</h2>
+<ul>
+  <li>The 30,000 torrents were small files on one Windows PC, with no real peers. That measures loading and looking after a library, not transfer speed.</li>
+  <li>The largest real library Hydra has run on my own server is 668 torrents.</li>
+  <li>The 30,000-torrent table is three runs of qBittorrent's default build and all valid runs of Hydra's current engine, the last three on 1.5.1.</li>
+  <li>The race was one kind of download: Internet Archive torrents, whose files come mostly from web servers. On a popular torrent with plenty of seeders, expect all three clients to finish.</li>
+  <li>I improved Hydra using four earlier races on 20 other Archive torrents, about half of them chosen because they were hard. None of those 20 are in this race, but it is still the kind of download Hydra 1.5.1 was worked on for. It was also run once, from one connection, on one evening.</li>
+</ul>
+
+<p><a href="./">Website</a> &middot; <a href="https://github.com/DelCtrlAlt33/hydra-torrent">Source on GitHub</a></p>
+
+<footer>No cookies, no analytics. Only use Hydra for things you have the right to download.</footer>
+</div>
+</body>
+</html>

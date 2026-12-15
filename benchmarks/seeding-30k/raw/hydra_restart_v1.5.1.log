@@ -1,0 +1,18 @@
+Hydra 1.5.1 libtorrent 2.1.1.0; imports took 0.9s
+[restart] launch -> all 30000 seeding: 24.2s; working set 617 MB, private 609 MB
+[restart] paused: Counter({False: 30000})
+[restart] trackers per torrent: Counter({1: 30000})
+[restart] idle CPU over 60s with 30000 seeding: 4.1% of one core; working set 614 MB, private 607 MB
+[restart] shutdown (resume data + transfers.json) took 5.5s
+Hydra 1.5.1 libtorrent 2.1.1.0; imports took 0.8s
+[restart] launch -> all 30000 seeding: 23.8s; working set 613 MB, private 610 MB
+[restart] paused: Counter({False: 30000})
+[restart] trackers per torrent: Counter({1: 30000})
+[restart] idle CPU over 60s with 30000 seeding: 4.1% of one core; working set 614 MB, private 610 MB
+[restart] shutdown (resume data + transfers.json) took 5.8s
+Hydra 1.5.1 libtorrent 2.1.1.0; imports took 1.0s
+[restart] launch -> all 30000 seeding: 25.6s; working set 607 MB, private 599 MB
+[restart] paused: Counter({False: 30000})
+[restart] trackers per torrent: Counter({1: 30000})
+[restart] idle CPU over 60s with 30000 seeding: 5.1% of one core; working set 607 MB, private 599 MB
+[restart] shutdown (resume data + transfers.json) took 5.4s

@@ -31,6 +31,27 @@ minutes with 30,000 rows. With the Seeding tab (2026-12-12) the page is usable i
 no task over 50 ms in either tab, every Seeding-tab action 80 to 120 ms, 6 MB of JS heap. No qBittorrent
 UI comparison was made.
 
+## Rerun on 1.5.1, and qBittorrent repeated (2026-12-15)
+
+Same machine, same 30,000 torrents, same scripts. Hydra three times, qBittorrent twice on its default build
+and once on its libtorrent 1.2 build (`raw/hydra_restart_v1.5.1.log`, `raw/qb_r20_rerun_2026-12-15.log`,
+`raw/qb_r12_rerun_2026-12-15.log`).
+
+| | Hydra 1.5.1 | qBittorrent 5.3.1 (libtorrent 2.1.3) | qBittorrent 5.3.1 (libtorrent 1.2.20) |
+|---|---|---|---|
+| Launch until all 30,000 seeding | 24.2, 23.8, 25.6 s | 298.9, 178.0 s | 293.3 s |
+| Idle CPU, 60 s | 4.1, 4.1, 5.1% | 4.1, 3.2% | 2.1% |
+| Working set when idle | 607 to 614 MB | 376 to 377 MB | 701 MB |
+| Shutdown | 5.4 to 5.8 s | 91.1, 92.3 s | 95.5 s |
+
+**qBittorrent was much faster than in the first measurement** (411.6 s on 2026-12-12), and its second run was
+faster than its first. The cause was not checked; it reads 60,000 small files at start, so what Windows
+already has in memory is the likely one. The "about 16x faster" below came from one slow qBittorrent run.
+Across all runs on both days: Hydra 24 to 30 s, qBittorrent's default build 178 to 412 s, so 6 to 17 times.
+
+A first attempt at the qBittorrent rerun was lost: the script was given another port than the one saved in
+the profile, so it never saw the Web API and gave up.
+
 ## Machine and versions
 
 - AMD Ryzen 5 7600X (6 cores / 12 threads), 31 GB RAM, Samsung 990 PRO NVMe SSD

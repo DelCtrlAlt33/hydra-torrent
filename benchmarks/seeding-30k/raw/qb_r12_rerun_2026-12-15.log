@@ -1,0 +1,7 @@
+qBittorrent v5.3.1, libtorrent 1.2.20.0, Qt 6.11.3; API up 264.9s after launch
+  queueing=False dht=False pex=False lsd=False iface_addr=127.0.0.1
+  [restart] 30000 seeding at 290.6s
+[restart] launch -> all 30000 seeding: 293.3s; working set 956 MB, private 934 MB
+[restart] states: [('stalledUP', 30000)]; full list over the API: 3.5s
+[restart] idle CPU over 60s with 30000 seeding: 2.1% of one core; working set 701 MB, private 678 MB
+[restart] shutdown took 95.5s

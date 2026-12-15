@@ -1,0 +1,27 @@
+2026-12-15 19:41:27,000 - INFO - New daemon API key generated and saved to hydra_config.json
+2026-12-15 19:41:27,088 - INFO - Torrent file ? 'private-check.bin' (2,097,152 bytes)
+2026-12-15 19:41:27,100 - INFO - Torrent file ? 'public-check.bin' (262,144 bytes)
+Hydra 1.5.1, libtorrent 2.1.1.0; peer_fingerprint setting: -HY1510-  user_agent: HydraTorrent/1.5.1
+private torrent: private-check.bin priv=True hashes=['440abe4e46e5c2364684175b5c5caa0db8de025c', '7fabee532160954e9c33a9b47ce6a1bea3c619ff']
+public torrent:  public-check.bin priv=False hashes=['d44d06d6711307c7bd8247df64fd7e43513b1aa1', 'e7aef3980a06a05bcb3733fccac606197d1c9eee']
+2026-12-15 19:41:29,101 - INFO - Download complete: 'private-check.bin'
+2026-12-15 19:41:29,101 - INFO - Download complete: 'public-check.bin'
+2026-12-15 19:41:29,107 - INFO - Seeding tab turned on (private)
+2026-12-15 19:41:29,108 - INFO - Seeding tab on
+
+DHT over 60s: routing table reached 114 nodes; forced announces of both torrents: 3 rounds; get_peers lookups sent for the PUBLIC torrent: 315, for the PRIVATE torrent: 0
+trackers on private-check.bin: ['http://127.0.0.1:18867/announce']
+trackers on public-check.bin: ['http://127.0.0.1:18867/announce', 'https://tracker.gbitt.info:443/announce', 'https://tracker.tamersunion.org:443/announce', 'http://tracker.opentrackr.org:1337/announce', 'udp://tracker.opentrackr.org:1337/announce', 'udp://open.tracker.cl:1337/announce', 'udp://tracker.openbittorrent.com:6969/announce', 'udp://open.demonii.com:1337/announce', 'udp://open.stealth.si:80/announce', 'udp://tracker.torrent.eu.org:451/announce', 'udp://exodus.desync.com:6969/announce', 'udp://bt1.archive.org:6969/announce']
+
+leecher: finished=True payload received from Hydra 2,097,152 bytes (torrent size 2,097,152)
+
+Hydra's announces for the private torrent (stub tracker log):
+  t=   0.1s event=started   peer_id=-HY1510- UA=HydraTorrent/1.5.1 uploaded=0 downloaded=0 left=0
+  t=   0.1s event=started   peer_id=-HY1510- UA=HydraTorrent/1.5.1 uploaded=0 downloaded=0 left=0
+  t=  60.8s event=-         peer_id=-HY1510- UA=HydraTorrent/1.5.1 uploaded=2,097,152 downloaded=0 left=0
+  t=  60.8s event=-         peer_id=-HY1510- UA=HydraTorrent/1.5.1 uploaded=2,097,152 downloaded=0 left=0
+  t=  66.8s event=-         peer_id=-HY1510- UA=HydraTorrent/1.5.1 uploaded=2,097,152 downloaded=0 left=0
+  t=  66.8s event=-         peer_id=-HY1510- UA=HydraTorrent/1.5.1 uploaded=2,097,152 downloaded=0 left=0
+
+RESULT private torrent: DHT lookups 0 (must be 0); trackers 1 (must be 1); last reported uploaded 2,097,152 vs received by leecher 2,097,152
+RESULT public torrent (control): DHT lookups 315 (should be > 0); trackers 12

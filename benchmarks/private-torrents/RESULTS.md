@@ -6,6 +6,11 @@ Raw output: `raw/`.
 
 **Rerun 2026-12-13 on Hydra 1.5.0, libtorrent 2.1.1** (`raw/private_check_lt2.1.1_v1.5.0.log`): same result. Private torrent 0 DHT lookups (public control 600), only its own tracker, `uploaded=2,097,152` reported for 2,097,152 bytes received, sent as peer_id `-HY1500-`, User-Agent `HydraTorrent/1.5.0`.
 
+**Rerun 2026-12-15 on Hydra 1.5.1, libtorrent 2.1.1** (`raw/private_check_lt2.1.1_v1.5.1.log`, `raw/magnet_*_v1.5.1.log`): same
+result. Private torrent 0 DHT lookups (public control 315), only its own tracker, `uploaded=2,097,152` for 2,097,152 bytes
+received, peer_id `-HY1510-`, User-Agent `HydraTorrent/1.5.1`. Private magnets, new and restored: 0 DHT lookups (controls 374
+and 486), only their own tracker.
+
 ## Short version
 
 | Check | libtorrent 2.1.1 | libtorrent 2.0.11 |

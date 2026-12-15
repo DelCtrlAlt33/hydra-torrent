@@ -78,7 +78,7 @@ Your browser will show a certificate warning the first time. That is expected: H
 
 ![Search to download](screenshots/Search.gif)
 
-**You seed, maybe on private trackers, maybe thousands of torrents.** Hydra keeps private torrents off DHT and public trackers, holds each torrent until its tracker's required seeding time is met, and finds torrents a tracker has deleted or whose files went missing. Big libraries get their own Seeding tab, tested with 30,000 torrents (after a restart they are all seeding again in about 26 seconds; qBittorrent took 412 on the same machine). Coming from qBittorrent? Import its library, with seeding time and upload history, without re-checking a thing. If you just download, none of this gets in your way: the Seeding tab stays hidden until you need it. Details in [docs/seeding.md](docs/seeding.md).
+**You seed, maybe on private trackers, maybe thousands of torrents.** Hydra keeps private torrents off DHT and public trackers, holds each torrent until its tracker's required seeding time is met, and finds torrents a tracker has deleted or whose files went missing. Big libraries get their own Seeding tab, tested with 30,000 torrents (after a restart they are all seeding again in about 25 seconds; qBittorrent took 3 to 7 minutes on the same machine). Coming from qBittorrent? Import its library, with seeding time and upload history, without re-checking a thing. If you just download, none of this gets in your way: the Seeding tab stays hidden until you need it. Details in [docs/seeding.md](docs/seeding.md).
 
 ![The Seeding tab: torrents grouped by tracker, with what needs attention in plain words](screenshots/Seeding.png)
 

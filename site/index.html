@@ -213,13 +213,14 @@
 
 <h2>What it does</h2>
 <div class="grid">
+  <div class="card wide"><h3>Tested with 30,000 torrents</h3><p>Restart Hydra with 30,000 torrents and they are all seeding again in about 25 seconds. Bring your qBittorrent library with you and nothing needs checking again. See <a href="tested.html">what Hydra can handle, and how it was measured</a>. Run a private tracker? <a href="trackers.html">Here is what Hydra sends, and how to check it</a>.</p></div>
+  <div class="card"><h3>Finishes stalled downloads</h3><p>Plenty of Internet Archive torrents have no seeders, only the Archive's own servers, and can stall partway. Hydra finds the server that has the files and fetches the missing pieces itself, checking every one. If a download truly can't finish, it says so and tells you why.</p></div>
   <div class="card"><h3>Everything in one place</h3><p>Search, download, RSS, filing and the Plex or Jellyfin scan all happen in the same app.</p></div>
   <div class="card"><h3>Search is built in</h3><p>Connect your own Jackett (or the Prowlarr you already run) and pick your own indexers. Hydra ships with none, so every source is your choice.</p></div>
   <div class="card"><h3>Built on libtorrent</h3><p>The same BitTorrent library that qBittorrent and Deluge use.</p></div>
   <div class="card"><h3>RSS rules</h3><p>New episodes get grabbed as they appear. Seed ratio limits and auto-remove.</p></div>
   <div class="card"><h3>Auto-filing</h3><p>Movies, TV and anime go into the right folders, and Plex and Jellyfin are told to scan.</p></div>
   <div class="card"><h3>Runs anywhere</h3><p>Windows exe with a tray icon, a Linux service, or Docker. Manage it from any browser on your network.</p></div>
-  <div class="card"><h3>Finishes stalled downloads</h3><p>Plenty of Internet Archive torrents have no seeders, only the Archive's own servers, and can stall partway. Hydra finds the server that has the files and fetches the missing pieces itself, checking every one. If a download truly can't finish, it says so and tells you why.</p></div>
   <div class="card"><h3>Pick your files</h3><p>Choose which files in a torrent to download, and where to save them, before anything starts.</p></div>
   <div class="card"><h3>On your phone</h3><p>The whole app works in your phone's browser: map, downloads, search and settings. Find something from the couch and it's downloading before you've put the phone down.</p></div>
   <div class="card"><h3>27 themes</h3><p>From quiet to fluoro: Kill Switch, Hot Pink Riot, Acid Rave, Glitch and more, each repainting the map in its own colours.</p></div>
@@ -284,7 +285,7 @@ sudo bash install.sh</pre></div>
 </div>
 
 <footer>
-  <p>Hydra Torrent &middot; MIT licence &middot; <a href="https://github.com/DelCtrlAlt33/hydra-torrent/issues">Report a bug</a> &middot; <a href="https://github.com/DelCtrlAlt33/hydra-torrent/blob/main/CHANGELOG.md">Changelog</a> &middot; <a href="https://github.com/DelCtrlAlt33/hydra-torrent">Source</a></p>
+  <p>Hydra Torrent &middot; MIT licence &middot; <a href="tested.html">Test results</a> &middot; <a href="trackers.html">For tracker staff</a> &middot; <a href="https://github.com/DelCtrlAlt33/hydra-torrent/issues">Report a bug</a> &middot; <a href="https://github.com/DelCtrlAlt33/hydra-torrent/blob/main/CHANGELOG.md">Changelog</a> &middot; <a href="https://github.com/DelCtrlAlt33/hydra-torrent">Source</a></p>
   <p>No cookies, no analytics. The page only asks GitHub for the latest version number. Only use Hydra for things you have the right to download.</p>
 </footer>
 

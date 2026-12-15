@@ -1,0 +1,15 @@
+2026-12-15 19:43:21,879 - INFO - New daemon API key generated and saved to hydra_config.json
+Hydra 1.5.1, libtorrent 2.1.1.0, mode add
+DHT nodes: 76
+2026-12-15 19:43:39,986 - INFO - Added magnet 'add-private.bin' ? fetching metadata...
+2026-12-15 19:43:39,986 - INFO - Added magnet 'add-public.bin' ? fetching metadata...
+2026-12-15 19:43:40,988 - INFO - Metadata OK ? 'add-public.bin' (524,288 bytes)
+2026-12-15 19:43:42,989 - INFO - Download complete: 'add-public.bin'
+  [public metadata arrived, private still waiting] add-private.bin: metadata=False guard(no DHT/LSD/PeX)=True trackers=1 ['http://127.0.0.1:18877/announce']
+  [public metadata arrived, private still waiting] add-public.bin: metadata=True guard(no DHT/LSD/PeX)=False trackers=12 ['http://127.0.0.1:18877/announce', 'https://tracker.gbitt.info:443/announce', 'https://tracker.tamersunion.org:443/announce'] ...
+  [public metadata arrived, private still waiting] DHT lookups so far: private 0, public 84
+  [after forced DHT announces] add-private.bin: metadata=False guard(no DHT/LSD/PeX)=True trackers=1 ['http://127.0.0.1:18877/announce']
+  [after forced DHT announces] add-public.bin: metadata=True guard(no DHT/LSD/PeX)=False trackers=12 ['http://127.0.0.1:18877/announce', 'https://tracker.gbitt.info:443/announce', 'https://tracker.tamersunion.org:443/announce'] ...
+  [after forced DHT announces] DHT lookups so far: private 0, public 374
+alert types seen: {'dht_outgoing_get_peers_alert': 374, 'tracker_error_alert': 294, 'dht_reply_alert': 11, 'dht_bootstrap_alert': 6, 'add_torrent_alert': 2, 'save_resume_data_alert': 2, 'tracker_reply_alert': 2, 'dht_get_peers_alert': 1}
+RESULT add: private DHT lookups 0 (must be 0), public 374 (control, > 0)

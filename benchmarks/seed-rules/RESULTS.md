@@ -3,6 +3,8 @@
 Measured 2026-12-12, libtorrent 2.1.1 (what releases ship), Windows 11. Script: `seed_rules_check.py`.
 Raw output: `raw/`.
 
+**Rerun 2026-12-15 on Hydra 1.5.1** (`raw/seed_rules_v1.5.1.log`): same result.
+
 ## The problem
 
 Hydra's only automatic removal is the global seed ratio: at ratio N, the torrent is removed. On a popular

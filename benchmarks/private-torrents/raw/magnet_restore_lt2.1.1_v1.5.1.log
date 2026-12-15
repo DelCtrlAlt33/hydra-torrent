@@ -1,0 +1,18 @@
+2026-12-15 19:44:46,768 - INFO - New daemon API key generated and saved to hydra_config.json
+Hydra 1.5.1, libtorrent 2.1.1.0, mode restore
+DHT nodes: 49
+2026-12-15 19:45:02,861 - INFO - Resumed download: 'restored-private'
+2026-12-15 19:45:02,862 - INFO - Resumed download: 'restored-public'
+  [restored, no metadata yet] restored-private: metadata=False guard(no DHT/LSD/PeX)=True trackers=1 ['http://127.0.0.1:18877/announce']
+  [restored, no metadata yet] restored-public: metadata=False guard(no DHT/LSD/PeX)=False trackers=12 ['http://127.0.0.1:18877/announce', 'https://tracker.gbitt.info:443/announce', 'https://tracker.tamersunion.org:443/announce'] ...
+  [restored, no metadata yet] DHT lookups so far: private 0, public 173
+2026-12-15 19:45:44,870 - INFO - Metadata arrived for 'restored-public' ? 'restore-public.bin' (524,288 bytes)
+2026-12-15 19:46:44,881 - INFO - Download complete: 'restore-public.bin'
+  [metadata arrived] restored-private: metadata=False guard(no DHT/LSD/PeX)=True trackers=1 ['http://127.0.0.1:18877/announce']
+  [metadata arrived] restore-public.bin: metadata=True guard(no DHT/LSD/PeX)=False trackers=12 ['http://127.0.0.1:18877/announce', 'https://tracker.gbitt.info:443/announce', 'https://tracker.tamersunion.org:443/announce'] ...
+  [metadata arrived] DHT lookups so far: private 0, public 173
+  [after forced DHT announces] restored-private: metadata=False guard(no DHT/LSD/PeX)=True trackers=1 ['http://127.0.0.1:18877/announce']
+  [after forced DHT announces] restore-public.bin: metadata=True guard(no DHT/LSD/PeX)=False trackers=12 ['http://127.0.0.1:18877/announce', 'https://tracker.gbitt.info:443/announce', 'https://tracker.tamersunion.org:443/announce'] ...
+  [after forced DHT announces] DHT lookups so far: private 0, public 486
+alert types seen: {'dht_outgoing_get_peers_alert': 486, 'tracker_error_alert': 445, 'dht_reply_alert': 16, 'dht_bootstrap_alert': 6, 'add_torrent_alert': 2, 'save_resume_data_alert': 2, 'cache_flushed_alert': 1}
+RESULT restore: private DHT lookups 0 (must be 0), public 486 (control, > 0)
