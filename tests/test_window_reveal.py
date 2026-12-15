@@ -10,6 +10,9 @@ import types
 
 import pytest
 
+if sys.platform != "win32":
+    pytest.skip("Hydra's own window is Windows only", allow_module_level=True)
+
 # pywebview is only in the Windows build, and nothing here needs the real one.
 if "webview" not in sys.modules:
     try:
