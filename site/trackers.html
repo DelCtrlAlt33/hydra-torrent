@@ -52,7 +52,7 @@
 <h2>How Hydra identifies itself</h2>
 <table>
   <tr><th></th><th>Hydra 1.5.0</th></tr>
-  <tr><td>peer_id</td><td><code>-HY1500-</code> followed by 12 random bytes (Azureus style: <code>-HY</code>, four digits from the version, <code>-</code>)</td></tr>
+  <tr><td>peer_id</td><td><code>-HY1500-</code> followed by 12 random bytes (Azureus style: <code>-HY</code>, then major, minor and patch version, one character each (0-9, then A-Z and a-z above 9), then <code>0-</code>; 1.5.1 is <code>-HY1510-</code>)</td></tr>
   <tr><td>User-Agent on announces</td><td><code>HydraTorrent/1.5.0</code></td></tr>
   <tr><td>Handshake client version</td><td><code>HydraTorrent/1.5.0</code></td></tr>
   <tr><td>Engine</td><td>libtorrent 2.1.1 (Windows, Linux and Docker releases)</td></tr>

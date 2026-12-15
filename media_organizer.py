@@ -1,6 +1,7 @@
 import os
 import re
 import shutil
+import time
 import requests
 from config import (
     DOWNLOAD_DIR_INCOMPLETE,
@@ -16,6 +17,10 @@ class MediaOrganizer:
     """Handles automatic categorization and organization of downloaded media files."""
 
     # Common TV show patterns - checked against filename AND torrent name
+    # A daily show's air date: 2024.03.15, 2024-03-15, 2024 03 15
+    _DATE = (r'(?<!\d)((?:19|20)\d{2})[.\s_-](?:0[1-9]|1[0-2])'
+             r'[.\s_-](?:0[1-9]|[12]\d|3[01])(?!\d)')
+
     TV_PATTERNS = [
         r'[Ss]\d{1,2}[Ee]\d{1,2}',      # S01E05, s01e05
         r'\d{1,2}x\d{1,2}',             # 1x05
@@ -27,8 +32,13 @@ class MediaOrganizer:
         # not enough: release sites prefix movies with one too
         # ("[ OxTorrent ] Dune Part Two 2024"), which used to file them as TV.
         r'^\[[^\]]+\]\s*.+?\s-\s\d{1,4}\b',
-        r'[\s._-](?!720|480|360|240|576)\d{3}[\s._\[]',  # .359. .107. (3-digit episode, not a resolution)
+        _DATE,                          # Show.2024.03.15 (daily show)
     ]
+
+    # .359. .107.: a 3-digit episode, not a resolution. Checked apart from
+    # TV_PATTERNS because a movie title can hold one too ("Fahrenheit.451.
+    # 1966", "Room.237.2012"): a release year after the number means movie.
+    _THREE_DIGIT_EPISODE = re.compile(r'[\s._-](?!720|480|360|240|576)\d{3}[\s._\[]')
 
     # Removed before matching: codec tags and file sizes contain 3-digit
     # numbers the episode pattern above would otherwise read as an episode
@@ -87,6 +97,10 @@ class MediaOrganizer:
                 if re.search(pattern, candidate, re.IGNORECASE):
                     logger.info(f"Detected TV show: {filename} (matched in '{candidate}')")
                     return 'tv'
+            m = self._THREE_DIGIT_EPISODE.search(candidate)
+            if m and not self._YEAR.search(candidate[m.end() - 1:]):
+                logger.info(f"Detected TV show: {filename} (episode number in '{candidate}')")
+                return 'tv'
 
         # Year in filename is a strong movie indicator
         for candidate in candidates:
@@ -118,6 +132,19 @@ class MediaOrganizer:
 
     def _parse_tv_info(self, text):
         """Try all known TV naming patterns on a single string."""
+        # A leading [Group] tag is never part of the show's name
+        text = re.sub(r'^\[[^\]]*\]\s*', '', text).strip()
+
+        # Daily show: the air year is the season, as Plex files them
+        m = re.search(r'(.+?)[.\s_-]+' + self._DATE, text)
+        if m:
+            return m.group(1).replace('.', ' ').strip(), int(m.group(2))
+
+        # "Show Name 2nd Season - 03" (anime)
+        m = re.search(r'(.+?)[.\s_](\d{1,2})(?:st|nd|rd|th)[.\s_]Season', text, re.IGNORECASE)
+        if m:
+            return m.group(1).replace('.', ' ').strip(), int(m.group(2))
+
         # S01E05 / s01e05
         m = re.search(r'(.+?)[.\s_]S(\d{1,2})E\d{1,2}', text, re.IGNORECASE)
         if m:
@@ -181,8 +208,14 @@ class MediaOrganizer:
         # Final clean-up: remove leftover punctuation, normalise spaces
         show_name = re.sub(r'[._]+', ' ', show_name)
         show_name = re.sub(r'\s+', ' ', show_name).strip()
-        # Strip trailing/leading junk characters
-        show_name = re.sub(r'^[\W_]+|[\W_]+$', '', show_name).strip()
+        # Strip leading/trailing junk, but keep a closing bracket:
+        # "Show Name (2019) -" is "Show Name (2019)", not "Show Name (2019"
+        show_name = re.sub(r'^[\W_]+|[^\w)\]]+$', '', show_name).strip()
+        # "Doctor Who 2005" is "Doctor Who (2005)" to Plex and Jellyfin,
+        # which tells it apart from the 1963 series
+        m = re.match(r'(.+?)\s+((?:19|20)\d{2})$', show_name)
+        if m and int(m.group(2)) <= time.localtime().tm_year + 1:
+            show_name = f"{m.group(1)} ({m.group(2)})"
 
         season_dir = os.path.join(MEDIA_DIR_TV, show_name, f"Season {season:02d}")
         os.makedirs(season_dir, exist_ok=True)
@@ -202,6 +235,28 @@ class MediaOrganizer:
             return filename[m.end():]
         return filename
 
+    # A year standing on its own: after a separator or "(" / "[", and followed
+    # by one or the end. Underscores count as separators (plan_9_..._1957),
+    # which \b does not see, and "(1968)" is the most common naming of all.
+    _YEAR = re.compile(r'(?<=[.\s_\-(\[])((?:19|20)\d{2})(?=[.\s_\-)\]]|$)')
+
+    @classmethod
+    def _title_and_year(cls, stem):
+        """Split a movie's file name (no extension) into title and year.
+        The LAST plausible year wins, so a title that holds a year-like
+        number keeps it: "Blade Runner 2049 (2017)", "1917 (2019)",
+        "2001 A Space Odyssey 1968". A year past next year is part of the
+        title, not a release year. Returns (title text, year or None)."""
+        last_ok = time.localtime().tm_year + 1
+        best = None
+        for m in cls._YEAR.finditer(stem):
+            if int(m.group(1)) <= last_ok:
+                best = m
+        if best is None:
+            return stem, None
+        title = stem[:best.start()].rstrip(' ._-([')
+        return (title or stem), best.group(1)
+
     def organize_movie(self, filename, source_path, torrent_name=None):
         """
         Organize movie into proper directory structure.
@@ -209,18 +264,12 @@ class MediaOrganizer:
         Returns: destination path
         """
         title_source = self._strip_group_prefix(filename, torrent_name)
-        year_match = re.search(r'\b(19|20)\d{2}\b', title_source)
-        year = year_match.group(0) if year_match else None
-
-        # Everything before the year or first quality tag is the movie name
-        name_match = re.match(
-            r'(.+?)(?:[.\s_])(19|20)\d{2}|(.+?)(?:[.\s_])(2160p|1080p|720p|480p|BluRay|WEB-?DL|WEBRip|HDTV)',
-            title_source, re.IGNORECASE,
-        )
-        if name_match:
-            raw = name_match.group(1) or name_match.group(3)
-        else:
-            raw = os.path.splitext(title_source)[0]
+        raw, year = self._title_and_year(os.path.splitext(title_source)[0])
+        if year is None:
+            # No year: everything before the first quality tag is the name
+            name_match = re.match(r'(.+?)(?:[.\s_])(2160p|1080p|720p|480p|BluRay|WEB-?DL|WEBRip|HDTV)',
+                                  title_source, re.IGNORECASE)
+            raw = name_match.group(1) if name_match else os.path.splitext(title_source)[0]
 
         movie_name = re.sub(r'[._]+', ' ', raw)
         movie_name = re.sub(r'\s+', ' ', movie_name).strip()

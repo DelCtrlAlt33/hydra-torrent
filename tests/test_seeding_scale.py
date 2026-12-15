@@ -293,3 +293,36 @@ def test_routine_changes_still_save_at_most_once_per_interval(tmp_path, monkeypa
         store.update("busy", total_uploaded=i)
         time.sleep(0.01)
     assert len(saves) <= 1, f"{len(saves)} saves in 1.5 s of constant changes"
+
+
+def test_nothing_is_queued_so_nothing_flickers_to_paused(tmp_path):
+    """libtorrent's queue (3 downloading, 5 seeding by default) paused the rest
+    every 30 s and the monitor resumed them seconds later: on a 665-torrent
+    seedbox up to 160 torrents dropped their peers and showed as paused every
+    30 s. With Hydra's settings no torrent is queued."""
+    import libtorrent as lt
+    eng = _engine()
+    eng._create_session("127.0.0.1")
+    # Every torrent counts against the limits (normally idle ones don't), and
+    # the queue is re-checked every second, so a queue shows up at once.
+    eng.ses.apply_settings({"dont_count_slow_torrents": False, "auto_manage_interval": 1})
+    handles = []
+    for i in range(12):
+        fs = lt.file_storage()
+        fs.add_file(f"q{i}.bin", 16384)
+        ct = lt.create_torrent(fs, 16384, flags=lt.create_torrent.v1_only)
+        ct.set_hash(0, (i + 1).to_bytes(20, "big"))
+        p = lt.add_torrent_params()
+        p.ti = lt.torrent_info(ct.generate())
+        p.save_path = str(tmp_path)
+        p.flags = (lt.torrent_flags.default_flags | lt.torrent_flags.seed_mode
+                   | lt.torrent_flags.auto_managed) & ~lt.torrent_flags.paused
+        handles.append(eng.ses.add_torrent(p))
+    time.sleep(3)
+    assert [h.status().paused for h in handles].count(True) == 0
+
+    # The same torrents under libtorrent's defaults do get queued, so the
+    # check above can tell the difference.
+    eng.ses.apply_settings({"active_downloads": 3, "active_seeds": 5, "active_limit": 500})
+    time.sleep(3)
+    assert [h.status().paused for h in handles].count(True) > 0

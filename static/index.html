@@ -440,6 +440,10 @@
     #transfers-list { display: flex; flex-direction: column; gap: 4px; flex: 0 1 auto; min-height: 0; overflow-y: auto; }
     /* The list scrolls when it runs out of room; its rows never squash. */
     #transfers-list > * { flex-shrink: 0; }
+    /* The browser skips style and layout for rows out of view. With hundreds
+       of rows, the once-a-second update laid out every one of them and froze
+       the page for ~75 ms, which showed as the map's dots jumping. */
+    #transfers-list > .tx-item { content-visibility: auto; contain-intrinsic-size: auto 36px; }
 
     .card {
       background: var(--card);
@@ -1514,7 +1518,20 @@
        below 280px. Past that the list scrolls in its own box instead of
        pushing the map off screen. Body is pinned to the window height
        while Transfers is open so "what's left" has a real value. */
-    body:has(#pane-transfers.active) { height: 100vh; }
+    body:has(#pane-transfers.active #transfers-list > .empty) { height: 100vh; }
+    /* With transfers listed (desktop), the map keeps a big fixed height and
+       the page scrolls down to the list, taking the map out of view, instead
+       of the list scrolling in a box under a map squeezed to its 280px
+       floor (what a library of hundreds of torrents did). The top of the
+       list still shows below the map, so there is visibly more to scroll to. */
+    @media (min-width: 769px) {
+      #pane-transfers:not(:has(#transfers-list > .empty)) .map-panel:not(.collapsed) {
+        flex: 0 0 auto; height: 64vh; min-height: 380px;
+      }
+      #pane-transfers:not(:has(#transfers-list > .empty)) #transfers-list {
+        flex: none; overflow-y: visible;
+      }
+    }
     .map-panel.idle:not(.collapsed) { min-height: 360px; }
     .map-panel.collapsed .map-body-row { display: none; }
     /* The logo only comes back when the map is hidden. */
@@ -1572,7 +1589,9 @@
       position: absolute;
       left: 0;
       bottom: 0;
-      width: 380px;
+      /* 460: about 50 characters of message, enough for nearly every
+         torrent name (380 cut most Internet Archive and TV names). */
+      width: 460px;
       max-width: 60%;
       max-height: 100%;
       display: flex;
@@ -1599,8 +1618,9 @@
     .ticker-toggle:hover { color: var(--text); }
     .ticker-hint { color: var(--accent-dim); }
     .ticker-toggle:hover .ticker-hint { color: var(--accent); }
-    .ticker-col .pulse-ticker { max-height: 180px; margin-top: 4px; }
-    .map-panel.idle .ticker-col .pulse-ticker { max-height: none; }
+    /* Open, it grows with its entries up to the map's full height (the
+       column's max-height), then scrolls. Closed, it is one line. */
+    .ticker-col .pulse-ticker { margin-top: 4px; }
     .ticker-col:not(.open) .pulse-ticker { overflow: hidden; }
     .ticker-col:not(.open) .pulse-ticker-line:not(:last-child) { display: none; }
 
@@ -1624,7 +1644,7 @@
       overflow-y: auto;
       font-family: 'Consolas', 'Cascadia Code', monospace;
       font-size: 11px;
-      line-height: 1.9;
+      line-height: 1.7;
       color: var(--muted);
     }
 
@@ -1634,17 +1654,19 @@
     .pulse-ticker::-webkit-scrollbar-thumb:hover { background: var(--accent-dim); }
 
     /* Three fixed columns (time, [category], message) so every message
-       starts at the same place, whatever the category's length. */
+       starts at the same place, whatever the category's length. One line
+       each: a long torrent name has no spaces, so wrapping broke it after
+       the ✓ and again mid-word, and each entry became a ragged block. The
+       full text is on hover. */
     .pulse-ticker-line {
       display: grid;
-      grid-template-columns: 8.5ch 10ch 1fr;
+      grid-template-columns: 8.5ch 10ch minmax(0, 1fr);
       column-gap: 6px;
-      white-space: normal;
-      word-break: break-word;
+      white-space: nowrap;
     }
     .pulse-ticker-line .t { color: var(--accent-dim); }
     .pulse-ticker-line .cat { color: var(--accent); }
-    .ticker-col:not(.open) .pulse-ticker-line .msg { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .pulse-ticker-line .msg { overflow: hidden; text-overflow: ellipsis; }
 
     .map-passport { margin-right: 14px; }
     .map-passport b { color: var(--accent); }
@@ -1798,6 +1820,9 @@
          On a phone it sits full width under the map instead. */
       .map-body-row { flex-direction: column; }
       .ticker-col { position: static; width: auto; max-width: none; margin-top: 8px; }
+      /* Under the map, not over it: without a cap, an open log would push
+         the page down by every entry it holds. */
+      .ticker-col .pulse-ticker { max-height: 180px; }
 
       /* The map keeps its own size on a phone. On desktop it takes
          whatever height the window leaves, so opening the log under it
@@ -2908,7 +2933,8 @@ function fmtSpeed(bps) {
 
 function fmtPct(p) {
   if (p === null || p === undefined) return '0%';
-  return Math.round(p) + '%';
+  // Never "100%" until it is: a download stuck at 99.5% read "100% stuck".
+  return (p < 100 ? Math.min(99, Math.floor(p)) : 100) + '%';
 }
 
 // ═══════════════════════════════════════════════════════════════════════════
@@ -2930,6 +2956,7 @@ function _rowStateCls(t) {
   if (t.status === 'Failed') return 'failed';
   if (t.paused || t.status === 'Paused') return 'paused';
   if (t.status === 'Seeding' || t.status === 'Finished') return 'seeding';
+  if (t.status === 'Downloading' && t.stuck) return 'stuck';
   if (t.status === 'Downloading') return 'downloading';
   return 'other';
 }
@@ -2940,6 +2967,7 @@ function _fillColor(stateCls) {
     case 'seeding':     return 'var(--green)';
     case 'paused':      return 'var(--yellow)';
     case 'vpnpaused':   return 'var(--orange)';
+    case 'stuck':       return 'var(--orange)';
     case 'failed':      return 'var(--red)';
     default:            return 'var(--muted)';
   }
@@ -2958,10 +2986,13 @@ function _buildRowBody(t) {
   else if (stateCls === 'failed') statusWord = 'failed';
   else if (stateCls === 'paused') statusWord = 'paused';
   else if (stateCls === 'seeding') statusWord = 'seeding';
+  else if (stateCls === 'stuck') statusWord = 'stuck';
   else if (t.eta && t.eta !== 'N/A' && t.eta !== 'Seeding') statusWord = 'ETA ' + t.eta;
   else statusWord = (t.status || 'unknown').toLowerCase();
+  const statusTitle = _missingNote(t);
 
-  const peers = (t.peers != null) ? String(t.peers) : '-';
+  // A number, whatever arrives: every row value is escaped or numeric.
+  const peers = (t.peers != null) ? String(Number(t.peers) || 0) : '-';
   const sizeStr = t.size ? fmtBytes(t.size) : '-';
 
   const nameJson = escHtml(JSON.stringify(t.name));
@@ -2991,7 +3022,22 @@ function _buildRowBody(t) {
   // confirm it.
   const lib = _libInfo(t);
 
-  return { stateCls, fill, pct, dlSpeed, ulSpeed, statusWord, peers, sizeStr, actions, lib };
+  return { stateCls, fill, pct, dlSpeed, ulSpeed, statusWord, statusTitle, peers, sizeStr, actions, lib };
+}
+
+// Why a download can't finish, or what it finished without (see
+// _check_stuck in hydra_daemon.py). Empty when neither.
+function _missingNote(t) {
+  const files = n => n + (n === 1 ? ' file' : ' files');
+  if (t.status === 'Downloading' && t.stuck) {
+    return 'Stuck: no one has the rest of ' + files(Number(t.stuck) || 0)
+      + '. If those are only extras, Hydra finishes without them.';
+  }
+  const skipped = (t.skipped_files || []).length;
+  if (skipped && (t.status === 'Seeding' || t.status === 'Paused')) {
+    return 'Finished without ' + files(skipped) + ' no one had (unticked under Files).';
+  }
+  return '';
 }
 
 function _libInfo(t) {
@@ -3003,8 +3049,10 @@ function _libInfo(t) {
 
 function _destHtml(t) {
   const lib = _libInfo(t);
-  return lib.destLabel
-    ? `<div class="tx-dest"><span>${lib.destLabel}:</span> ${escHtml(t.plex_path)}</div>`
+  const note = _missingNote(t);
+  return (lib.destLabel || note)
+    ? `<div class="tx-dest">${lib.destLabel ? `<span>${lib.destLabel}:</span> ${escHtml(t.plex_path)}` : ''}`
+      + `${lib.destLabel && note ? '<br>' : ''}${note ? `<span>${escHtml(note)}</span>` : ''}</div>`
     : '';
 }
 
@@ -3022,7 +3070,7 @@ function buildCard(t) {
           <span class="tx-stat pct">${fmtPct(b.pct)}</span>
           <span class="tx-stat speed${b.dlSpeed === '-' ? ' idle' : ''}">${b.dlSpeed !== '-' ? b.dlSpeed + '&#8595;' : '-'}</span>
           <span class="tx-stat speed${b.ulSpeed === '-' ? ' idle' : ''}">${b.ulSpeed !== '-' ? b.ulSpeed + '&#8593;' : '-'}</span>
-          <span class="tx-stat eta">${escHtml(b.statusWord)}</span>
+          <span class="tx-stat eta" title="${escHtml(b.statusTitle)}">${escHtml(b.statusWord)}</span>
           <span class="tx-stat peers">${b.peers} peer${b.peers === '1' ? '' : 's'}</span>
           <span class="tx-stat size">${b.sizeStr}</span>
           <span class="${b.lib.cls}" title="${escHtml(b.lib.title)}">${b.lib.label}</span>
@@ -3043,29 +3091,31 @@ function _patchCard(itemEl, t) {
   const row = itemEl.querySelector('.tx-row');
   if (!row) return;
 
-  row.style.setProperty('--pct', b.pct + '%');
-  row.style.setProperty('--fill', b.fill);
+  // Every row is updated once a second. Writing a value that hasn't changed
+  // still makes the browser redo that row's style and layout, so each
+  // write is skipped when it is the same as the last one (_put).
+  _put(row, 'pct', b.pct + '%', v => row.style.setProperty('--pct', v));
+  _put(row, 'fill', b.fill, v => row.style.setProperty('--fill', v));
 
   const nameEl = row.querySelector('.tx-name');
-  if (nameEl) { nameEl.textContent = t.name; nameEl.title = t.name; }
+  if (nameEl) _put(nameEl, 'name', t.name, v => { nameEl.textContent = v; nameEl.title = v; });
 
   const stats = row.querySelectorAll('.tx-stat');
-  if (stats[0]) stats[0].textContent = fmtPct(b.pct);
-  if (stats[1]) { stats[1].innerHTML = b.dlSpeed !== '-' ? b.dlSpeed + '&#8595;' : '-'; stats[1].classList.toggle('idle', b.dlSpeed === '-'); }
-  if (stats[2]) { stats[2].innerHTML = b.ulSpeed !== '-' ? b.ulSpeed + '&#8593;' : '-'; stats[2].classList.toggle('idle', b.ulSpeed === '-'); }
-  if (stats[3]) stats[3].textContent = b.statusWord;
-  if (stats[4]) stats[4].textContent = b.peers + (b.peers === '1' ? ' peer' : ' peers');
-  if (stats[5]) stats[5].textContent = b.sizeStr;
+  if (stats[0]) _put(stats[0], 'v', fmtPct(b.pct), v => { stats[0].textContent = v; });
+  if (stats[1]) _put(stats[1], 'v', b.dlSpeed, v => { stats[1].innerHTML = v !== '-' ? v + '&#8595;' : '-'; stats[1].classList.toggle('idle', v === '-'); });
+  if (stats[2]) _put(stats[2], 'v', b.ulSpeed, v => { stats[2].innerHTML = v !== '-' ? v + '&#8593;' : '-'; stats[2].classList.toggle('idle', v === '-'); });
+  if (stats[3]) _put(stats[3], 'v', b.statusWord + '\n' + b.statusTitle, () => { stats[3].textContent = b.statusWord; stats[3].title = b.statusTitle; });
+  if (stats[4]) _put(stats[4], 'v', b.peers + (b.peers === '1' ? ' peer' : ' peers'), v => { stats[4].textContent = v; });
+  if (stats[5]) _put(stats[5], 'v', b.sizeStr, v => { stats[5].textContent = v; });
 
   const actionsEl = row.querySelector('.tx-actions');
-  if (actionsEl) actionsEl.innerHTML = b.actions;
+  if (actionsEl) _put(actionsEl, 'v', b.actions, v => { actionsEl.innerHTML = v; });
 
-  // Moved tag, plus the destination line if the details are open.
+// Moved tag, plus the destination line if the details are open.
   const libEl = row.querySelector('.tx-lib');
   if (libEl) {
     if (libEl.className !== b.lib.cls) libEl.className = b.lib.cls;
-    libEl.textContent = b.lib.label;
-    libEl.title = b.lib.title;
+    _put(libEl, 'v', b.lib.label + '\n' + b.lib.title, () => { libEl.textContent = b.lib.label; libEl.title = b.lib.title; });
   }
   const panel = itemEl.querySelector('.tx-detail');
   if (panel) {
@@ -3075,6 +3125,16 @@ function _patchCard(itemEl, t) {
     else if (destEl) destEl.outerHTML = html;
     else if (html) panel.insertAdjacentHTML('afterbegin', html);
   }
+}
+
+// Runs apply(value) only when value differs from the last one put on el
+// under key. The last value lives on the element itself, so a rebuilt row
+// starts fresh.
+function _put(el, key, value, apply) {
+  const k = '_hy_' + key;
+  if (el[k] === value) return;
+  el[k] = value;
+  apply(value);
 }
 
 // ═══════════════════════════════════════════════════════════════════════════
@@ -3125,7 +3185,7 @@ const PulseTicker = (() => {
     if (!el) return;
     const wasAtBottom = el.scrollTop + el.clientHeight >= el.scrollHeight - 4;
     el.innerHTML = lines.map(l =>
-      `<div class="pulse-ticker-line"><span class="t">${l.time}</span><span class="cat">[${escHtml(l.category)}]</span><span class="msg">${escHtml(l.text)}</span></div>`
+      `<div class="pulse-ticker-line"><span class="t">${l.time}</span><span class="cat">[${escHtml(l.category)}]</span><span class="msg" title="${escHtml(l.text)}">${escHtml(l.text)}</span></div>`
     ).join('');
     if (wasAtBottom) el.scrollTop = el.scrollHeight;
   }
@@ -3782,7 +3842,15 @@ const HydraMap = (() => {
   let passport = {};
   let passportLogMin = 0, passportLogMax = 1;
 
+  // The countries and borders don't move: they are drawn into this canvas
+  // once and copied onto the map each frame. Drawing them every frame
+  // (thousands of points, 60 times a second) was most of the map's work.
+  // Redrawn when anything they depend on changes: size, zoom, pan, theme
+  // colours, or the passport (passportStamp).
+  let bgCanvas = null, bgKey = '', passportStamp = 0;
+
   function setPassport(countries) {
+    passportStamp++;
     passport = countries || {};
     const logs = Object.values(passport).map(c => Math.log1p((c.down || 0) + (c.up || 0)));
     passportLogMin = logs.length ? Math.min(...logs) : 0;
@@ -4046,8 +4114,24 @@ const HydraMap = (() => {
     const rgb = _accentRGB();
     const peerRgb = _peerRGB();
     const homeRgb = _homeRGB(rgb);
-    _drawPassport(_landRGB(rgb), ww, wh);
-    _drawBorders(rgb, ww, wh);
+    const landRgb = _landRGB(rgb);
+    const key = [canvas.width, canvas.height, zoom, panX, panY, view.vx, view.vy, view.vw,
+                 rgb, landRgb, _landBoost(), passportStamp].join('|');
+    if (key !== bgKey || !bgCanvas) {
+      bgKey = key;
+      if (!bgCanvas) bgCanvas = document.createElement('canvas');
+      bgCanvas.width = canvas.width; bgCanvas.height = canvas.height;
+      const real = ctx;
+      ctx = bgCanvas.getContext('2d');
+      ctx.setTransform(real.getTransform());   // zoom/pan, on top of the dpr scale
+      _drawPassport(landRgb, ww, wh);
+      _drawBorders(rgb, ww, wh);
+      ctx = real;
+    }
+    ctx.save();
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.drawImage(bgCanvas, 0, 0);
+    ctx.restore();
 
     if (!home) { ctx.restore(); return; }
     const hx = home.x * ww, hy = home.y * wh;

@@ -34,6 +34,8 @@ import platform
 import shutil
 import secrets
 import threading
+import queue
+import hashlib
 import warnings
 import asyncio
 import zipfile
@@ -416,6 +418,19 @@ def _auto_enable_seeding_tab(reason: str) -> bool:
     return True
 
 
+_B62 = "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz"
+
+
+def peer_fingerprint(version: str) -> str:
+    """Hydra's peer_id prefix in the standard Azureus style that libtorrent
+    and Transmission read: -HY, then major, minor and patch as one character
+    each (0-9, then A-Z and a-z for 10-61), then 0. 1.5.1 -> -HY1510-,
+    1.5.10 -> -HY15A0-. (Joining the digits, as before 1.5.1, made 1.4.46
+    read as 1.4.4.6 and would have given 1.5.1 and 1.5.10 the same id.)"""
+    parts = [int(p) if p.isdigit() else 0 for p in (version.split('.') + ['0', '0', '0'])[:3]]
+    return '-HY' + ''.join(_B62[min(max(p, 0), 61)] for p in parts) + '0-'
+
+
 def _classify_tracker_failure(reason: str) -> str:
     """'unregistered' if a tracker's failure message says the torrent is gone,
     otherwise 'error'."""
@@ -543,7 +558,7 @@ class DaemonStore:
     _SAVE_NOW_KEYS = frozenset({
         'status', 'paused', 'intended_pause', 'vpn_paused', 'hidden',
         'moved_to_plex', 'plex_path', 'moved_files', 'moved_map', 'error', 'size',
-        'save_path',
+        'save_path', 'skipped_files',
     })
 
     def __init__(self, path: str = None) -> None:
@@ -992,6 +1007,119 @@ def _same_torrent(a, b) -> bool:
     return False
 
 
+def _add_upload(total: int, last: int, now: int):
+    """Add what a torrent uploaded since the last reading to its total.
+
+    libtorrent's total_upload counts this run of the torrent only: it goes
+    back to 0 when the torrent is paused and resumed, and at every restart.
+    Taking total = (earlier sessions) + total_upload lost everything from
+    before a pause (and the old queue paused torrents every 30 s). A counter
+    lower than last time has been reset, so all of it is new. Returns the
+    new (total, last)."""
+    delta = now - last if now >= last else now
+    return total + max(0, delta), now
+
+
+# Files worth finishing a stuck torrent for: what someone downloaded it to get.
+_KEEPER_EXTENSIONS = frozenset({
+    '.mkv', '.mp4', '.avi', '.mov', '.wmv', '.flv', '.webm', '.m4v', '.ts', '.mpg', '.mpeg',
+    '.mp3', '.m4b', '.m4a', '.flac', '.ogg', '.opus', '.aac', '.wav',
+    '.epub', '.pdf', '.mobi', '.azw3', '.cbz', '.cbr',
+})
+
+
+def _skip_priorities(num_files: int, skipped) -> list:
+    skipped = set(skipped)
+    return [0 if i in skipped else 4 for i in range(num_files)]   # 4: libtorrent's default
+
+
+def _is_sample(path: str) -> bool:
+    """A release's sample clip: inside a 'Sample' folder, or named the way
+    releases name them ('sample.mkv', 'movie.sample.mkv', 'movie-sample.mkv').
+    Not a film that merely has the word in its title ('The Sample Room')."""
+    parts = [p.lower() for p in re.split(r'[\\/]', path) if p]
+    if any(p in ('sample', 'samples') for p in parts[:-1]):
+        return True
+    stem = os.path.splitext(parts[-1])[0] if parts else ''
+    return bool(re.search(r'(^|[._-])sample($|[._-])', stem))
+
+
+def _is_keeper(path: str) -> bool:
+    if _is_sample(path):
+        return False
+    return os.path.splitext(os.path.basename(path).lower())[1] in _KEEPER_EXTENSIONS
+
+
+def _stuck_files(files, have, avail):
+    """Which unfinished files can't be finished from anyone Hydra can reach.
+
+    files: (index, path, size, priority, first_piece, last_piece) for each
+    file. have: per piece, True when downloaded. avail: per piece, how many
+    connected peers (web seeds included) have it.
+
+    Returns (dead, waiting, done): wanted, unfinished files missing at least
+    one piece nobody has; wanted, unfinished files whose every missing piece
+    is out there; and wanted files that are complete.
+
+    A file counted dead here may still be on a web seed that libtorrent
+    cannot use (see _probe_web_seeds), so a stuck download gets its web
+    seeds followed before anything is given up on."""
+    dead, waiting, done = [], [], []
+    for index, path, size, priority, first, last in files:
+        if priority <= 0 or size <= 0:
+            continue
+        missing = [p for p in range(first, last + 1) if not have[p]]
+        if not missing:
+            done.append(index)
+        elif any(avail[p] <= 0 for p in missing):
+            dead.append(index)
+        else:
+            waiting.append(index)
+    return dead, waiting, done
+
+
+def _delivering_availability(peers, num_pieces: int) -> list:
+    """Per piece, how many connected peers have it, counting only peers that
+    have sent this download something. Asked only once a download has gained
+    nothing for _STUCK_AFTER.
+
+    A peer's word alone is not enough. On a test swarm, a peer from the DHT
+    calling itself "Transmission 2.2.1" claimed 99% of a film it never sent a
+    byte of, and while it was connected the film's damaged part looked
+    available: its stuck label came and went, and with it the clock for
+    finishing without missing extras. A web seed that stays connected counts
+    as having every piece the same way, and kept 3 Archive audiobooks at 99%
+    from ever being called stuck."""
+    avail = [0] * num_pieces
+    for p in peers:
+        if p.total_download <= 0:
+            continue
+        pieces = list(p.pieces)
+        if p.flags & p.seed or (pieces and all(pieces)):
+            avail = [a + 1 for a in avail]
+            continue
+        for i, has in enumerate(pieces[:num_pieces]):
+            if has:
+                avail[i] += 1
+    return avail
+
+
+def _direct_web_seed(base: str, file_path: str, final_url: str) -> Optional[str]:
+    """The web seed to use instead of base, given where a request for one of
+    the torrent's files (file_path, as libtorrent names it: the torrent's
+    folder first) finally landed. None unless it landed on the same file
+    under a different address, the sign of a server that redirects every
+    file to where it is stored."""
+    path = file_path.replace('\\', '/')
+    final = urllib.parse.unquote(final_url.split('#', 1)[0].split('?', 1)[0])
+    if not final.endswith('/' + path):
+        return None
+    direct = final[:-len(path)]
+    if not direct.startswith(('http://', 'https://')) or direct == base:
+        return None
+    return direct
+
+
 def _seed_only_flags(flags):
     """Flags for re-adding a torrent Hydra already knows is finished.
 
@@ -1088,6 +1216,21 @@ class TorrentEngine:
         self._seeding_tab_decided = False    # see _monitor_seeding          # tracker answers whose torrent isn't known yet
         self._stopping = threading.Event()
         self._seeders: dict = {}
+        # name -> the last upload counter the download monitor counted, handed
+        # to the seeding loop when the torrent finishes so it isn't counted twice.
+        self._upload_seen: dict = {}
+        # Is anything arriving from the internet at all (see _net_quiet_at)?
+        self._net_lock = threading.Lock()
+        self._net_bytes = None
+        self._net_seen_at = float('-inf')
+        self._net_moved_at = time.monotonic()
+        self._net_quiet = time.monotonic()
+        # Web seed work (see _queue_web_job): following web seeds to where
+        # they redirect, and fetching missing pieces from them.
+        self._web_queues = {kind: queue.Queue() for kind in self._WEB_WORKERS}
+        self._web_threads: dict = {kind: [] for kind in self._WEB_WORKERS}
+        self._probe_lock = threading.Lock()
+        self._url_seed_errors: dict = {}     # (server, error) -> [last logged, count since]
         self._seeders_lock = threading.Lock()
         self._seed_thread: Optional[threading.Thread] = None
         self.country_stats = CountryStats(_COUNTRY_STATS_PATH)
@@ -1199,7 +1342,7 @@ class TorrentEngine:
             # Identify Hydra to the swarm instead of hiding behind libtorrent's
             # default fingerprint - lets the peer list recognize fellow Hydra
             # users instead of showing every peer as an anonymous IP.
-            'peer_fingerprint': f'-HY{VERSION.replace(".", "")[:4].ljust(4, "0")}-',
+            'peer_fingerprint': peer_fingerprint(VERSION),
             'user_agent': f'HydraTorrent/{VERSION}',
             'handshake_client_version': f'HydraTorrent/{VERSION}',
             'always_send_user_agent': True,
@@ -1215,6 +1358,23 @@ class TorrentEngine:
                               | lt.alert.category_t.tracker_notification),
             # 30,000 torrents announcing at start fill the default 2,000 at once.
             'alert_queue_size': 10000,
+            # No queue: every torrent you haven't paused runs. libtorrent's
+            # defaults keep 3 downloading and 5 seeding and queue the rest,
+            # and a queued torrent reads as paused. The monitor resumes any
+            # torrent that is paused without you asking, so on a seedbox of
+            # 665 torrents the two fought: every 30 s (libtorrent's queue
+            # pass) up to 160 torrents were queued, dropping their peers, then
+            # resumed seconds later, and the page showed them flicking to
+            # paused. Connections are still capped by connections_limit.
+            'active_downloads': -1,
+            'active_seeds': -1,
+            'active_limit': -1,
+            # Web seeds a torrent may use at once (libtorrent's default is 3).
+            # An Internet Archive torrent lists 3 that each redirect, and the
+            # servers they lead to, added by _probe_web_seeds, never got a
+            # turn: the sample stayed at 72% for minutes. With 8 it finished
+            # 20 seconds after they were added.
+            'max_web_seed_connections': 8,
         })
         self.ses.add_dht_router("router.utorrent.com", 6881)
         self.ses.add_dht_router("router.bittorrent.com", 6881)
@@ -1250,11 +1410,38 @@ class TorrentEngine:
                         self._resume_answers[a.handle] = None
                     elif isinstance(a, (lt.tracker_error_alert, lt.tracker_reply_alert, lt.tracker_warning_alert)):
                         self._note_tracker_alert(a)
+                    elif isinstance(a, lt.url_seed_alert):
+                        self._note_url_seed_alert(a)
                     for listener in self.alert_listeners:
                         listener(a)
                 except Exception:
                     pass
             self._retry_unresolved()
+
+    _URL_SEED_LOG_EVERY = 600
+
+    def _note_url_seed_alert(self, a) -> None:
+        """Log why a web seed failed: each server and error once per
+        _URL_SEED_LOG_EVERY, with how often it happened since. Without this a
+        web seed that stops working leaves no trace (seen on the seedbox:
+        servers that finished a torrent in 25 seconds in a test session were
+        not being used at all, and nothing said why)."""
+        url = a.server_url() if callable(getattr(a, 'server_url', None)) else getattr(a, 'server_url', '')
+        err = a.error_message() if callable(getattr(a, 'error_message', None)) else ''
+        if not err:
+            try:
+                err = a.error.message()
+            except Exception:
+                err = a.message()
+        parts = urllib.parse.urlsplit(str(url))
+        key = (f"{parts.scheme}://{parts.netloc}", str(err)[:120])
+        now = time.monotonic()
+        seen = self._url_seed_errors.setdefault(key, [float('-inf'), 0])
+        seen[1] += 1
+        if now - seen[0] >= self._URL_SEED_LOG_EVERY:
+            logger.info(f"Web seed {key[0]} failed: {key[1]}"
+                        + (f" ({seen[1]} times since last logged)" if seen[0] > float('-inf') else ""))
+            seen[0], seen[1] = now, 0
 
     def _name_for_handle(self, handle) -> Optional[str]:
         name = self._handle_names.get(handle)
@@ -2120,6 +2307,393 @@ class TorrentEngine:
 
     # ── Download monitor ──────────────────────────────────────────────────────
 
+    # A download that has gained nothing for _STUCK_AFTER seconds is checked
+    # (every _STUCK_CHECK_EVERY) for files nobody has. Stuck for _FINISH_AFTER
+    # more, it finishes without them, if what it came for is complete.
+    _STUCK_AFTER = 600
+    _STUCK_CHECK_EVERY = 60
+    _FINISH_AFTER = 1800
+    _NET_QUIET = 120
+
+    def _net_quiet_at(self) -> float:
+        """The last time (monotonic) nothing at all came in from the internet
+        for _NET_QUIET seconds: no data, no DHT, no tracker replies. With the
+        connection down every torrent looks stuck, and none may be finished
+        without files just because of that."""
+        now = time.monotonic()
+        with self._net_lock:
+            if now - self._net_seen_at >= 30:
+                self._net_seen_at = now
+                try:
+                    with warnings.catch_warnings():
+                        warnings.simplefilter('ignore', DeprecationWarning)
+                        st = self.ses.status()
+                    got = (int(st.total_download) + int(st.total_dht_download)
+                           + int(st.total_tracker_download))
+                except Exception:
+                    got = None
+                if got is not None and got != self._net_bytes:
+                    self._net_bytes, self._net_moved_at = got, now
+                elif now - self._net_moved_at >= self._NET_QUIET:
+                    self._net_quiet = now
+            return self._net_quiet
+
+    _PROBE_GAP = 1.0
+    # Not shorter: the Archive's main address took over 8 seconds to answer
+    # at the start of a 20 audiobook test, and 18 of the 20 probes timed out.
+    _PROBE_TIMEOUT = 20
+    # Threads per kind of web seed work. Probes are one tiny request per web
+    # seed, and wait on slow servers: one at a time, 20 Archive audiobooks
+    # added together took 5 minutes to all be followed, with each one
+    # finishing seconds after its turn. Fetches move real data: one at a time.
+    _WEB_WORKERS = {'probe': 4, 'fetch': 1}
+
+    def _queue_web_seed_probe(self, name: str, handle, file_path: str) -> None:
+        self._queue_web_job(name, self._probe_web_seeds, (name, handle, file_path), kind='probe')
+
+    def _queue_web_job(self, name: str, fn, args, kind: str = 'fetch') -> None:
+        """Web seed work runs on a few threads (_WEB_WORKERS), so a big
+        library never floods a server."""
+        q = self._web_queues[kind]
+        q.put((name, fn, args))
+        with self._probe_lock:
+            alive = [t for t in self._web_threads[kind] if t.is_alive()]
+            if len(alive) < self._WEB_WORKERS[kind]:
+                t = threading.Thread(target=self._probe_loop, args=(q,), daemon=True, name=f"webseeds-{kind}")
+                t.start()
+                alive.append(t)
+            self._web_threads[kind] = alive
+
+    def _probe_loop(self, q: queue.Queue) -> None:
+        while not self._stopping.is_set():
+            try:
+                job = q.get(timeout=5)
+            except queue.Empty:
+                continue
+            name, fn, args = job
+            try:
+                fn(*args)
+            except Exception as e:
+                logger.debug(f"Web seed work failed for '{name}': {e}")
+
+    def _probe_web_seeds(self, name: str, handle, file_path: str) -> list:
+        """Follow a stuck download's web seeds to where they redirect, and use
+        those addresses directly. Returns the web seeds added.
+
+        libtorrent follows a web seed's redirect for one file only. When a
+        piece spans several files, as small files do, no single address then
+        has the whole piece and it never downloads. The Internet Archive
+        redirects every file of every torrent to the server storing it: 589
+        audiobooks on the seedbox stopped at 72 to 99% with the Archive
+        serving every missing byte. Given the server directly, the sample
+        finished in 24 seconds.
+
+        Every web seed is followed, not just the first: the Archive keeps an
+        item on two servers, and one of them answered a request for one of
+        the sample's files without a length, which libtorrent refuses. With
+        both, each piece comes from whichever serves it.
+
+        One request per web seed, asking for one byte, through the VPN like
+        a .torrent link (refused if the VPN is down and the kill switch is
+        on), one probe at a time so a big library doesn't flood the server."""
+        try:
+            seeds = list(handle.url_seeds())
+        except Exception:
+            return []
+        bases = [u for u in seeds if u.startswith(('http://', 'https://')) and u.endswith('/')]
+        added = []
+        kill_switch = bool(load_config().get('vpn_required', False))
+        todo = [(base, 1) for base in bases[:4]]
+        while todo:
+            base, attempt = todo.pop(0)
+            url = base + urllib.parse.quote(file_path.replace('\\', '/'))
+            try:
+                status, url, _ = self._web_get(url, 0, 1, kill_switch, read=False,
+                                               timeout=self._PROBE_TIMEOUT)
+            except VPNRequiredError:
+                return added
+            except Exception as e:
+                # A server busy right now gets a second try after the others:
+                # one missed probe leaves libtorrent stalled on that web seed.
+                if attempt < 2:
+                    todo.append((base, attempt + 1))
+                else:
+                    logger.info(f"'{name}': web seed {base} could not be checked: {e}")
+                continue
+            finally:
+                time.sleep(self._PROBE_GAP)
+            if not 200 <= status < 300:
+                continue
+            direct = _direct_web_seed(base, file_path, url)
+            if direct and direct not in seeds and direct not in added:
+                try:
+                    handle.add_url_seed(direct)
+                except Exception as e:
+                    logger.debug(f"Could not add web seed {direct} to '{name}': {e}")
+                    continue
+                added.append(direct)
+                logger.info(f"'{name}': web seed {base} redirects each file, so downloading from {direct} directly")
+        return added
+
+    def _web_get(self, url: str, offset: int, size: int, kill_switch: bool, read: bool = True,
+                 whole_max: int = 0, timeout: float = 20):
+        """GET bytes offset..offset+size-1 of url, following redirects by hand
+        so each hop is checked like a .torrent link (no private addresses),
+        through the VPN (VPNRequiredError if it is down and the kill switch
+        is on). Returns (status, final url, the bytes or None).
+
+        A server that ignores the range and sends the whole file (200) is
+        accepted when the file is at most whole_max bytes: the Internet
+        Archive's US servers answer that way for its OCR files, and with no
+        length, which libtorrent refuses."""
+        for _ in range(6):
+            _ensure_safe_fetch_url(url, set())
+            session = _link_session(url, self.vpn_ip, kill_switch)
+            with session.get(url, headers={'Range': f'bytes={offset}-{offset + size - 1}'}, stream=True,
+                             allow_redirects=False, timeout=timeout) as r:
+                if r.is_redirect and r.headers.get('Location'):
+                    url = urllib.parse.urljoin(url, r.headers['Location'])
+                    continue
+                if not read:
+                    return r.status_code, url, None
+                if r.status_code == 206:
+                    if not (r.headers.get('Content-Range') or '').startswith(f'bytes {offset}-'):
+                        return r.status_code, url, None
+                    data = r.raw.read(size + 1, decode_content=True)
+                    return r.status_code, url, (data if len(data) == size else None)
+                if r.status_code == 200 and whole_max and offset + size <= whole_max:
+                    got = bytearray()
+                    for chunk in r.iter_content(65536):
+                        got += chunk
+                        if len(got) > whole_max:
+                            return r.status_code, url, None
+                    data = bytes(got[offset:offset + size])
+                    return r.status_code, url, (data if len(data) == size else None)
+                return r.status_code, url, None
+        return 0, url, None
+
+    _FETCH_MAX_BYTES = 64 * 1024 * 1024        # per run, per torrent
+    _FETCH_WHOLE_FILE_MAX = 16 * 1024 * 1024   # never fetch a bigger file whole
+    _FETCH_RETRY = 3600
+
+    def _fetch_missing_pieces(self, name: str, handle) -> int:
+        """Last resort for a download still stuck after its web seeds were
+        followed: fetch its missing pieces from them here and hand each to
+        libtorrent, which checks it against the torrent's hash before using
+        it. Returns how many pieces were handed over.
+
+        The last 17 Internet Archive audiobooks on the seedbox were stuck on
+        one file each, an OCR file (_hocr.html) that the Archive's US servers
+        send whole and without a length when asked for part of it. libtorrent
+        refuses that answer, so every piece touching the file failed for
+        good, while the bytes were right there: all of their missing pieces
+        rebuilt from those servers matched the torrent's hashes.
+
+        Only what the torrent wants and lacks, at most _FETCH_MAX_BYTES a run,
+        through the VPN, and only from the torrent's own web seeds. A piece
+        whose bytes don't match is dropped, never used."""
+        try:
+            ti = handle.torrent_file()
+            fs = ti.files()
+            have = list(handle.status().pieces)
+            prios = list(handle.get_piece_priorities())
+            seeds = [u for u in handle.url_seeds() if u.startswith(('http://', 'https://')) and u.endswith('/')]
+        except Exception:
+            return 0
+        if not seeds or len(have) < ti.num_pieces():
+            return 0
+        missing = [p for p in range(ti.num_pieces()) if not have[p] and (p >= len(prios) or prios[p] > 0)]
+        kill_switch = bool(load_config().get('vpn_required', False))
+        fails: dict = {}
+        budget = self._FETCH_MAX_BYTES
+        added = 0
+        for p in missing:
+            size = ti.piece_size(p)
+            if size > budget:
+                break
+            budget -= size
+            buf = bytearray()
+            for sl in ti.map_block(p, 0, size):
+                if fs.file_flags(sl.file_index) & fs.flag_pad_file:
+                    buf += bytes(sl.size)
+                    continue
+                url_path = urllib.parse.quote(fs.file_path(sl.file_index).replace('\\', '/'))
+                data = None
+                for base in seeds:
+                    if fails.get(base, 0) >= 3:
+                        continue
+                    try:
+                        _, _, data = self._web_get(base + url_path, sl.offset, sl.size, kill_switch,
+                                                   whole_max=self._FETCH_WHOLE_FILE_MAX)
+                    except VPNRequiredError:
+                        return added
+                    except Exception as e:
+                        fails[base] = fails.get(base, 0) + 1
+                        logger.debug(f"'{name}': piece {p} from {base}: {e}")
+                    if data is not None:
+                        break
+                if data is None:
+                    break
+                buf += data
+            if len(buf) != size:
+                continue
+            try:
+                if hashlib.sha1(bytes(buf)).digest() != ti.hash_for_piece(p):
+                    continue
+                handle.add_piece(p, bytes(buf), 0)
+            except Exception as e:
+                logger.debug(f"'{name}': piece {p} not handed over: {e}")
+                continue
+            added += 1
+        if added:
+            logger.info(f"'{name}': fetched {added} missing piece(s) from its web seeds directly")
+        return added
+
+    def _rescue_from_web_seeds(self, name: str, handle, track: dict, now: float, file_path: str) -> None:
+        """For a download that has gained nothing for _STUCK_AFTER: follow its
+        web seeds once (_probe_web_seeds), unless that was done when it
+        started (_follow_web_seeds_early), and if it is still not moving
+        _STUCK_AFTER later, fetch its missing pieces from them, at most once
+        per _FETCH_RETRY (_fetch_missing_pieces). Both do nothing for a
+        torrent without web seeds."""
+        if not track.get('probed'):
+            track['probed'] = now
+            self._queue_web_seed_probe(name, handle, file_path)
+            return
+        if now - track['probed'] < self._STUCK_AFTER:
+            return
+        if not track.get('probe_reported'):
+            # Say once which web seeds libtorrent still has, so a dropped one shows.
+            track['probe_reported'] = True
+            try:
+                seeds = sorted(handle.url_seeds())
+            except Exception:
+                seeds = []
+            if seeds:
+                logger.info(f"'{name}' still not moving after its web seeds were followed; "
+                            f"web seeds now: {', '.join(seeds)}")
+        if now - track.get('fetched_at', float('-inf')) >= self._FETCH_RETRY:
+            track['fetched_at'] = now
+            self._queue_web_job(name, self._fetch_missing_pieces, (name, handle))
+
+    def _follow_web_seeds_early(self, name: str, handle, track: dict, now: float) -> None:
+        """Follow a download's web seeds as soon as it starts, not only once
+        it has stalled: libtorrent stalls on a web seed that redirects each
+        file (see _probe_web_seeds) for as long as it is left to, and the
+        stall check takes _STUCK_AFTER to notice. Side by side on 20 Archive
+        audiobooks, Transmission (which follows every redirect itself) had
+        17 finished after 10 minutes, Hydra none, and each of Hydra's then
+        finished within seconds of its probe. Once per download, and only
+        when it has web seeds."""
+        try:
+            ti = handle.torrent_file()
+            if ti is None:
+                return                      # no metadata yet: try again next pass
+            track['early'] = True
+            if not any(u.startswith(('http://', 'https://')) and u.endswith('/')
+                       for u in handle.url_seeds()):
+                return
+            fs = ti.files()
+            prios = list(handle.get_file_priorities())
+            path = next((fs.file_path(i) for i in range(fs.num_files())
+                         if fs.file_size(i) > 0 and not fs.file_flags(i) & fs.flag_pad_file
+                         and (i >= len(prios) or prios[i] > 0)), None)
+        except Exception as e:
+            logger.debug(f"Web seeds of '{name}' not followed early: {e}")
+            return
+        if path and not track.get('probed'):
+            track['probed'] = now
+            self._queue_web_seed_probe(name, handle, path)
+
+    def _check_stuck(self, name: str, handle, s, track: dict) -> bool:
+        """Mark a download that can't finish because nobody has some of its
+        files ('stuck' = how many files), and once it has been stuck for
+        _FINISH_AFTER, finish it without those files when they are only
+        extras: every file it came for (video, audio, book; not a sample) is
+        complete. True when files were just skipped: libtorrent then reports
+        it finished and the monitor takes it from there like any other
+        finished download.
+
+        Only extras, never "at least one real file is done": that first rule
+        finished 212 audiobooks on the seedbox, and 202 of them were missing
+        chapters (one had 2 of 102)."""
+        now = time.monotonic()
+        if not track.get('early'):
+            self._follow_web_seeds_early(name, handle, track, now)
+
+        def _unstick():
+            if track['stuck_since'] is not None or (self.store.get(name) or {}).get('stuck'):
+                track['stuck_since'] = None
+                self.store.update(name, stuck=None)
+
+        if s.total_done > track['best']:
+            track['best'], track['gain_at'] = s.total_done, now
+            _unstick()
+            return False
+        if now - track['gain_at'] < self._STUCK_AFTER or now - track['checked_at'] < self._STUCK_CHECK_EVERY:
+            return False
+        track['checked_at'] = now
+        try:
+            ti = handle.torrent_file()
+            fs = ti.files()
+            n = fs.num_files()
+            prios = list(handle.get_file_priorities())
+            prios += [1] * (n - len(prios))
+            avail = _delivering_availability(handle.get_peer_info(), ti.num_pieces())
+            have = list(s.pieces)
+            if len(have) < ti.num_pieces() or len(avail) < ti.num_pieces():
+                return False
+            files = []
+            for i in range(n):
+                size = fs.file_size(i)
+                if size <= 0 or fs.file_flags(i) & fs.flag_pad_file:
+                    continue
+                files.append((i, fs.file_path(i), size, prios[i],
+                              ti.map_file(i, 0, 1).piece, ti.map_file(i, size - 1, 1).piece))
+        except Exception as e:
+            logger.debug(f"Stuck check skipped for '{name}': {e}")
+            return False
+
+        dead, waiting, done = _stuck_files(files, have, avail)
+        paths = {f[0]: f[1] for f in files}
+        # Web seeds get followed, then the missing pieces fetched, for any
+        # download that has gained nothing for _STUCK_AFTER: also when every
+        # missing piece looks available. A web seed that stays connected
+        # counts as having every piece, though it may never deliver one:
+        # 3 Archive audiobooks on the seedbox sat at 99% that way, never
+        # labelled stuck, so never rescued.
+        if dead or waiting:
+            self._rescue_from_web_seeds(name, handle, track, now, paths[(dead or waiting)[0]])
+        if not dead:
+            _unstick()
+            return False
+        if track['stuck_since'] is None:
+            track['stuck_since'] = now
+            logger.info(f"'{name}' is stuck: no one has the rest of {len(dead)} file(s)")
+        if (self.store.get(name) or {}).get('stuck') != len(dead):
+            self.store.update(name, stuck=len(dead))
+
+        if (waiting
+                or now - track['stuck_since'] < self._FINISH_AFTER
+                or self._net_quiet_at() >= track['stuck_since']
+                or any(_is_keeper(paths[i]) for i in dead)
+                or not any(_is_keeper(paths[i]) for i in done)):
+            return False
+        for i in dead:
+            prios[i] = 0
+        try:
+            handle.prioritize_files(prios)
+        except Exception as e:
+            logger.warning(f"Could not skip the missing files of '{name}': {e}")
+            return False
+        skipped = sorted(set((self.store.get(name) or {}).get('skipped_files') or []) | set(dead))
+        self.store.update(name, skipped_files=skipped, stuck=None)
+        track['stuck_since'] = None
+        logger.info(f"'{name}': finishing without {len(dead)} file(s) no one has: "
+                    + ", ".join(os.path.basename(paths[i]) for i in dead[:5])
+                    + (" ..." if len(dead) > 5 else ""))
+        return True
+
     def _monitor_download(self, name: str, handle, total_size: int) -> None:
         """2-second poll loop - updates store stats, detects completion."""
         _state_map = {
@@ -2129,6 +2703,14 @@ class TorrentEngine:
         }
 
         first_pass = True
+        # Uploads while downloading count too (on 1.5.0 they were never
+        # recorded: 91 downloading torrents uploading on the seedbox, all at 0).
+        t0 = self.store.get(name) or {}
+        up_total, up_last = int(t0.get('total_uploaded') or 0), 0
+        stuck_track = {'best': 0, 'gain_at': time.monotonic(),
+                       'checked_at': float('-inf'), 'stuck_since': None}
+        if t0.get('stuck'):
+            self.store.update(name, stuck=None)    # from before a restart
         while True:
             t = self.store.get(name)
             if t is None:
@@ -2184,6 +2766,7 @@ class TorrentEngine:
                     speed_down=0.0, speed_up=0.0, eta='Paused',
                     num_pieces=s.num_pieces,
                 )
+                stuck_track['gain_at'] = time.monotonic()   # the wait starts again on resume
                 time.sleep(2)
                 continue
             else:
@@ -2198,6 +2781,7 @@ class TorrentEngine:
                     handle.pause()
 
             # Stats
+            up_total, up_last = _add_upload(up_total, up_last, int(getattr(s, "total_upload", 0) or 0))
             current_time = time.time()
             prev_bytes = t.get('prev_bytes', 0)
             prev_time = t.get('prev_time', current_time)
@@ -2272,7 +2856,15 @@ class TorrentEngine:
                 paused=bool(s.paused),
                 prev_bytes=s.total_done,
                 prev_time=current_time,
+                total_uploaded=up_total,
             )
+            self._upload_seen[name] = up_last
+
+            if (status == 'Downloading' and s.state == lt.torrent_status.downloading
+                    and not s.paused and not t.get('vpn_paused')):
+                self._check_stuck(name, handle, s, stuck_track)
+            else:
+                stuck_track['gain_at'] = time.monotonic()
 
             if (s.progress >= 1.0 or s.is_seeding or s.is_finished) and not first_pass:
                 # libtorrent's is_finished/is_seeding are true whenever
@@ -2320,8 +2912,11 @@ class TorrentEngine:
                 # nothing ever corrected it afterward. The torrent is
                 # complete at this point by definition, so bytes_done and
                 # speed_down have exactly one correct value each now.
+                # stuck=None: the last pieces can arrive in the same poll that
+                # finds it complete, and the stuck check only runs while it
+                # is still downloading, so nothing else would clear it.
                 finished_fields = dict(status='Seeding', progress=100.0, eta='Seeding',
-                                       bytes_done=total_size, speed_down=0.0)
+                                       bytes_done=total_size, speed_down=0.0, stuck=None)
                 # A paused seed that is resumed comes through here again:
                 # keep when it really finished, or it would move back to
                 # Transfers for a day.
@@ -2440,9 +3035,14 @@ class TorrentEngine:
         # or the general-downloads fallback.
         video_destinations = []
         any_in_library = False
+        # Files a stuck torrent finished without (_check_stuck) may be on disk
+        # half written: never move those into a library.
+        skipped = set(entry.get('skipped_files') or [])
         for file_index, file_info in enumerate(files):
             basename = os.path.basename(file_info.path)
-            if not is_video_file(basename):
+            # A sample is not a film or an episode: filed, it showed up in the
+            # library as a movie of its own ("night sample").
+            if not is_video_file(basename) or file_index in skipped or _is_sample(file_info.path):
                 continue
             file_path = _resolve(file_info)
             if file_path is None:
@@ -2490,7 +3090,7 @@ class TorrentEngine:
         if video_destinations:
             for file_index, file_info in enumerate(files):
                 basename = os.path.basename(file_info.path)
-                if not is_subtitle_file(basename):
+                if not is_subtitle_file(basename) or file_index in skipped:
                     continue
                 file_path = _resolve(file_info)
                 if file_path is None:
@@ -2557,7 +3157,10 @@ class TorrentEngine:
                 return
             time.sleep(2)
         try:
-            layout = _moved_layout(handle.torrent_file(), transfer)
+            ti = handle.torrent_file()
+            if transfer.get('skipped_files'):
+                handle.prioritize_files(_skip_priorities(ti.num_files(), transfer['skipped_files']))
+            layout = _moved_layout(ti, transfer)
             for file_index, dest_path in layout.items():
                 handle.rename_file(file_index, os.path.abspath(dest_path))
             if layout:
@@ -2593,6 +3196,9 @@ class TorrentEngine:
             'total_size': t0.get('size', 0) if t0 else 0,
             # Bytes already uploaded in previous daemon sessions (persisted in transfers.json)
             'upload_offset': t0.get('total_uploaded', 0) if t0 else 0,
+            # The upload counter already in upload_offset (see _add_upload):
+            # what the download monitor last counted, or 0 after a restart.
+            'up_last': self._upload_seen.pop(name, 0),
             # Upload speed bookkeeping, kept here rather than in the store:
             # writing it to the store every poll made every one of 30,000
             # seeding torrents a "change" every 5 s, so the UI snapshot and
@@ -2733,7 +3339,8 @@ class TorrentEngine:
         state['active'] = bool(speed_up > 0 or s.num_peers > 0) and not t.get('intended_pause', False)
 
         # Cumulative upload = previous sessions + this session
-        all_time_upload = upload_offset + s.total_upload
+        all_time_upload, state['up_last'] = _add_upload(upload_offset, state.get('up_last', 0), int(s.total_upload))
+        state['upload_offset'] = all_time_upload
         ratio = all_time_upload / total_size if total_size > 0 else 0.0
 
         if t.get('intended_pause', False):
@@ -3344,18 +3951,34 @@ class TorrentEngine:
                     # Without them a moved torrent's seeding time restarted
                     # at 0 on every restart, so a tracker's minimum seeding
                     # time (_seed_time_owed) could never be reached.
+                    # Nor are the files the user unticked: without them a
+                    # filed torrent wanted its unticked files again after any
+                    # restart, and a finished one then failed as "data
+                    # missing" (found upgrading a test library from 1.5.0).
+                    chosen = None
                     if 'resume' in entry:
                         try:
                             old = lt.read_resume_data(entry['resume'])
                             params.seeding_time = old.seeding_time
                             params.active_time = old.active_time
                             params.finished_time = old.finished_time
+                            saved = [int(x) for x in old.file_priorities]
+                            if len(saved) == ti.num_files() and any(x == 0 for x in saved):
+                                chosen = saved
                         except Exception:
                             pass
                     if moved:
                         layout = _moved_layout(ti, t)
                         if layout:
                             params.renamed_files = {i: os.path.abspath(d) for i, d in layout.items()}
+                    # Without its resume data a torrent finished without the
+                    # files nobody had would want them again and fail as
+                    # "data missing" (see _check_stuck).
+                    if t.get('skipped_files'):
+                        skip = _skip_priorities(ti.num_files(), t['skipped_files'])
+                        chosen = [0 if s == 0 else p for s, p in zip(skip, chosen or skip)]
+                    if chosen:
+                        params.file_priorities = chosen
                     if finished:
                         params.flags = _seed_only_flags(params.flags)
                     handle = self.ses.add_torrent(params)

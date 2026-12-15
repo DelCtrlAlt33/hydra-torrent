@@ -2,7 +2,7 @@
 
 [Back to the README](../README.md)
 
-**Windows:** the app checks for a newer release on launch and shows an update badge (top-right in the browser/web UI, top-left of the title bar in the desktop app) when a newer version is out. Click it, download the new `HydraTorrent.exe`, and run it - but fully quit the running instance first (right-click the tray icon and choose Exit, not just the window's close button, which only hides it to the tray). Otherwise the still-running old version just refocuses itself and the update never applies.
+**Windows:** the app checks for a newer release on launch and shows an update badge (top-right in the browser/web UI, top-left of the title bar in the desktop app) when a newer version is out. Click it, download the new `HydraTorrent.exe`, and run it - but fully quit the running instance first (right-click the tray icon and choose Exit, not just the window's close button, which only hides it to the tray). If the old version is still running, nothing is updated: from 1.5.1 on the new exe says so, and anything older just shows the old window again.
 
 **Docker:**
 ```bash

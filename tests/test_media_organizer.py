@@ -556,3 +556,85 @@ def test_organize_movie_keeps_hyphenated_titles(organizer):
         dest = organizer.organize_movie(filename, source_path="/tmp/src", torrent_name=torrent)
         folder = os.path.basename(os.path.dirname(dest))
         assert folder.lower().startswith(filename.split('.')[0].lower()), folder
+
+
+def test_organize_movie_finds_the_year_however_the_name_is_written(organizer):
+    # Found preparing the public-domain Plex showcase (2026-12-13):
+    # "Title (1962).mp4", the most common naming of all, was filed as
+    # "Carnival of Souls (1962 (1962)", and underscores hid the year
+    # completely ("plan 9 from outer space", no year), because \b does not
+    # see a boundary between "_" and a digit. Plex can mismatch those.
+    cases = {
+        "Carnival of Souls (1962).mp4": "Carnival of Souls (1962)",
+        "Night of the Living Dead (1968) English.mp4": "Night of the Living Dead (1968)",
+        "plan_9_from_outer_space_1957.mp4": "plan 9 from outer space (1957)",
+        "The_General_1926_720p.mp4": "The General (1926)",
+        "Metropolis_1927_English_Version.mp4": "Metropolis (1927)",
+        "His Girl Friday - 1940.mp4": "His Girl Friday (1940)",
+        "Detour 1945.mkv": "Detour (1945)",
+        "Some.Movie.[2019].1080p.mkv": "Some Movie (2019)",
+        "Movie.Name.2024.1080p.BluRay.mkv": "Movie Name (2024)",
+    }
+    for filename, folder in cases.items():
+        dest = organizer.organize_movie(filename, source_path="/tmp/src")
+        assert os.path.basename(os.path.dirname(dest)) == folder, filename
+
+
+def test_organize_movie_keeps_a_year_like_number_that_is_part_of_the_title(organizer):
+    # The last plausible year is the release year; earlier ones belong to
+    # the title, and a "year" in the future is never a release year.
+    cases = {
+        "Blade Runner 2049 (2017).mkv": "Blade Runner 2049 (2017)",
+        "1917 (2019).mkv": "1917 (2019)",
+        "2001.A.Space.Odyssey.1968.1080p.mkv": "2001 A Space Odyssey (1968)",
+        "The.Movie.2019.1080p.x264-GRP2020.mkv": "The Movie (2019)",
+    }
+    for filename, folder in cases.items():
+        dest = organizer.organize_movie(filename, source_path="/tmp/src")
+        assert os.path.basename(os.path.dirname(dest)) == folder, filename
+
+
+def test_organize_tv_show_folder_names_from_real_world_naming(organizer):
+    # Checked alongside the movie fix (2026-12-13). On 1.5.0, a bracket at
+    # the end was cut ("Show Name (2019) - S01E02" went to "Show Name (2019"),
+    # a [Group] tag stayed in the name when a season number followed it,
+    # "2nd Season" was season 1, and a year after the name was not written
+    # the way Plex and Jellyfin use to tell two series apart.
+    cases = [
+        ("Show Name (2019) - S01E02 - Pilot.mkv", None, "Show Name (2019)", "Season 01"),
+        ("Show Name (US) S01E01.mkv", None, "Show Name (US)", "Season 01"),
+        ("Doctor.Who.2005.S01E01.1080p.mkv", None, "Doctor Who (2005)", "Season 01"),
+        ("1x01 - Pilot.mkv", "Show Name (2010) Season 1", "Show Name (2010)", "Season 01"),
+        ("[SubsPlease] Spy x Family S2 - 05 (1080p).mkv", None, "Spy x Family", "Season 02"),
+        ("[Erai-raws] Show Name 2nd Season - 03 [1080p].mkv", None, "Show Name", "Season 02"),
+        ("[SubsPlease] Frieren - 01 (1080p) [ABCD1234].mkv", None, "Frieren", "Season 01"),
+        ("The.Office.US.S02E03.720p.WEB.x264.mkv", None, "The Office US", "Season 02"),
+        ("Show Name - 1x01 - Pilot.mkv", None, "Show Name", "Season 01"),
+        ("1883.S01E01.1080p.mkv", None, "1883", "Season 01"),
+    ]
+    for filename, torrent, show, season in cases:
+        dest = organizer.organize_tv_show(filename, "/tmp/src", torrent)
+        assert dest == os.path.join(MEDIA_DIR_TV, show, season, filename), filename
+
+
+def test_daily_show_is_tv_filed_by_air_year(organizer):
+    # A daily show has a date, not SxxEyy; on 1.5.0 its year made it a movie.
+    name = "The.Daily.Show.2024.03.15.1080p.mkv"
+    assert organizer.detect_media_type(name) == 'tv'
+    dest = organizer.organize_tv_show(name, "/tmp/src")
+    assert dest == os.path.join(MEDIA_DIR_TV, "The Daily Show", "Season 2024", name)
+
+
+@pytest.mark.parametrize("filename", [
+    "Fahrenheit.451.1966.1080p.mkv",
+    "Room.237.2012.720p.mkv",
+    "The.300.Spartans.1962.mkv",
+])
+def test_movie_with_a_three_digit_number_in_its_title_is_a_movie(organizer, filename):
+    # The 3-digit episode pattern (.359.) took these for TV on 1.5.0.
+    assert organizer.detect_media_type(filename) == 'movie'
+
+
+@pytest.mark.parametrize("filename", ["Show.Name.107.720p.mkv", "Show Name 359 [1080p].mkv"])
+def test_three_digit_episode_without_a_year_is_still_tv(organizer, filename):
+    assert organizer.detect_media_type(filename) == 'tv'

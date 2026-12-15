@@ -49,6 +49,8 @@ class TransferState(BaseModel):
     start_time: float = 0.0
     ratio: float = 0.0            # upload / download size (all-time, survives restarts)
     total_uploaded: int = 0       # cumulative bytes uploaded (all sessions)
+    stuck: Optional[int] = None   # files nobody has, while a download can't finish
+    skipped_files: List[int] = [] # file indexes it finished without
 
 
 class AddMagnetRequest(BaseModel):

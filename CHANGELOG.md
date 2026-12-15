@@ -13,6 +13,194 @@ where knowing *why* it broke matters as much as knowing that it's fixed now.
 
 ---
 
+## 2026-12-15 - Found before release: outside the Archive, and a fresh Windows install (v1.5.1)
+
+Everything above had only been tried on Internet Archive torrents, so before
+release it went through a closed test swarm (a tracker and seeders on a test
+box: a movie with dead extras, a dead movie, a TV pack with a sample, a slow
+seeder, a seeder that leaves and comes back, a Linux ISO), an upgrade from a
+real 1.5.0 install, and a fresh install of the exe on a clean Windows 11. Six
+bugs, five of them in 1.5.0 as well.
+
+**The stuck label flickered on and off.** The stuck check asked libtorrent
+which pieces the connected peers have, and some peers (fake DHT peers, seen
+on the seedbox too) claim to have pieces and never send a byte. A dead movie
+went stuck, not stuck, stuck four times in an hour. Now only peers that have
+actually sent something count as having pieces.
+
+**A release's sample was filed into the library as a movie of its own**
+(also in 1.5.0). The sample is a video file, so filing took it. Now a file
+called sample, or in a Sample folder, is never filed.
+
+**Files unticked by hand came back after a restart, once the torrent was
+filed** (also in 1.5.0). A filed torrent is restored without its resume data
+(its files have moved), and that path ticked every file again; the files
+were missing, so the torrent showed "Failed". The upgrade test from 1.5.0 hit
+it. Now the file choices are read from the saved resume data on that path
+too.
+
+**The first run on Windows opened two terminal windows and made no
+shortcuts** (also in 1.5.0). Hydra is a windowed exe, so the PowerShell and
+netsh it starts each got a visible console (on Windows 11, a Windows Terminal
+window in front of the user). And the first PowerShell a new Windows user
+runs prepares its modules and took longer than the 10 seconds allowed, so
+both shortcuts timed out without a word. Now they run hidden, one PowerShell
+makes both shortcuts with 90 seconds to finish, and its script is written so
+a name like José survives Windows PowerShell 5.1.
+
+**Windows Firewall asked twice** (also in 1.5.0). The first run kept running from Downloads,
+so the user's Allow was saved for that path, and the first start from the
+shortcut (the installed copy) counted as a new app and asked again. Now the
+first run starts the installed copy and exits, and Windows only ever sees
+one Hydra.
+
+**Opening a new version over a running one updated nothing, and didn't say
+so** (also in 1.5.0). The new exe found Hydra already running, showed the old
+window and quit. Hydra starts with Windows, so that is how most people would
+try to update. Now, if the exe opened is not the build installed, it says
+that nothing was updated and to choose Exit on the tray icon first.
+
+**Checked and fine:** updating a 1.5.0 install on Windows keeps the settings,
+the downloads and the files unticked by hand, and a Windows account called
+José can install and download. SmartScreen warns about the unsigned exe ("Unknown
+publisher", More info, Run anyway), as it always has. An Archive torrent
+opened as a .torrent finished 24 seconds after it was added, in the exe, on
+the clean install. A magnet for an Archive item with no seeders waits on
+"Fetching metadata..." in every client: the details of a torrent come from
+peers, and web seeds can't send them.
+
+## 2026-12-14 - Archive torrents finish, and stuck downloads say so (v1.5.1)
+
+**Seen on the seedbox:** 590 of 665 torrents said "Downloading" for a whole
+day, and none of them was downloading anything. They were Internet Archive
+audiobooks; 561 had no seeders at all.
+
+**They could be finished all along.** Every Archive torrent lists the Archive
+itself as a web seed, and the Archive was serving every missing byte: two
+missing pieces rebuilt from its files matched the torrent's hashes. The
+Archive redirects each file to the server it is stored on. libtorrent follows
+a web seed's redirect for that one file only, so a piece that spans several
+small files (most of an audiobook's catalogue files and short chapters) has no
+address that holds all of it, and never downloads. The sample stopped at 72%
+on the seedbox and on the desktop alike.
+
+Now, as soon as a download with web seeds starts, Hydra follows each of them
+once (one 1-byte request, through the VPN like a .torrent link, refused if the
+VPN is down and the kill switch is on, 4 downloads at a time across the
+library, a second try for a server too busy to answer) and adds the server it
+lands on as a web seed of its own. It adds every one it finds: the
+Archive keeps an item on two servers, and one of them sent one of the
+sample's files without a length, which libtorrent refuses. A torrent may now
+also use 8 web seeds at once, not libtorrent's 3: the 3 redirecting addresses
+an Archive torrent lists filled all 3, and the servers added never got a
+turn. The sample, from empty: stuck at 2%, servers found, finished in 2.5
+minutes. A local server that redirects the same way reproduces the stall in
+the tests.
+
+**On the seedbox:** 572 of the 589 finished within two hours, with nothing
+left out. The last 17 had one more Archive quirk in common: each has an OCR
+file (`_hocr.html`) that the Archive's US servers send whole, ignoring the
+range asked for, and with no length. libtorrent refuses that answer, so
+every piece touching the file failed for good, though all 17 torrents'
+missing pieces, rebuilt from those servers, matched the torrent's hashes.
+So, as a last resort for a download still stuck after its web seeds were
+followed, Hydra now fetches the missing pieces from them itself (through
+the VPN, at most 64 MB a run, once an hour) and hands each to libtorrent,
+which checks it against the torrent's hash before using it; a piece made
+of wrong bytes is never used. The last 3 of those waited longest: a web seed
+that stays connected counts as having every piece though it never delivers
+one, so nothing looked stuck and nothing rescued them. The rescue now runs
+for any download that has gained nothing for 10 minutes. The web seed errors libtorrent reports, and
+the web seeds a still-stuck torrent has left, are now logged too: that is
+how this was found.
+
+**Measured against qBittorrent and Transmission** (the same 20 Archive
+audiobooks, 10 of them ones that needed the piece fetcher, each client fresh
+on a test box, the seedbox blocked so nobody got its copy). Transmission
+follows every web seed redirect itself (through curl, 4 requests at a time
+per web seed) and had 17 finished after 10 minutes, when this Hydra still had
+none: it only followed web seeds once a download had stalled for 10 minutes.
+Following them at the start instead: 20 of 20 in 16 minutes, then, 4 at a
+time, 20 of 20 in 12 minutes, with Transmission at 18 and qBittorrent 5.3.1
+at 2 of 20 after three hours. Transmission refuses the OCR files sent without a
+length just as libtorrent does: one audiobook took it two and a half hours
+(stuck at 99.8% until the Archive let it through), and in the last run it had
+two left at 99.6% and 99.9%; Hydra's piece fetcher finished each of them
+within about 15 minutes of starting. One run in
+between used an 8 second wait for the probe: the Archive's main address was
+slower than that at the start, 18 of 20 probes timed out, and those downloads
+waited for the 10 minute rescue. The wait is back to 20 seconds, with the
+second try.
+
+**Downloads that really can't finish say so.** qBittorrent shows "Stalled"
+and leaves the rest to you (untick the files by hand).
+
+**What it does now:** a download that has gained nothing for 10 minutes is
+checked against the peers it can reach (web seeds included). If any file it
+still wants has a piece nobody has, the row says **stuck**, with the reason on
+hover. After 30 more minutes stuck it finishes without those files, but only
+when:
+- every other unfinished file is still out there (it is not just slow);
+- the files nobody has are only extras: every video, audio or book file is
+  complete (a sample doesn't count). The first version only asked for one
+  such file to be complete, and on the seedbox it finished 212 audiobooks,
+  202 of them missing chapters (one had 2 of 102). Caught within the hour on
+  the seedbox, before any release;
+- the connection was working the whole time (with the internet down every
+  torrent looks stuck, and none may lose files over it).
+
+The files left out are unticked under Files, never moved into a library (a
+half-written episode stays out of Plex), stay unticked after a restart even
+without resume data, and the row says "Finished without N files no one had".
+Also: a percentage now never rounds up to "100%" before a download is done
+(a torrent stuck at 99.5% read "100% stuck"), and a stuck download that
+completes loses the label (its last pieces can arrive in the same check that
+finds it complete, and the label stayed).
+
+**Repairing the 279 the first version finished, also a lesson:** putting them
+back meant re-ticking the left-out files in saved resume data. libtorrent
+saves a per-piece priority list too, and applies it over the file
+priorities, so after the first repair all 279 loaded as finished again within
+2 seconds. The list has to be dropped as well.
+
+## 2026-12-13 - Movie and TV folder names (v1.5.1)
+
+Found the same day as 1.5.0, while picking public-domain films for a Plex showcase: Hydra filed several of them into folders Plex can mismatch.
+
+- **"Title (1962).mp4", the most common naming of all, got the folder `Carnival of Souls (1962 (1962)`.** The title was taken as everything before a year that comes straight after a dot, space or underscore. A `(` in between meant no match, so the whole file name became the title, and the year was added again.
+- **Underscores hid the year completely.** `plan_9_from_outer_space_1957.mp4` became `plan 9 from outer space`, with no year. The year was found with `\b`, and there is no word boundary between `_` and a digit.
+
+The title and year now come from one rule: the last year that stands on its own (after a dot, space, underscore, dash or bracket, and followed by one or the end of the name), as long as it isn't in the future. Everything before it is the title. A title that holds a year-like number keeps it: `Blade Runner 2049 (2017)`, `1917 (2019)`, `2001 A Space Odyssey (1968)`. Names without a year are handled as before. Thirteen names checked by new tests, which fail on 1.5.0.
+
+**TV, checked the same day with the same kind of names:**
+
+- **A bracket at the end of a show's name was cut.** `Show Name (2019) - S01E02 - Pilot.mkv`, the naming Plex and Sonarr use, went to `Show Name (2019`, and `Show Name (US)` to `Show Name (US`. The clean-up removed every non-word character from the end of the name, `)` included. It now keeps a closing bracket.
+- **A year after a show's name is written as `(Year)`.** `Doctor.Who.2005.S01E01` went to `Doctor Who 2005`; it now goes to `Doctor Who (2005)`, the form Plex and Jellyfin use to tell it from the 1963 series.
+- **A `[Group]` tag stayed in the name when a season number followed it.** `[SubsPlease] Spy x Family S2 - 05` went to `SubsPlease] Spy x Family`. The tag is now removed before any pattern is tried. `Show Name 2nd Season - 03` is now season 2, not season 1 of "Show Name 2nd Season".
+- **Daily shows were filed as movies.** `The.Daily.Show.2024.03.15` has a date, not SxxEyy, and the year made it a movie. A date now means TV, filed under `Season 2024`, as Plex expects for daily shows.
+- **Movies with a 3-digit number in the title were filed as TV.** `Fahrenheit.451.1966`, `Room.237.2012` and `The.300.Spartans.1962` matched the pattern for 3-digit episode numbers (`Show.359.`). A release year after the number now means movie; `Show.Name.107.720p` is still TV.
+
+Twenty more names checked by new tests; the ones that cover these bugs fail on 1.5.0.
+
+Movies and shows filed by an older version keep their folders; only new downloads use the new names.
+
+**Torrents flicked to "paused" every 30 seconds, and dropped their peers.** Seen on the 665-torrent seedbox. Hydra never set libtorrent's queue limits, so its defaults applied: 3 torrents downloading and 5 seeding, the rest queued, and a queued torrent reads as paused. Hydra's monitor resumes any torrent that is paused without the user asking, so every 30 seconds (libtorrent's queue pass) up to 160 torrents were queued, losing their peer connections, then resumed a few seconds later. Watched live: 640 paused/unpaused flips in one minute, with no change in status. Hydra doesn't queue, by design, so the queue is now off (`active_downloads`, `active_seeds` and `active_limit` unlimited); total connections are still capped. A new test reproduces the queue with real libtorrent and fails on 1.5.0.
+
+**Uploads were under-counted.** Found the same day by checking the seedbox's numbers:
+
+- **Uploads while a torrent was still downloading were never recorded.** 91 downloading torrents were uploading to peers and all showed 0 uploaded; the count only started once a torrent finished.
+- **A pause and resume could take a torrent's upload back out of its total.** libtorrent's `total_upload` counts the current run only and goes back to 0 when a torrent is paused and resumed (checked on 2.0.11 and 2.1.1: 8,395,885 bytes, then 0). Hydra's total was "earlier sessions + that counter", so anything uploaded before a pause was lost, and the old queue paused torrents every 30 seconds. Ratio and the seed-ratio rule were read from the same total. Trackers were never affected: libtorrent reports to them itself.
+
+Totals now add up what was uploaded since the last reading, and a counter lower than last time counts as a reset, not a loss. Both monitors count this way, and the download monitor hands its last reading to the seeding loop so nothing is counted twice at the finish. Upload already lost on older versions can't be recovered.
+
+**The map, with a big library.**
+
+- **The map's dots jumped about once a second.** Measured with 665 torrents: the page froze for 70 to 96 ms, 9 or 10 times in 10 seconds. Once a second the transfer list is pushed to the page, and every row rewrote every cell and rebuilt its buttons, changed or not, and the browser then laid out all 665 rows, on screen or not. The map can't draw while that runs. Now a row only writes what changed, and rows out of view skip layout (`content-visibility`). Same 665 torrents after the fix: no frame over 50 ms.
+- **The map redrew every country and border 60 times a second.** They don't move, so they are now drawn once and copied onto each frame, and redrawn only when the size, zoom, pan, theme or passport changes.
+- **The map shrank to a strip as the list grew** (280 px tall with 665 torrents), because the list scrolled in a box under it and took the room. With transfers listed, the map now keeps a big fixed height (64% of the window) and the page scrolls down to the list. With nothing listed it still fills the window, and phones are unchanged.
+
+Also: **Hydra's peer_id now follows the standard Azureus style** (`-HY`, then major, minor and patch as one character each, 0-9 then A-Z and a-z, then `0-`), the format libtorrent's and Transmission's client tables read. It used to join the version's digits and keep four, so 1.4.46 was `-HY1446-`, which reads as 1.4.4.6, and 1.5.10 would have had the same id as 1.5.1. Nothing changes for 1.5.1 itself (`-HY1510-`).
+
 ## 2026-12-13 - The seeding release: 30,000 torrents, seeding time per tracker, a Seeding tab, import from qBittorrent (v1.5.0)
 
 Hydra was built for downloading. Asked to hold a seeder's library, it fell over: tested with 30,000 seeding torrents (the size of a serious private-tracker library), it took about 7 hours to restart, idled at 15% of a core, and the page froze for 2 minutes. Its seed ratio could also remove a private torrent within the hour, which private trackers count as a hit-and-run. This release fixes all of that, without making Hydra any more complicated for someone who just downloads. User guide: [docs/seeding.md](docs/seeding.md).

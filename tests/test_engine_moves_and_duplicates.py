@@ -150,6 +150,67 @@ def test_file_moved_into_the_library_is_still_served_to_peers(tmp_path, engine, 
     assert not handle.status().error
 
 
+def test_files_unticked_by_hand_stay_unticked_after_a_restart_once_filed(tmp_path, engine, library):
+    # Upgrading a test library from 1.5.0: a season whose sample had been
+    # unticked by hand, its episodes filed into the library, came back with
+    # the sample wanted again and failed as "4% of its data is missing".
+    save_path, ti, magnet = _make_folder_torrent(tmp_path, tag="u")
+    name = "UntickedThenFiled"
+    handle = _seed_in_engine(engine, name, ti, magnet, save_path)
+    nfo = next(i for i in range(ti.num_files()) if ti.files().file_path(i).endswith("info.nfo"))
+    prios = [4] * ti.num_files()
+    prios[nfo] = 0
+    handle.prioritize_files(prios)
+    engine.store.update(name, file_priorities_set=True)
+    engine._post_download(name, handle)
+    assert (library / "Movie (2020)" / VIDEO).is_file(), "setup failed: the video was not filed"
+    os.remove(os.path.join(save_path, FOLDER, "info.nfo"))   # the user's unwanted file is gone
+    engine._save_resume_data()
+    engine.ses.remove_torrent(handle)
+    time.sleep(0.3)
+    engine.store.update(name, handle=None)
+
+    engine._resume_persisted()
+    restored = engine.store.get_handle(name)
+    assert restored is not None
+    assert list(restored.file_priorities())[nfo] == 0, "the unticked file was wanted again"
+    assert _wait(restored, lambda s: s.is_finished), "a filed torrent with an unticked file should stay finished"
+
+
+def test_a_sample_is_never_filed_into_the_library(tmp_path, engine, library):
+    # On a test swarm the sample of "Night of the Living Dead (1968)" was
+    # filed next to the film as a movie of its own, "night sample".
+    save_path, ti, magnet = _make_folder_torrent(tmp_path, tag="s")
+    sample_dir = os.path.join(save_path, FOLDER, "Sample")
+    os.makedirs(sample_dir)
+    for f in ("movie.sample.mkv", "clip.mkv"):
+        with open(os.path.join(sample_dir, f), "wb") as fh:
+            fh.write(os.urandom(64 * 1024))
+    fs = lt.file_storage()
+    lt.add_files(fs, os.path.join(save_path, FOLDER))
+    t = lt.create_torrent(fs, piece_size=16 * 1024)
+    lt.set_piece_hashes(t, save_path)
+    ti = lt.torrent_info(lt.bencode(t.generate()))
+    name = "WithSample"
+    handle = _seed_in_engine(engine, name, ti, lt.make_magnet_uri(ti), save_path)
+
+    engine._post_download(name, handle)
+
+    filed = sorted(os.path.relpath(os.path.join(d, f), library) for d, _, fs_ in os.walk(library) for f in fs_)
+    assert filed == [os.path.join("Movie (2020)", VIDEO)]
+    assert os.path.isfile(os.path.join(sample_dir, "movie.sample.mkv"))
+
+
+def test_what_counts_as_a_sample():
+    assert hd._is_sample("Movie/Sample/clip.mkv")
+    assert hd._is_sample("Movie\\samples\\x.mkv")
+    assert hd._is_sample("Movie/movie-sample.mkv")
+    assert hd._is_sample("night.sample.mkv")
+    assert not hd._is_sample("Sampled.Lives.2019.mkv")
+    assert hd._is_sample("Sample.mkv")
+    assert not hd._is_sample("The Sample Room (1950)/The Sample Room (1950).mkv")
+
+
 # ---------------------------------------------------------------------------
 # Restart of a moved torrent
 # ---------------------------------------------------------------------------

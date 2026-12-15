@@ -80,8 +80,43 @@ def _load_config() -> dict:
 # work for a plain-minimized, never-hidden-to-tray window) before exiting.
 
 _MUTEX_NAME = "HydraTorrentSingleInstance"
+
+
+def _is_other_build() -> bool:
+    """True if this exe is not the build that is installed: someone opened a
+    newly downloaded Hydra while the installed one was still running."""
+    if not getattr(sys, 'frozen', False):
+        return False
+    installed = os.path.join(_INSTALL_DIR, 'HydraTorrent.exe')
+    try:
+        if os.path.normcase(os.path.abspath(sys.executable)) == os.path.normcase(os.path.abspath(installed)):
+            return False
+        import filecmp
+        return not filecmp.cmp(sys.executable, installed, shallow=False)
+    except OSError:
+        return False
+
+
+def _say_exit_first() -> None:
+    """Opening a new version over a running one can't update it (its exe is in
+    use). It used to just show the old window, so people thought they had
+    updated. Hydra starts with Windows, so that was the usual case."""
+    ctypes.windll.user32.MessageBoxW(
+        None,
+        "Another version of Hydra is already running, so nothing was updated.\n\n"
+        "To switch to this one, right-click the Hydra icon by the clock, "
+        "choose Exit, then open this file again.\n\n"
+        "Your downloads and settings are kept.",
+        "Hydra Torrent",
+        0x40 | 0x10000 | 0x40000,  # information icon, to the front, on top
+    )
+
+
 _mutex_handle = ctypes.windll.kernel32.CreateMutexW(None, False, _MUTEX_NAME)
 if ctypes.windll.kernel32.GetLastError() == 183:  # ERROR_ALREADY_EXISTS
+    if _is_other_build():
+        _say_exit_first()
+        sys.exit(0)
     try:
         import urllib.request
         _cfg = _load_config()
@@ -205,7 +240,6 @@ def _self_install() -> None:
     """Copy exe + assets to %LOCALAPPDATA%\\HydraTorrent, create shortcuts
     and firewall rules. Runs silently on first launch."""
     import shutil
-    import subprocess
 
     os.makedirs(_INSTALL_DIR, exist_ok=True)
 
@@ -232,22 +266,21 @@ def _self_install() -> None:
                 "search_mode": "jackett",
             }, f, indent=2)
 
-    # Create desktop shortcut
+    # Desktop and Start Menu shortcuts
     icon_path = os.path.join(_INSTALL_DIR, 'image8.ico')
-    _create_shortcut(
-        os.path.join(os.path.expanduser('~'), 'Desktop', 'Hydra Torrent.lnk'),
-        exe_dst, _INSTALL_DIR, icon_path,
-    )
-
-    # Create Start Menu shortcut
+    links = [os.path.join(os.path.expanduser('~'), 'Desktop', 'Hydra Torrent.lnk')]
     start_menu = os.path.join(os.environ.get('APPDATA', ''), 'Microsoft', 'Windows', 'Start Menu', 'Programs')
     if os.path.isdir(start_menu):
-        _create_shortcut(
-            os.path.join(start_menu, 'Hydra Torrent.lnk'),
-            exe_dst, _INSTALL_DIR, icon_path,
-        )
+        links.append(os.path.join(start_menu, 'Hydra Torrent.lnk'))
+    _create_shortcuts(links, exe_dst, _INSTALL_DIR, icon_path)
 
-    # Add firewall rules (best-effort, requires admin - silently skip if not admin)
+    # Firewall rules need admin. Without it netsh can only fail, and Windows
+    # asks the user about the firewall itself the first time Hydra listens.
+    try:
+        if not ctypes.windll.shell32.IsUserAnAdmin():
+            return
+    except Exception:
+        return
     try:
         # libtorrent listens on config.PEER_PORT (6001) for both peer TCP and DHT
         # UDP. Older builds opened 6002 and 6881, which nothing listens on, so
@@ -257,44 +290,115 @@ def _self_install() -> None:
         # config.PEER_PORT by tests/test_firewall_port.py.
         peer_port = '6001'
         for stale in ('Hydra Torrent', 'Hydra Torrent DHT'):
-            subprocess.run(
+            _run_hidden(
                 ['netsh', 'advfirewall', 'firewall', 'delete', 'rule', f'name={stale}'],
-                capture_output=True, timeout=5,
+                timeout=10,
             )
         for proto in ('TCP', 'UDP'):
-            subprocess.run(
+            _run_hidden(
                 ['netsh', 'advfirewall', 'firewall', 'add', 'rule',
                  'name=Hydra Torrent', 'dir=in', 'action=allow',
                  f'protocol={proto}', f'localport={peer_port}', 'profile=any',
                  'description=Hydra Torrent BitTorrent client'],
-                capture_output=True, timeout=5,
+                timeout=10,
             )
     except Exception:
-        pass  # not admin - firewall rules skipped, user will get the Windows prompt instead
+        pass  # best effort: Windows asks the user about the firewall instead
 
 
-def _create_shortcut(lnk_path: str, target: str, workdir: str, icon: str) -> None:
-    """Create a Windows .lnk shortcut using a temporary PowerShell script."""
+def _relaunch_installed() -> bool:
+    """Start the installed copy and let this one (in Downloads) exit.
+
+    Windows Firewall remembers the user's Allow for one exe path. If the copy
+    in Downloads keeps running, the question is about that path, and every
+    later start from the shortcut (the installed path) asks it all over again:
+    seen on a fresh Windows 11 install. Running the installed copy from the
+    first start means Windows only ever asks about one Hydra.
+
+    Returns False, and this copy carries on as before, if the start fails."""
     import subprocess
-    import tempfile
+    installed = os.path.join(_INSTALL_DIR, 'HydraTorrent.exe')
+    if not os.path.isfile(installed):
+        return False
+    # The new copy must not find this one's single-instance mutex, or it
+    # would hand over to us and exit.
+    global _mutex_handle
     try:
-        ps_file = os.path.join(tempfile.gettempdir(), 'hydra_shortcut.ps1')
-        with open(ps_file, 'w', encoding='utf-8') as f:
-            f.write(
-                f'$ws = New-Object -ComObject WScript.Shell\n'
-                f'$s = $ws.CreateShortcut("{lnk_path}")\n'
-                f'$s.TargetPath = "{target}"\n'
-                f'$s.WorkingDirectory = "{workdir}"\n'
-                f'$s.IconLocation = "{icon}"\n'
-                f'$s.Save()\n'
-            )
-        subprocess.run(
-            ['powershell', '-ExecutionPolicy', 'Bypass', '-File', ps_file],
-            capture_output=True, timeout=10,
-        )
-        os.remove(ps_file)
+        ctypes.windll.kernel32.CloseHandle(_mutex_handle)
     except Exception:
         pass
+    # PyInstaller: a frozen app starting another copy of itself must reset
+    # its environment, or the child reuses this copy's unpack folder, which
+    # is deleted when this copy exits.
+    env = dict(os.environ, PYINSTALLER_RESET_ENVIRONMENT='1')
+    try:
+        subprocess.Popen(
+            [installed], cwd=_INSTALL_DIR, env=env, close_fds=True,
+            creationflags=getattr(subprocess, 'DETACHED_PROCESS', 0)
+                          | getattr(subprocess, 'CREATE_NEW_PROCESS_GROUP', 0),
+        )
+        return True
+    except Exception:
+        try:
+            _mutex_handle = ctypes.windll.kernel32.CreateMutexW(None, False, _MUTEX_NAME)
+        except Exception:
+            pass
+        return False
+
+
+def _run_hidden(cmd: list, timeout: float):
+    """Run a console program without a console window.
+
+    Hydra is a windowed exe, so a console program it starts gets a new console,
+    and on Windows 11 that opens a Windows Terminal window in front of the user
+    (seen on a fresh install: two terminal windows popped up during the first
+    run). CREATE_NO_WINDOW stops that, as vpn_guard already does for wg."""
+    import subprocess
+    return subprocess.run(cmd, capture_output=True, timeout=timeout,
+                          creationflags=getattr(subprocess, 'CREATE_NO_WINDOW', 0))
+
+
+def _ps_quote(s: str) -> str:
+    """A PowerShell single-quoted string: nothing inside is expanded, so a
+    path with $ or a backtick in it stays as it is."""
+    return "'" + s.replace("'", "''") + "'"
+
+
+def _create_shortcuts(lnk_paths: list, target: str, workdir: str, icon: str) -> None:
+    """Create Windows .lnk shortcuts with one temporary PowerShell script.
+
+    One PowerShell for all of them: the first PowerShell a new Windows user
+    ever runs prepares its modules and can take well over 10 seconds, which
+    used to time out and leave a fresh install with no shortcuts at all. The
+    script is written with a BOM because Windows PowerShell 5.1 reads a file
+    without one in the old code page, which mangles a name like José."""
+    import tempfile
+    if not lnk_paths:
+        return
+    ps_file = os.path.join(tempfile.gettempdir(), 'hydra_shortcut.ps1')
+    try:
+        lines = ['$ws = New-Object -ComObject WScript.Shell']
+        for lnk in lnk_paths:
+            lines += [
+                f'$s = $ws.CreateShortcut({_ps_quote(lnk)})',
+                f'$s.TargetPath = {_ps_quote(target)}',
+                f'$s.WorkingDirectory = {_ps_quote(workdir)}',
+                f'$s.IconLocation = {_ps_quote(icon)}',
+                '$s.Save()',
+            ]
+        with open(ps_file, 'w', encoding='utf-8-sig') as f:
+            f.write('\n'.join(lines) + '\n')
+        _run_hidden(
+            ['powershell', '-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-File', ps_file],
+            timeout=90,
+        )
+    except Exception:
+        pass
+    finally:
+        try:
+            os.remove(ps_file)
+        except OSError:
+            pass
 
 
 # ---------------------------------------------------------------------------
@@ -397,6 +501,8 @@ def main():
     # 0. First-run self-install / update-in-place if a newer exe was just run
     if getattr(sys, 'frozen', False) and _needs_install():
         _self_install()
+        if _relaunch_installed():
+            sys.exit(0)
 
     # 1. Load config
     cfg = _load_config()
