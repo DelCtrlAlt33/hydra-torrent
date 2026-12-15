@@ -61,4 +61,4 @@ python verify.py WORKDIR
 ```
 
 To use exactly the same torrents, take the item names from `raw/picked.json`. Each also has the .torrent's SHA256.
-`raw/hydra.log` has the requests from the script that recorded progress taken out; nothing else was changed.
+`raw/hydra_race.log` has the requests from the script that recorded progress taken out; nothing else was changed.

@@ -1,0 +1,215 @@
+2026-12-15 07:37:17,998 - INFO - New daemon API key generated and saved to hydra_config.json
+2026-12-15 07:37:18,185 - INFO - No TLS certificates found - generating self-signed cert …
+2026-12-15 07:37:18,383 - INFO - Self-signed certificate written to /data/certs
+INFO:     Started server process [1]
+INFO:     Waiting for application startup.
+2026-12-15 07:37:18,598 - INFO - Hydra Daemon starting - API key loaded (see hydra_config.json, not logged here)
+2026-12-15 07:37:18,598 - INFO - No VPN detected at startup - kill switch off, binding to 0.0.0.0
+INFO:     Application startup complete.
+INFO:     Uvicorn running on https://0.0.0.0:8765 (Press CTRL+C to quit)
+2026-12-15 07:37:18,621 - INFO - VPNGuard started - initial: disconnected (30s fallback poll)
+2026-12-15 07:37:18,622 - INFO - TorrentEngine ready on 0.0.0.0:6001
+Hydra Daemon v1.5.1
+Listening on:  https://0.0.0.0:8765
+API key:       (see /data/hydra_config.json)
+SSL cert:      /data/certs/fullchain.pem
+
+2026-12-15 07:37:48,848 - INFO - Torrent file → 'epistlesofpeter_ylt_2012_librivox' (63,793,430 bytes)
+2026-12-15 07:37:48,853 - INFO - Torrent file added via API: 'epistlesofpeter_ylt_2012_librivox'
+2026-12-15 07:37:48,881 - INFO - Torrent file → 'valley_and_mesa_2301_librivox' (27,195,103 bytes)
+2026-12-15 07:37:48,882 - INFO - Torrent file added via API: 'valley_and_mesa_2301_librivox'
+2026-12-15 07:37:48,911 - INFO - Torrent file → 'odetoneptune_2406.poem_librivox' (55,113,318 bytes)
+2026-12-15 07:37:48,912 - INFO - Torrent file added via API: 'odetoneptune_2406.poem_librivox'
+2026-12-15 07:37:48,940 - INFO - Torrent file → 'work_without_hope_librivox' (35,988,557 bytes)
+2026-12-15 07:37:48,942 - INFO - Torrent file added via API: 'work_without_hope_librivox'
+2026-12-15 07:37:48,964 - INFO - Torrent file → 'schwarzerevier_1809_librivox' (63,651,149 bytes)
+2026-12-15 07:37:48,965 - INFO - Torrent file added via API: 'schwarzerevier_1809_librivox'
+2026-12-15 07:37:48,984 - INFO - Torrent file → 'figs_from_thistles_klh_librivox' (58,736,402 bytes)
+2026-12-15 07:37:48,986 - INFO - Torrent file added via API: 'figs_from_thistles_klh_librivox'
+2026-12-15 07:37:49,010 - INFO - Torrent file → 'meetinginsummer_2508.poem_librivox' (78,743,305 bytes)
+2026-12-15 07:37:49,012 - INFO - Torrent file added via API: 'meetinginsummer_2508.poem_librivox'
+2026-12-15 07:37:49,033 - INFO - Torrent file → 'californiaatchristmastide_2312_librivox' (46,552,818 bytes)
+2026-12-15 07:37:49,035 - INFO - Torrent file added via API: 'californiaatchristmastide_2312_librivox'
+2026-12-15 07:37:49,053 - INFO - Torrent file → 'over_every_hill_1805.poem_librivox' (33,588,454 bytes)
+2026-12-15 07:37:49,055 - INFO - Torrent file added via API: 'over_every_hill_1805.poem_librivox'
+2026-12-15 07:37:49,074 - INFO - Torrent file → 'before_edgehill_fight_1904.poem_librivox' (79,503,888 bytes)
+2026-12-15 07:37:49,076 - INFO - Torrent file added via API: 'before_edgehill_fight_1904.poem_librivox'
+2026-12-15 07:37:49,087 - INFO - Torrent file → 'musicon_christmas_morning_0912_librivox' (77,185,865 bytes)
+2026-12-15 07:37:49,089 - INFO - Torrent file added via API: 'musicon_christmas_morning_0912_librivox'
+2026-12-15 07:37:49,098 - INFO - Torrent file → 'drive_the_cold_winter_away_2012.poem_librivox' (111,778,016 bytes)
+2026-12-15 07:37:49,103 - INFO - Torrent file added via API: 'drive_the_cold_winter_away_2012.poem_librivox'
+2026-12-15 07:37:49,115 - INFO - Torrent file → 'the_book_of_nahum_asv_ss_librivox' (25,143,076 bytes)
+2026-12-15 07:37:49,116 - INFO - Torrent file added via API: 'the_book_of_nahum_asv_ss_librivox'
+2026-12-15 07:37:49,128 - INFO - Torrent file → 'unanswered_2209.poem_librivox' (88,413,808 bytes)
+2026-12-15 07:37:49,129 - INFO - Torrent file added via API: 'unanswered_2209.poem_librivox'
+2026-12-15 07:37:49,144 - INFO - Torrent file → '0381_Stanford_Documents_of_World_War_II_and_Red_Revolution_Revealed_13_02_19_06' (23,979,416 bytes)
+2026-12-15 07:37:49,145 - INFO - Torrent file added via API: '0381_Stanford_Documents_of_World_War_II_and_Red_Revolution_Revealed_13_02_19_06'
+2026-12-15 07:37:49,175 - INFO - Torrent file → '2349A_Untitled_Californias_Asparagus_Industry_01_00_44_24' (32,692,280 bytes)
+2026-12-15 07:37:49,176 - INFO - Torrent file added via API: '2349A_Untitled_Californias_Asparagus_Industry_01_00_44_24'
+2026-12-15 07:37:49,186 - INFO - Torrent file → '0804_Gould_can_1028_Lawn_Dancing_09_13_29_00' (96,682,566 bytes)
+2026-12-15 07:37:49,187 - INFO - Torrent file added via API: '0804_Gould_can_1028_Lawn_Dancing_09_13_29_00'
+2026-12-15 07:37:49,199 - INFO - Torrent file → '0968_Queerosities_Monkey_Auto_Race_18_44_16_24' (30,163,898 bytes)
+2026-12-15 07:37:49,201 - INFO - Torrent file added via API: '0968_Queerosities_Monkey_Auto_Race_18_44_16_24'
+2026-12-15 07:37:49,210 - INFO - Torrent file → '2148_Gould_can_5127_8' (52,589,715 bytes)
+2026-12-15 07:37:49,213 - INFO - Torrent file added via API: '2148_Gould_can_5127_8'
+2026-12-15 07:37:49,221 - INFO - Torrent file → 'rpnewsoftoday00131' (27,508,920 bytes)
+2026-12-15 07:37:49,222 - INFO - Torrent file added via API: 'rpnewsoftoday00131'
+2026-12-15 07:37:49,236 - INFO - Torrent file → 'newport_2' (69,669,681 bytes)
+2026-12-15 07:37:49,239 - INFO - Torrent file added via API: 'newport_2'
+2026-12-15 07:37:49,249 - INFO - Torrent file → '0968_Queerosities_A_Negro_Baptism_18_35_08_25' (53,514,773 bytes)
+2026-12-15 07:37:49,250 - INFO - Torrent file added via API: '0968_Queerosities_A_Negro_Baptism_18_35_08_25'
+2026-12-15 07:37:49,269 - INFO - Torrent file → '0206_Gould_can_5483_3_Kinograms_Newsreel_01_46_44_18' (45,706,414 bytes)
+2026-12-15 07:37:49,270 - INFO - Torrent file added via API: '0206_Gould_can_5483_3_Kinograms_Newsreel_01_46_44_18'
+2026-12-15 07:37:49,280 - INFO - Torrent file → '6213_Television_Public_Service_Announcements_and_Program_Promos_01_21_48_20' (38,365,978 bytes)
+2026-12-15 07:37:49,283 - INFO - Torrent file added via API: '6213_Television_Public_Service_Announcements_and_Program_Promos_01_21_48_20'
+2026-12-15 07:37:51,639 - INFO - Web seed http://dn601700.us.archive.org failed: 404 Not Found
+2026-12-15 07:37:52,640 - INFO - Web seed http://dn601306.us.archive.org failed: 404 Not Found
+2026-12-15 07:37:52,643 - INFO - Web seed http://dn601307.us.archive.org failed: 404 Not Found
+2026-12-15 07:37:52,731 - INFO - 'epistlesofpeter_ylt_2012_librivox': web seed http://ia600505.us.archive.org/25/items/ redirects each file, so downloading from http://dn601306.us.archive.org/0/items/ directly
+2026-12-15 07:37:52,742 - INFO - 'valley_and_mesa_2301_librivox': web seed http://ia600802.us.archive.org/24/items/ redirects each file, so downloading from http://dn601306.us.archive.org/0/items/ directly
+2026-12-15 07:37:54,145 - INFO - Web seed http://dn801201.us.archive.org failed: 404 Not Found
+2026-12-15 07:37:54,146 - INFO - Web seed https://dn721909.ca.archive.org failed: 404 Not Found
+2026-12-15 07:37:54,146 - INFO - Web seed http://dn601708.us.archive.org failed: 404 Not Found
+2026-12-15 07:37:54,647 - INFO - Web seed http://dn801206.us.archive.org failed: 404 Not Found
+2026-12-15 07:37:55,148 - INFO - Web seed http://dn800300.us.archive.org failed: 464 
+2026-12-15 07:37:55,148 - INFO - Web seed http://dn600203.us.archive.org failed: 404 Not Found
+2026-12-15 07:37:55,148 - INFO - Web seed http://dn800309.us.archive.org failed: 404 Not Found
+2026-12-15 07:37:56,149 - INFO - Web seed https://dn721804.ca.archive.org failed: 500 Internal Server Error
+2026-12-15 07:37:57,150 - INFO - Web seed https://dn710004.ca.archive.org failed: 404 Not Found
+2026-12-15 07:37:57,650 - INFO - Web seed http://dn801302.us.archive.org failed: 404 Not Found
+2026-12-15 07:38:03,629 - INFO - Passport: first peer from United States (US)
+2026-12-15 07:38:03,630 - INFO - Passport: first peer from Canada (CA)
+2026-12-15 07:38:13,474 - INFO - 'valley_and_mesa_2301_librivox': web seed https://archive.org/download/ redirects each file, so downloading from https://dn710109.ca.archive.org/0/items/ directly
+2026-12-15 07:38:22,128 - INFO - Download complete: 'epistlesofpeter_ylt_2012_librivox'
+2026-12-15 07:38:24,062 - INFO - Web seed https://dn790002.ca.archive.org failed: 404 Not Found
+2026-12-15 07:38:26,061 - INFO - Download complete: 'valley_and_mesa_2301_librivox'
+2026-12-15 07:38:29,344 - INFO - 'epistlesofpeter_ylt_2012_librivox': web seed https://archive.org/download/ redirects each file, so downloading from https://dn721804.ca.archive.org/0/items/ directly
+2026-12-15 07:38:45,853 - INFO - Web seed https://dn721903.ca.archive.org failed: 404 Not Found
+2026-12-15 07:38:50,437 - INFO - 'odetoneptune_2406.poem_librivox': web seed https://archive.org/download/ redirects each file, so downloading from https://dn710004.ca.archive.org/0/items/ directly
+2026-12-15 07:38:50,633 - INFO - 'work_without_hope_librivox': web seed https://archive.org/download/ redirects each file, so downloading from https://dn710906.ca.archive.org/0/items/ directly
+2026-12-15 07:38:59,052 - INFO - Passport: first peer from Russia (RU)
+2026-12-15 07:39:06,725 - INFO - Web seed https://dn710906.ca.archive.org failed: 404 Not Found
+2026-12-15 07:39:07,841 - INFO - Web seed https://dn790000.ca.archive.org failed: 404 Not Found
+2026-12-15 07:39:10,514 - INFO - 'odetoneptune_2406.poem_librivox': web seed http://ia802906.us.archive.org/11/items/ could not be checked: HTTPConnectionPool(host='ia802906.us.archive.org', port=80): Max retries exceeded with url: /11/items/odetoneptune_2406.poem_librivox/OdetoNeptune_librivox.m4b (Caused by ConnectTimeoutError(<HTTPConnection(host='ia802906.us.archive.org', port=80) at 0x7f561a3c7d10>, 'Connection to ia802906.us.archive.org timed out. (connect timeout=20)'))
+2026-12-15 07:39:10,665 - INFO - 'work_without_hope_librivox': web seed http://ia601302.us.archive.org/8/items/ could not be checked: HTTPConnectionPool(host='ia601302.us.archive.org', port=80): Max retries exceeded with url: /8/items/work_without_hope_librivox/WorkWithoutHope_librivox.m4b (Caused by ConnectTimeoutError(<HTTPConnection(host='ia601302.us.archive.org', port=80) at 0x7f561a3c7920>, 'Connection to ia601302.us.archive.org timed out. (connect timeout=20)'))
+2026-12-15 07:39:14,496 - INFO - 'schwarzerevier_1809_librivox': web seed https://archive.org/download/ redirects each file, so downloading from https://dn710702.ca.archive.org/0/items/ directly
+2026-12-15 07:39:15,826 - INFO - Download complete: 'odetoneptune_2406.poem_librivox'
+2026-12-15 07:39:20,456 - INFO - 'figs_from_thistles_klh_librivox': web seed https://archive.org/download/ redirects each file, so downloading from https://dn711100.ca.archive.org/0/items/ directly
+2026-12-15 07:39:21,827 - INFO - Download complete: 'work_without_hope_librivox'
+2026-12-15 07:39:31,545 - INFO - 'odetoneptune_2406.poem_librivox': web seed http://ia902906.us.archive.org/11/items/ could not be checked: HTTPConnectionPool(host='ia902906.us.archive.org', port=80): Max retries exceeded with url: /11/items/odetoneptune_2406.poem_librivox/OdetoNeptune_librivox.m4b (Caused by ConnectTimeoutError(<HTTPConnection(host='ia902906.us.archive.org', port=80) at 0x7f561a3ea750>, 'Connection to ia902906.us.archive.org timed out. (connect timeout=20)'))
+2026-12-15 07:39:31,697 - INFO - 'work_without_hope_librivox': web seed http://ia801302.us.archive.org/8/items/ could not be checked: HTTPConnectionPool(host='ia801302.us.archive.org', port=80): Max retries exceeded with url: /8/items/work_without_hope_librivox/WorkWithoutHope_librivox.m4b (Caused by ConnectTimeoutError(<HTTPConnection(host='ia801302.us.archive.org', port=80) at 0x7f561a3e92b0>, 'Connection to ia801302.us.archive.org timed out. (connect timeout=20)'))
+2026-12-15 07:39:34,529 - INFO - 'schwarzerevier_1809_librivox': web seed http://ia802904.us.archive.org/1/items/ could not be checked: HTTPConnectionPool(host='ia802904.us.archive.org', port=80): Max retries exceeded with url: /1/items/schwarzerevier_1809_librivox/__ia_thumb.jpg (Caused by ConnectTimeoutError(<HTTPConnection(host='ia802904.us.archive.org', port=80) at 0x7f561a3d39e0>, 'Connection to ia802904.us.archive.org timed out. (connect timeout=20)'))
+2026-12-15 07:39:34,870 - INFO - Web seed https://dn710704.ca.archive.org failed: 404 Not Found
+2026-12-15 07:39:40,490 - INFO - 'figs_from_thistles_klh_librivox': web seed http://ia601300.us.archive.org/6/items/ could not be checked: HTTPConnectionPool(host='ia601300.us.archive.org', port=80): Max retries exceeded with url: /6/items/figs_from_thistles_klh_librivox/Few_Figs_Thistles_1109.jpg (Caused by ConnectTimeoutError(<HTTPConnection(host='ia601300.us.archive.org', port=80) at 0x7f561a3c86e0>, 'Connection to ia601300.us.archive.org timed out. (connect timeout=20)'))
+2026-12-15 07:39:43,832 - INFO - Download complete: 'schwarzerevier_1809_librivox'
+2026-12-15 07:39:55,561 - INFO - 'schwarzerevier_1809_librivox': web seed http://ia902904.us.archive.org/1/items/ could not be checked: HTTPConnectionPool(host='ia902904.us.archive.org', port=80): Max retries exceeded with url: /1/items/schwarzerevier_1809_librivox/__ia_thumb.jpg (Caused by ConnectTimeoutError(<HTTPConnection(host='ia902904.us.archive.org', port=80) at 0x7f561a3e0d40>, 'Connection to ia902904.us.archive.org timed out. (connect timeout=20)'))
+2026-12-15 07:39:57,834 - INFO - Download complete: 'figs_from_thistles_klh_librivox'
+2026-12-15 07:39:58,422 - INFO - 'over_every_hill_1805.poem_librivox': web seed http://ia601608.us.archive.org/1/items/ redirects each file, so downloading from http://dn601307.us.archive.org/0/items/ directly
+2026-12-15 07:40:01,520 - INFO - 'figs_from_thistles_klh_librivox': web seed http://ia801300.us.archive.org/6/items/ could not be checked: HTTPConnectionPool(host='ia801300.us.archive.org', port=80): Max retries exceeded with url: /6/items/figs_from_thistles_klh_librivox/Few_Figs_Thistles_1109.jpg (Caused by ConnectTimeoutError(<HTTPConnection(host='ia801300.us.archive.org', port=80) at 0x7f561a3d5040>, 'Connection to ia801300.us.archive.org timed out. (connect timeout=20)'))
+2026-12-15 07:40:04,368 - INFO - 'before_edgehill_fight_1904.poem_librivox': web seed http://ia601507.us.archive.org/17/items/ redirects each file, so downloading from http://dn601700.us.archive.org/0/items/ directly
+2026-12-15 07:40:09,837 - INFO - Download complete: 'over_every_hill_1805.poem_librivox'
+2026-12-15 07:40:09,838 - INFO - Download complete: 'before_edgehill_fight_1904.poem_librivox'
+2026-12-15 07:40:09,929 - INFO - 'over_every_hill_1805.poem_librivox': web seed https://archive.org/download/ redirects each file, so downloading from https://dn711107.ca.archive.org/0/items/ directly
+2026-12-15 07:40:15,532 - INFO - 'before_edgehill_fight_1904.poem_librivox': web seed https://archive.org/download/ redirects each file, so downloading from https://dn710906.ca.archive.org/0/items/ directly
+2026-12-15 07:40:17,421 - INFO - 'drive_the_cold_winter_away_2012.poem_librivox': web seed http://ia601806.us.archive.org/19/items/ redirects each file, so downloading from http://dn601708.us.archive.org/0/items/ directly
+2026-12-15 07:40:23,849 - INFO - Download complete: 'drive_the_cold_winter_away_2012.poem_librivox'
+2026-12-15 07:40:24,498 - INFO - 'meetinginsummer_2508.poem_librivox': web seed https://archive.org/download/ redirects each file, so downloading from https://dn721903.ca.archive.org/0/items/ directly
+2026-12-15 07:40:24,997 - INFO - 'californiaatchristmastide_2312_librivox': web seed https://archive.org/download/ redirects each file, so downloading from https://dn710004.ca.archive.org/0/items/ directly
+2026-12-15 07:40:29,209 - INFO - 'drive_the_cold_winter_away_2012.poem_librivox': web seed https://archive.org/download/ redirects each file, so downloading from https://dn721909.ca.archive.org/0/items/ directly
+2026-12-15 07:40:38,376 - INFO - Download complete: 'californiaatchristmastide_2312_librivox'
+2026-12-15 07:40:44,531 - INFO - 'meetinginsummer_2508.poem_librivox': web seed http://ia600304.us.archive.org/11/items/ could not be checked: HTTPConnectionPool(host='ia600304.us.archive.org', port=80): Max retries exceeded with url: /11/items/meetinginsummer_2508.poem_librivox/MeetingInSummer_LibriVox.m4b (Caused by ConnectTimeoutError(<HTTPConnection(host='ia600304.us.archive.org', port=80) at 0x7f561a20cfb0>, 'Connection to ia600304.us.archive.org timed out. (connect timeout=20)'))
+2026-12-15 07:40:45,028 - INFO - 'californiaatchristmastide_2312_librivox': web seed http://ia601209.us.archive.org/23/items/ could not be checked: HTTPConnectionPool(host='ia601209.us.archive.org', port=80): Max retries exceeded with url: /23/items/californiaatchristmastide_2312_librivox/CaliforniaChristmasTide_librivox.m4b (Caused by ConnectTimeoutError(<HTTPConnection(host='ia601209.us.archive.org', port=80) at 0x7f561a20e9f0>, 'Connection to ia601209.us.archive.org timed out. (connect timeout=20)'))
+2026-12-15 07:40:59,856 - INFO - 'musicon_christmas_morning_0912_librivox': web seed https://archive.org/download/ redirects each file, so downloading from https://dn710704.ca.archive.org/0/items/ directly
+2026-12-15 07:41:05,563 - INFO - 'meetinginsummer_2508.poem_librivox': web seed http://ia800304.us.archive.org/11/items/ could not be checked: HTTPConnectionPool(host='ia800304.us.archive.org', port=80): Max retries exceeded with url: /11/items/meetinginsummer_2508.poem_librivox/MeetingInSummer_LibriVox.m4b (Caused by ConnectTimeoutError(<HTTPConnection(host='ia800304.us.archive.org', port=80) at 0x7f561a3c74d0>, 'Connection to ia800304.us.archive.org timed out. (connect timeout=20)'))
+2026-12-15 07:41:06,057 - INFO - 'californiaatchristmastide_2312_librivox': web seed http://ia801209.us.archive.org/23/items/ could not be checked: HTTPConnectionPool(host='ia801209.us.archive.org', port=80): Max retries exceeded with url: /23/items/californiaatchristmastide_2312_librivox/CaliforniaChristmasTide_librivox.m4b (Caused by ConnectTimeoutError(<HTTPConnection(host='ia801209.us.archive.org', port=80) at 0x7f561a3e5a60>, 'Connection to ia801209.us.archive.org timed out. (connect timeout=20)'))
+2026-12-15 07:41:08,417 - INFO - 'unanswered_2209.poem_librivox': web seed http://ia601404.us.archive.org/8/items/ redirects each file, so downloading from http://dn801302.us.archive.org/0/items/ directly
+2026-12-15 07:41:16,382 - INFO - Download complete: 'unanswered_2209.poem_librivox'
+2026-12-15 07:41:18,107 - INFO - 'unanswered_2209.poem_librivox': web seed https://archive.org/download/ redirects each file, so downloading from https://dn721601.ca.archive.org/0/items/ directly
+2026-12-15 07:41:19,703 - INFO - 'the_book_of_nahum_asv_ss_librivox': web seed https://archive.org/download/ redirects each file, so downloading from https://dn710606.ca.archive.org/0/items/ directly
+2026-12-15 07:41:19,878 - INFO - 'musicon_christmas_morning_0912_librivox': web seed http://ia601303.us.archive.org/26/items/ could not be checked: HTTPConnectionPool(host='ia601303.us.archive.org', port=80): Max retries exceeded with url: /26/items/musicon_christmas_morning_0912_librivox/MusicOnChristmasMorning_librivox.m4b (Caused by ConnectTimeoutError(<HTTPConnection(host='ia601303.us.archive.org', port=80) at 0x7f561a3d4860>, 'Connection to ia601303.us.archive.org timed out. (connect timeout=20)'))
+2026-12-15 07:41:20,008 - INFO - '2349A_Untitled_Californias_Asparagus_Industry_01_00_44_24': web seed http://ia600702.us.archive.org/31/items/ redirects each file, so downloading from http://dn800300.us.archive.org/0/items/ directly
+2026-12-15 07:41:22,386 - INFO - Download complete: '2349A_Untitled_Californias_Asparagus_Industry_01_00_44_24'
+2026-12-15 07:41:22,393 - WARNING - Could not categorize '2349A_Untitled_Californias_Asparagus_Industry_01_00_44_24.m4v', defaulting to movie
+2026-12-15 07:41:22,394 - INFO - Skipping 2349A_Untitled_Californias_Asparagus_Industry_01_00_44_24.m4v: Library path not configured
+2026-12-15 07:41:22,395 - WARNING - Could not categorize '2349A_Untitled_Californias_Asparagus_Industry_01_00_44_24.mp4', defaulting to movie
+2026-12-15 07:41:22,396 - INFO - Skipping 2349A_Untitled_Californias_Asparagus_Industry_01_00_44_24.mp4: Library path not configured
+2026-12-15 07:41:23,857 - INFO - Download complete: 'the_book_of_nahum_asv_ss_librivox'
+2026-12-15 07:41:23,861 - INFO - Download complete: 'musicon_christmas_morning_0912_librivox'
+2026-12-15 07:41:30,468 - INFO - '2349A_Untitled_Californias_Asparagus_Industry_01_00_44_24': web seed https://archive.org/download/ redirects each file, so downloading from https://dn800300.us.archive.org/0/items/ directly
+2026-12-15 07:41:39,736 - INFO - 'the_book_of_nahum_asv_ss_librivox': web seed http://ia601309.us.archive.org/24/items/ could not be checked: HTTPConnectionPool(host='ia601309.us.archive.org', port=80): Max retries exceeded with url: /24/items/the_book_of_nahum_asv_ss_librivox/ASVNahum_librivox.m4b (Caused by ConnectTimeoutError(<HTTPConnection(host='ia601309.us.archive.org', port=80) at 0x7f561a3eacc0>, 'Connection to ia601309.us.archive.org timed out. (connect timeout=20)'))
+2026-12-15 07:41:40,911 - INFO - 'musicon_christmas_morning_0912_librivox': web seed http://ia801303.us.archive.org/26/items/ could not be checked: HTTPConnectionPool(host='ia801303.us.archive.org', port=80): Max retries exceeded with url: /26/items/musicon_christmas_morning_0912_librivox/MusicOnChristmasMorning_librivox.m4b (Caused by ConnectTimeoutError(<HTTPConnection(host='ia801303.us.archive.org', port=80) at 0x7f561a2021e0>, 'Connection to ia801303.us.archive.org timed out. (connect timeout=20)'))
+2026-12-15 07:41:43,828 - INFO - '0968_Queerosities_Monkey_Auto_Race_18_44_16_24': web seed http://ia600403.us.archive.org/17/items/ redirects each file, so downloading from http://dn800309.us.archive.org/0/items/ directly
+2026-12-15 07:41:45,862 - INFO - Download complete: '0968_Queerosities_Monkey_Auto_Race_18_44_16_24'
+2026-12-15 07:41:45,866 - WARNING - Could not categorize '0968_Queerosities_Monkey_Auto_Race_18_44_16_24.m4v', defaulting to movie
+2026-12-15 07:41:45,866 - INFO - Skipping 0968_Queerosities_Monkey_Auto_Race_18_44_16_24.m4v: Library path not configured
+2026-12-15 07:41:45,884 - WARNING - Could not categorize '0968_Queerosities_Monkey_Auto_Race_18_44_16_24.mp4', defaulting to movie
+2026-12-15 07:41:45,885 - INFO - Skipping 0968_Queerosities_Monkey_Auto_Race_18_44_16_24.mp4: Library path not configured
+2026-12-15 07:41:51,867 - INFO - Download complete: 'meetinginsummer_2508.poem_librivox'
+2026-12-15 07:41:53,916 - INFO - '0968_Queerosities_Monkey_Auto_Race_18_44_16_24': web seed https://archive.org/download/ redirects each file, so downloading from https://dn790001.ca.archive.org/0/items/ directly
+2026-12-15 07:41:56,901 - INFO - '0381_Stanford_Documents_of_World_War_II_and_Red_Revolution_Revealed_13_02_19_06': web seed https://archive.org/download/ redirects each file, so downloading from https://dn790001.ca.archive.org/0/items/ directly
+2026-12-15 07:42:00,776 - INFO - 'the_book_of_nahum_asv_ss_librivox': web seed http://ia801309.us.archive.org/24/items/ could not be checked: HTTPConnectionPool(host='ia801309.us.archive.org', port=80): Max retries exceeded with url: /24/items/the_book_of_nahum_asv_ss_librivox/ASVNahum_librivox.m4b (Caused by ConnectTimeoutError(<HTTPConnection(host='ia801309.us.archive.org', port=80) at 0x7f561a3ebd40>, 'Connection to ia801309.us.archive.org timed out. (connect timeout=20)'))
+2026-12-15 07:42:03,869 - INFO - Download complete: '0381_Stanford_Documents_of_World_War_II_and_Red_Revolution_Revealed_13_02_19_06'
+2026-12-15 07:42:03,874 - WARNING - Could not categorize '0381_Stanford_Documents_of_World_War_II_and_Red_Revolution_Revealed_13_02_19_06_3mb.m4v', defaulting to movie
+2026-12-15 07:42:03,875 - INFO - Skipping 0381_Stanford_Documents_of_World_War_II_and_Red_Revolution_Revealed_13_02_19_06_3mb.m4v: Library path not configured
+2026-12-15 07:42:03,875 - WARNING - Could not categorize '0381_Stanford_Documents_of_World_War_II_and_Red_Revolution_Revealed_13_02_19_06_3mb.mp4', defaulting to movie
+2026-12-15 07:42:03,875 - INFO - Skipping 0381_Stanford_Documents_of_World_War_II_and_Red_Revolution_Revealed_13_02_19_06_3mb.mp4: Library path not configured
+2026-12-15 07:42:16,932 - INFO - '0381_Stanford_Documents_of_World_War_II_and_Red_Revolution_Revealed_13_02_19_06': web seed http://ia600304.us.archive.org/23/items/ could not be checked: HTTPConnectionPool(host='ia600304.us.archive.org', port=80): Max retries exceeded with url: /23/items/0381_Stanford_Documents_of_World_War_II_and_Red_Revolution_Revealed_13_02_19_06/0381_Stanford_Documents_of_World_War_II_and_Red_Revolution_Revealed_13_02_19_06_3mb.asr.js (Caused by ConnectTimeoutError(<HTTPConnection(host='ia600304.us.archive.org', port=80) at 0x7f561a3eac00>, 'Connection to ia600304.us.archive.org timed out. (connect timeout=20)'))
+2026-12-15 07:42:19,129 - INFO - '0804_Gould_can_1028_Lawn_Dancing_09_13_29_00': web seed https://archive.org/download/ redirects each file, so downloading from https://dn801206.us.archive.org/0/items/ directly
+2026-12-15 07:42:22,409 - INFO - Download complete: '0804_Gould_can_1028_Lawn_Dancing_09_13_29_00'
+2026-12-15 07:42:22,412 - WARNING - Could not categorize '0804_Gould_can_1028_Lawn_Dancing_09_13_29_00_3mb.m4v', defaulting to movie
+2026-12-15 07:42:22,414 - INFO - Skipping 0804_Gould_can_1028_Lawn_Dancing_09_13_29_00_3mb.m4v: Library path not configured
+2026-12-15 07:42:22,414 - WARNING - Could not categorize '0804_Gould_can_1028_Lawn_Dancing_09_13_29_00_3mb.mp4', defaulting to movie
+2026-12-15 07:42:22,414 - INFO - Skipping 0804_Gould_can_1028_Lawn_Dancing_09_13_29_00_3mb.mp4: Library path not configured
+2026-12-15 07:42:37,956 - INFO - '0381_Stanford_Documents_of_World_War_II_and_Red_Revolution_Revealed_13_02_19_06': web seed http://ia800304.us.archive.org/23/items/ could not be checked: HTTPConnectionPool(host='ia800304.us.archive.org', port=80): Max retries exceeded with url: /23/items/0381_Stanford_Documents_of_World_War_II_and_Red_Revolution_Revealed_13_02_19_06/0381_Stanford_Documents_of_World_War_II_and_Red_Revolution_Revealed_13_02_19_06_3mb.asr.js (Caused by ConnectTimeoutError(<HTTPConnection(host='ia800304.us.archive.org', port=80) at 0x7f561a3d2b40>, 'Connection to ia800304.us.archive.org timed out. (connect timeout=20)'))
+2026-12-15 07:42:39,147 - INFO - '0804_Gould_can_1028_Lawn_Dancing_09_13_29_00': web seed http://ia802900.us.archive.org/7/items/ could not be checked: HTTPConnectionPool(host='ia802900.us.archive.org', port=80): Max retries exceeded with url: /7/items/0804_Gould_can_1028_Lawn_Dancing_09_13_29_00/0804_Gould_can_1028_Lawn_Dancing_09_13_29_00_3mb.asr.js (Caused by ConnectTimeoutError(<HTTPConnection(host='ia802900.us.archive.org', port=80) at 0x7f561a3c7890>, 'Connection to ia802900.us.archive.org timed out. (connect timeout=20)'))
+2026-12-15 07:42:57,995 - INFO - '2148_Gould_can_5127_8': web seed https://archive.org/download/ redirects each file, so downloading from https://dn790002.ca.archive.org/0/items/ directly
+2026-12-15 07:43:00,176 - INFO - '0804_Gould_can_1028_Lawn_Dancing_09_13_29_00': web seed http://ia902900.us.archive.org/7/items/ could not be checked: HTTPConnectionPool(host='ia902900.us.archive.org', port=80): Max retries exceeded with url: /7/items/0804_Gould_can_1028_Lawn_Dancing_09_13_29_00/0804_Gould_can_1028_Lawn_Dancing_09_13_29_00_3mb.asr.js (Caused by ConnectTimeoutError(<HTTPConnection(host='ia902900.us.archive.org', port=80) at 0x7f561a3c8fb0>, 'Connection to ia902900.us.archive.org timed out. (connect timeout=20)'))
+2026-12-15 07:43:01,881 - INFO - Download complete: '2148_Gould_can_5127_8'
+2026-12-15 07:43:01,885 - WARNING - Could not categorize '2148_Gould_can_5127_8_00_07_06_22_3mb.mp4', defaulting to movie
+2026-12-15 07:43:01,886 - INFO - Skipping 2148_Gould_can_5127_8_00_07_06_22_3mb.mp4: Library path not configured
+2026-12-15 07:43:03,056 - INFO - '0968_Queerosities_A_Negro_Baptism_18_35_08_25': web seed http://ia600909.us.archive.org/9/items/ redirects each file, so downloading from http://dn600203.us.archive.org/0/items/ directly
+2026-12-15 07:43:05,881 - INFO - Download complete: '0968_Queerosities_A_Negro_Baptism_18_35_08_25'
+2026-12-15 07:43:05,885 - WARNING - Could not categorize '0968_Queerosities_A_Negro_Baptism_18_35_08_25.m4v', defaulting to movie
+2026-12-15 07:43:05,885 - INFO - Skipping 0968_Queerosities_A_Negro_Baptism_18_35_08_25.m4v: Library path not configured
+2026-12-15 07:43:05,885 - WARNING - Could not categorize '0968_Queerosities_A_Negro_Baptism_18_35_08_25.mp4', defaulting to movie
+2026-12-15 07:43:05,885 - INFO - Skipping 0968_Queerosities_A_Negro_Baptism_18_35_08_25.mp4: Library path not configured
+2026-12-15 07:43:09,765 - INFO - 'rpnewsoftoday00131': web seed http://ia803005.us.archive.org/31/items/ could not be checked: HTTPConnectionPool(host='ia803005.us.archive.org', port=80): Max retries exceeded with url: /31/items/rpnewsoftoday00131/RP-News_Of_Today_001-31.asr.srt (Caused by ConnectTimeoutError(<HTTPConnection(host='ia803005.us.archive.org', port=80) at 0x7f561a3e1580>, 'Connection to ia803005.us.archive.org timed out. (connect timeout=20)'))
+2026-12-15 07:43:15,475 - INFO - '0968_Queerosities_A_Negro_Baptism_18_35_08_25': web seed https://archive.org/download/ redirects each file, so downloading from https://dn790002.ca.archive.org/0/items/ directly
+2026-12-15 07:43:17,352 - INFO - '0206_Gould_can_5483_3_Kinograms_Newsreel_01_46_44_18': web seed http://ia600407.us.archive.org/19/items/ redirects each file, so downloading from http://dn801201.us.archive.org/0/items/ directly
+2026-12-15 07:43:18,026 - INFO - '2148_Gould_can_5127_8': web seed http://ia600303.us.archive.org/6/items/ could not be checked: HTTPConnectionPool(host='ia600303.us.archive.org', port=80): Max retries exceeded with url: /6/items/2148_Gould_can_5127_8/2148_Gould_can_5127_8_00_07_06_22_3mb.asr.js (Caused by ConnectTimeoutError(<HTTPConnection(host='ia600303.us.archive.org', port=80) at 0x7f561a3c97c0>, 'Connection to ia600303.us.archive.org timed out. (connect timeout=20)'))
+2026-12-15 07:43:20,422 - INFO - Download complete: '0206_Gould_can_5483_3_Kinograms_Newsreel_01_46_44_18'
+2026-12-15 07:43:20,427 - WARNING - Could not categorize '0206_Gould_can_5483_3_Kinograms_Newsreel_01_46_44_18.m4v', defaulting to movie
+2026-12-15 07:43:20,427 - INFO - Skipping 0206_Gould_can_5483_3_Kinograms_Newsreel_01_46_44_18.m4v: Library path not configured
+2026-12-15 07:43:20,428 - WARNING - Could not categorize '0206_Gould_can_5483_3_Kinograms_Newsreel_01_46_44_18.mp4', defaulting to movie
+2026-12-15 07:43:20,429 - INFO - Skipping 0206_Gould_can_5483_3_Kinograms_Newsreel_01_46_44_18.mp4: Library path not configured
+2026-12-15 07:43:25,728 - INFO - '0206_Gould_can_5483_3_Kinograms_Newsreel_01_46_44_18': web seed https://archive.org/download/ redirects each file, so downloading from https://dn801201.us.archive.org/0/items/ directly
+2026-12-15 07:43:27,351 - INFO - 'newport_2': web seed https://archive.org/download/ redirects each file, so downloading from https://dn790000.ca.archive.org/0/items/ directly
+2026-12-15 07:43:27,610 - INFO - '6213_Television_Public_Service_Announcements_and_Program_Promos_01_21_48_20': web seed http://ia600406.us.archive.org/26/items/ redirects each file, so downloading from http://dn801206.us.archive.org/0/items/ directly
+2026-12-15 07:43:30,425 - INFO - Download complete: '6213_Television_Public_Service_Announcements_and_Program_Promos_01_21_48_20'
+2026-12-15 07:43:30,429 - WARNING - Could not categorize '6213_Television_Public_Service_Announcements_and_Program_Promos_01_21_48_20.m4v', defaulting to movie
+2026-12-15 07:43:30,429 - INFO - Skipping 6213_Television_Public_Service_Announcements_and_Program_Promos_01_21_48_20.m4v: Library path not configured
+2026-12-15 07:43:30,429 - WARNING - Could not categorize '6213_Television_Public_Service_Announcements_and_Program_Promos_01_21_48_20.mp4', defaulting to movie
+2026-12-15 07:43:30,430 - INFO - Skipping 6213_Television_Public_Service_Announcements_and_Program_Promos_01_21_48_20.mp4: Library path not configured
+2026-12-15 07:43:30,796 - INFO - 'rpnewsoftoday00131': web seed http://ia903005.us.archive.org/31/items/ could not be checked: HTTPConnectionPool(host='ia903005.us.archive.org', port=80): Max retries exceeded with url: /31/items/rpnewsoftoday00131/RP-News_Of_Today_001-31.asr.srt (Caused by ConnectTimeoutError(<HTTPConnection(host='ia903005.us.archive.org', port=80) at 0x7f561a2015b0>, 'Connection to ia903005.us.archive.org timed out. (connect timeout=20)'))
+2026-12-15 07:43:34,427 - INFO - Download complete: 'newport_2'
+2026-12-15 07:43:34,430 - WARNING - Could not categorize 'newport_2.mp4', defaulting to movie
+2026-12-15 07:43:34,453 - INFO - Skipping newport_2.mp4: Library path not configured
+2026-12-15 07:43:34,454 - WARNING - Could not categorize 'newport_2.mpeg', defaulting to movie
+2026-12-15 07:43:34,454 - INFO - Skipping newport_2.mpeg: Library path not configured
+2026-12-15 07:43:34,454 - WARNING - Could not categorize 'newport_2_512kb.mp4', defaulting to movie
+2026-12-15 07:43:34,454 - INFO - Skipping newport_2_512kb.mp4: Library path not configured
+2026-12-15 07:43:34,455 - WARNING - Could not categorize 'newport_2_edit.mp4', defaulting to movie
+2026-12-15 07:43:34,455 - INFO - Skipping newport_2_edit.mp4: Library path not configured
+2026-12-15 07:43:35,490 - INFO - '6213_Television_Public_Service_Announcements_and_Program_Promos_01_21_48_20': web seed https://archive.org/download/ redirects each file, so downloading from https://dn790001.ca.archive.org/0/items/ directly
+2026-12-15 07:43:39,056 - INFO - '2148_Gould_can_5127_8': web seed http://ia800303.us.archive.org/6/items/ could not be checked: HTTPConnectionPool(host='ia800303.us.archive.org', port=80): Max retries exceeded with url: /6/items/2148_Gould_can_5127_8/2148_Gould_can_5127_8_00_07_06_22_3mb.asr.js (Caused by ConnectTimeoutError(<HTTPConnection(host='ia800303.us.archive.org', port=80) at 0x7f561a3e35f0>, 'Connection to ia800303.us.archive.org timed out. (connect timeout=20)'))
+2026-12-15 07:43:47,375 - INFO - 'newport_2': web seed http://ia600306.us.archive.org/2/items/ could not be checked: HTTPConnectionPool(host='ia600306.us.archive.org', port=80): Max retries exceeded with url: /2/items/newport_2/__ia_thumb.jpg (Caused by ConnectTimeoutError(<HTTPConnection(host='ia600306.us.archive.org', port=80) at 0x7f561a3ecbf0>, 'Connection to ia600306.us.archive.org timed out. (connect timeout=20)'))
+2026-12-15 07:44:08,405 - INFO - 'newport_2': web seed http://ia800306.us.archive.org/2/items/ could not be checked: HTTPConnectionPool(host='ia800306.us.archive.org', port=80): Max retries exceeded with url: /2/items/newport_2/__ia_thumb.jpg (Caused by ConnectTimeoutError(<HTTPConnection(host='ia800306.us.archive.org', port=80) at 0x7f561a3c4d70>, 'Connection to ia800306.us.archive.org timed out. (connect timeout=20)'))
+2026-12-15 07:47:50,503 - INFO - 'rpnewsoftoday00131' is stuck: no one has the rest of 11 file(s)
+2026-12-15 07:48:50,523 - INFO - 'rpnewsoftoday00131' still not moving after its web seeds were followed; web seeds now: http://ia803005.us.archive.org/31/items/, http://ia903005.us.archive.org/31/items/, https://archive.org/download/
+2026-12-15 07:53:37,636 - INFO - 'rpnewsoftoday00131': fetched 28 missing piece(s) from its web seeds directly
+2026-12-15 08:03:38,800 - INFO - 'rpnewsoftoday00131' is stuck: no one has the rest of 4 file(s)
+2026-12-15 08:42:29,649 - INFO - Passport: first peer from Germany (DE)
+2026-12-15 08:53:04,467 - INFO - 'rpnewsoftoday00131': fetched 25 missing piece(s) from its web seeds directly
+2026-12-15 08:53:05,710 - INFO - Download complete: 'rpnewsoftoday00131'
+2026-12-15 08:53:05,714 - WARNING - Could not categorize 'RP-News_Of_Today_001-31.mp4', defaulting to movie
+2026-12-15 08:53:05,714 - INFO - Skipping RP-News_Of_Today_001-31.mp4: Library path not configured
