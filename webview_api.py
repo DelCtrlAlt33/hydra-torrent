@@ -2,6 +2,7 @@
 
 import ctypes
 import ctypes.wintypes
+import logging
 import os
 import threading
 import time
@@ -10,6 +11,8 @@ import webview
 
 from window_lookup import find_window
 from window_placement import fix_placement, resize_rect
+
+logger = logging.getLogger("hydra_torrent")
 
 # ── Win32 constants ──────────────────────────────────────────────────────────
 
@@ -278,12 +281,16 @@ class WebViewAPI:
         global _revealed
         if _revealed or not self._window:
             return
-        _revealed = True
         try:
             ensure_on_screen(include_hidden=True)
         except Exception:
             pass
+        # Raises when the window isn't up yet, so it only counts as shown
+        # after this. Marking it first hid Hydra for good on a slow PC: the
+        # fallback came too early, failed, and the page's own call, two
+        # minutes later, was ignored.
         self._window.show()
+        _revealed = True
 
     def set_titlebar_hits(self, spans, height_frac=None):
         """From the page: which horizontal spans of the title bar are
@@ -341,6 +348,68 @@ class ResizeAPI(WebViewAPI):
 
 # ── Frameless window helper ──────────────────────────────────────────────────
 
+_WINDOW_WAIT = 300          # seconds for the window to exist at all
+
+
+def _keep_trying(show, tries: int = 30, gap: float = 2.0) -> bool:
+    """Call show until it works: it raises while the window is still starting."""
+    for _ in range(tries):
+        try:
+            show()
+            return True
+        except Exception:
+            time.sleep(gap)
+    return False
+
+
+class _BrowserFailure(logging.Handler):
+    """Notices pywebview reporting that WebView2 did not start. It logs that
+    and does nothing else: no event, no second try."""
+
+    def __init__(self):
+        super().__init__(logging.ERROR)
+        self.failed = threading.Event()
+
+    def emit(self, record):
+        if 'WebView2 initialization failed' in str(record.msg):
+            self.failed.set()
+
+
+def _replace_browser(window) -> None:
+    """Put a new WebView2 in the window. Asking the failed one to start again
+    does not work, even once whatever stopped it is gone."""
+    from System import Func, Type
+    from webview.platforms import edgechromium, winforms
+    form = window.native
+
+    def swap():
+        old = form.browser
+        form.Controls.Remove(old.webview)
+        old.webview.Dispose()
+        form.browser = edgechromium.EdgeChrome(form, window, winforms.cache_dir)
+    form.Invoke(Func[Type](swap))
+
+
+def _keep_browser_alive(loaded, failure, replace, tries: int = 5, gap: float = 10.0) -> bool:
+    """Until the page has loaded once, start WebView2 again each time Windows
+    failed to. On a test VM busy with Windows Update it gave up, and Hydra's
+    window stayed black for good. True once the page has loaded."""
+    while tries > 0 and not loaded.is_set():
+        if not failure.failed.wait(timeout=1.0):
+            continue
+        tries -= 1
+        if loaded.wait(timeout=gap):
+            break
+        failure.failed.clear()
+        logger.warning("Windows could not start WebView2, which shows Hydra's window. Trying again.")
+        try:
+            replace()
+        except Exception as e:
+            logger.warning(f"Could not start WebView2 again: {e}")
+            failure.failed.set()
+    return loaded.is_set()
+
+
 def apply_frameless(window, title='Hydra Torrent'):
     """Apply Win32 frameless styling to a pywebview window.
 
@@ -391,7 +460,10 @@ def apply_frameless(window, title='Hydra Torrent'):
         # restyling and resizing happens before the user ever sees it.
         loaded.wait(timeout=10)
         hwnd = 0
-        for _ in range(20):            # up to ~10 more seconds on a slow start
+        # Windows can take minutes to start WebView2 the first time on a slow
+        # PC (two, on a test VM), and until then there is no window.
+        deadline = time.monotonic() + _WINDOW_WAIT
+        while time.monotonic() < deadline:
             hwnd = _find_hwnd(title)
             if hwnd:
                 break
@@ -423,19 +495,23 @@ def apply_frameless(window, title='Hydra Torrent'):
         ctypes.windll.user32.SetWindowPos(hwnd, 0, 0, 0, win_w, win_h, SWP_NOMOVE_NOZORDER)
         # Frame is final: let the page measure itself and size the window,
         # then it calls api.reveal(). Fallback: show it anyway after a few
-        # seconds so a page error can never leave the app invisible.
+        # seconds so a page error can never leave the app invisible. Started
+        # first, because asking the page waits for the page.
+        threading.Thread(target=_fallback, daemon=True).start()
+        loaded.wait(timeout=600)
         try:
             window.evaluate_js('window.hydraSizeAndReveal && hydraSizeAndReveal()')
         except Exception:
             pass
-        threading.Timer(6.0, _reveal_now).start()
+
+    def _fallback():
+        loaded.wait(timeout=60)
+        time.sleep(6.0)
+        _reveal_now()
 
     def _reveal_now():
         api = getattr(window, '_js_api', None)
-        if isinstance(api, WebViewAPI):
-            api.reveal()
-        else:
-            window.show()
+        _keep_trying(api.reveal if isinstance(api, WebViewAPI) else window.show)
 
     def _on_loaded():
         window.evaluate_js('document.body.classList.add("frameless")')
@@ -446,5 +522,9 @@ def apply_frameless(window, title='Hydra Torrent'):
     window._frameless_callback = callback
 
     window.events.loaded += _on_loaded
+    failure = _BrowserFailure()
+    logging.getLogger('pywebview').addHandler(failure)
+    threading.Thread(target=_keep_browser_alive, daemon=True,
+                     args=(loaded, failure, lambda: _replace_browser(window))).start()
     threading.Thread(target=_apply, daemon=True).start()
     threading.Thread(target=_watch_window_placement, daemon=True).start()

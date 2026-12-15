@@ -13,6 +13,53 @@ where knowing *why* it broke matters as much as knowing that it's fixed now.
 
 ---
 
+## 2026-12-15 - The 76 minute download, a window that never opened, and a container that needn't run as root (v1.5.2)
+
+**One Archive download took 76 minutes while 23 others took 6.** In a race of
+24 random torrents (benchmarks/archive-race), Hydra follows each download's
+web seed to find the server that really has the files, and it followed the
+torrent's first file. The Archive serves a tiny text file from its main
+address and redirects only the big ones, and this torrent's first file was an
+845 byte subtitle. So Hydra never learned the real server. Now it follows the
+biggest file the download wants.
+
+**The fallback then waited an hour for no reason.** When a download stalls,
+Hydra fetches the missing pieces itself, at most once an hour so it doesn't
+pester a server with nothing to give. It got 28 pieces, stalled again, and
+waited the hour before getting the last 25. Now a fetch that got something is
+repeated as soon as the download stalls again; only one that got nothing
+waits.
+
+Run again side by side on the same 24, 1.5.2 finished that download in 5
+minutes and all 24 in just over 5, with the others at the same pace as on
+1.5.1, which was still stuck on it.
+
+**The container can run as a normal user.** Set PUID and PGID. The container
+starts as root (only root can create the VPN tunnel), gives that user the data
+folder, and drops root before Hydra starts. Without them nothing changes, so
+existing installs carry on as they were. Starting the container as another
+user works too, except with the built-in WireGuard, where it refuses to start
+instead of running without the tunnel.
+
+**On a slow PC the window could stay hidden for good** (also in 1.5.1). Hydra
+ran, with a tray icon and no window. It creates its window hidden and shows it
+once the page is sized, with a fallback that shows it anyway. On a Windows 11
+test VM the first start of WebView2 took two minutes. The fallback had already
+tried, failed because there was no window yet, and marked the window as shown,
+so the page's own call was ignored. Now it only counts once it has worked, the
+fallback keeps trying, and Hydra waits for its engine to start before opening
+the page (up to 2 minutes, was 15 seconds). Opening it from the tray worked.
+
+**Or the window could open and stay black.** Found while checking that fix,
+with the VM also busy installing Windows updates: Windows failed to start
+WebView2 at all. pywebview logs that and gives up. Asking the same WebView2 to
+start again doesn't work, so Hydra now replaces it with a new one and tries up
+to 5 times.
+
+**Settings said "Found" for a library folder Hydra can't write to.** The check
+only asked if the folder exists, so filing failed later with nothing but a
+line in the log. Rare as root, likely as a normal user. Now it says so.
+
 ## 2026-12-15 - Found before release: outside the Archive, and a fresh Windows install (v1.5.1)
 
 Everything above had only been tried on Internet Archive torrents, so before

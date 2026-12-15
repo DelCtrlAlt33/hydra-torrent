@@ -14,7 +14,8 @@ function slice(startMarker, endMarker) {
   if (a < 0 || b < 0) throw new Error('marker not found: ' + startMarker + ' / ' + endMarker);
   return script.slice(a, b);
 }
-const saveSrc = slice('let _settingsLoaded = false;', 'async function loadSettings()')
+const saveSrc = 'const collectTrackerRules = () => ({ rules: {} });'
+              + slice('let _settingsLoaded = false;', 'async function loadSettings()')
               + slice('async function saveSettings(silent = false) {', 'async function browseDownloadDir()');
 const autoSrc = slice('const _autoFillTried = {};', '// Debounced live check');
 const uiSrc   = slice('// ── Title bar: the maximize button', '// True once the saved settings have been copied');
@@ -142,7 +143,7 @@ function fakeDoc(initial = {}) {
     const { els, doc } = fakeDoc({});
     const checked = [];
     const factory = new Function('document', 'fetch', 'BASE', 'HEADERS', 'toast', 'updateAccordionSummaries', 'updateLibraryFolders', '_checkLibraryPath',
-      'let _settingsLoaded = false;' + loadSrc + '; return { loadSettings, loaded: () => _settingsLoaded };');
+      'let _settingsLoaded = false; const renderTrackerRules = () => {}, _renderUiPassword = () => {};' + loadSrc + '; return { loadSettings, loaded: () => _settingsLoaded };');
     const api = factory(doc, async () => ({ ok: true, json: async () => cfg }), '', {}, () => {}, () => {}, () => {}, (w) => checked.push(w));
     await api.loadSettings();
     return { els, checked, loaded: api.loaded() };

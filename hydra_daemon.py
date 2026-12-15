@@ -2553,9 +2553,10 @@ class TorrentEngine:
         """For a download that has gained nothing for _STUCK_AFTER: follow its
         web seeds once (_probe_web_seeds), unless that was done when it
         started (_follow_web_seeds_early), and if it is still not moving
-        _STUCK_AFTER later, fetch its missing pieces from them, at most once
-        per _FETCH_RETRY (_fetch_missing_pieces). Both do nothing for a
-        torrent without web seeds."""
+        _STUCK_AFTER later, fetch its missing pieces from them
+        (_fetch_missing_pieces), again after _FETCH_RETRY if that got
+        nothing (_fetch_for_rescue). Both do nothing for a torrent without
+        web seeds."""
         if not track.get('probed'):
             track['probed'] = now
             self._queue_web_seed_probe(name, handle, file_path)
@@ -2574,7 +2575,16 @@ class TorrentEngine:
                             f"web seeds now: {', '.join(seeds)}")
         if now - track.get('fetched_at', float('-inf')) >= self._FETCH_RETRY:
             track['fetched_at'] = now
-            self._queue_web_job(name, self._fetch_missing_pieces, (name, handle))
+            self._queue_web_job(name, self._fetch_for_rescue, (name, handle, track))
+
+    def _fetch_for_rescue(self, name: str, handle, track: dict) -> None:
+        """_fetch_missing_pieces, and when it got something, don't wait
+        _FETCH_RETRY for the rest: the next go is due as soon as the download
+        has again gained nothing for _STUCK_AFTER. In a 24 torrent test one
+        got 28 of its 53 pieces this way, then sat for an hour before the
+        next go got the other 25. The hour is for servers that had nothing."""
+        if self._fetch_missing_pieces(name, handle):
+            track['fetched_at'] = float('-inf')
 
     def _follow_web_seeds_early(self, name: str, handle, track: dict, now: float) -> None:
         """Follow a download's web seeds as soon as it starts, not only once
@@ -2595,9 +2605,13 @@ class TorrentEngine:
                 return
             fs = ti.files()
             prios = list(handle.get_file_priorities())
-            path = next((fs.file_path(i) for i in range(fs.num_files())
-                         if fs.file_size(i) > 0 and not fs.file_flags(i) & fs.flag_pad_file
-                         and (i >= len(prios) or prios[i] > 0)), None)
+            wanted = [i for i in range(fs.num_files())
+                      if fs.file_size(i) > 0 and not fs.file_flags(i) & fs.flag_pad_file
+                      and (i >= len(prios) or prios[i] > 0)]
+            # The biggest, not the first: the Archive serves a tiny text file
+            # itself and redirects the big ones, so following a subtitle file
+            # found nothing, and that download took 76 minutes.
+            path = fs.file_path(max(wanted, key=fs.file_size)) if wanted else None
         except Exception as e:
             logger.debug(f"Web seeds of '{name}' not followed early: {e}")
             return
@@ -2663,7 +2677,8 @@ class TorrentEngine:
         # 3 Archive audiobooks on the seedbox sat at 99% that way, never
         # labelled stuck, so never rescued.
         if dead or waiting:
-            self._rescue_from_web_seeds(name, handle, track, now, paths[(dead or waiting)[0]])
+            biggest = max(dead + waiting, key=fs.file_size)     # see _follow_web_seeds_early
+            self._rescue_from_web_seeds(name, handle, track, now, paths[biggest])
         if not dead:
             _unstick()
             return False
@@ -4580,8 +4595,13 @@ def check_path(path: str) -> dict:
     Settings - especially the ones auto-filled from Plex/Jellyfin, since
     a path a media server reports (e.g. from inside its own Docker
     container) is not guaranteed to be a real path on the host Hydra
-    actually runs on."""
-    return {"path": path, "exists": bool(path) and os.path.isdir(path)}
+    actually runs on.
+
+    writable: whether Hydra's user may put files there. A library folder that
+    isn't passes every other check, and then filing fails with only a line in
+    the log: likely once the container runs as a normal user (PUID)."""
+    exists = bool(path) and os.path.isdir(path)
+    return {"path": path, "exists": exists, "writable": exists and os.access(path, os.W_OK | os.X_OK)}
 
 
 @app.get("/plex/libraries", dependencies=[Depends(_require_api_key)])

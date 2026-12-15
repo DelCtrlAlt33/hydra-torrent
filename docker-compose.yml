@@ -24,6 +24,11 @@ services:
       # Optional: ask for a password before the web UI opens. You can also
       # set one later in Settings -> Web UI password instead.
       # - HYDRA_PASSWORD=change-me
+      # Optional: run Hydra as this user instead of root. It gets ./data; your
+      # library folders must already be writable for it. See docs/vpn.md for how
+      # this works with the built-in VPN.
+      # - PUID=1000
+      # - PGID=1000
 
 # VPN: put your provider's WireGuard config at ./data/wireguard/wg0.conf and
 # uncomment the two lines below under `hydra:`. Hydra then brings up the

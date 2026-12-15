@@ -13,12 +13,24 @@
 # container's own network, so the web UI, Jackett and Plex stay reachable.
 # The tunnel is set up with plain `ip`/`wg` rather than wg-quick, which needs
 # a sysctl and iptables that a container usually does not have.
+#
+# User: root by default. PUID/PGID make Hydra run as that user instead: this
+# script still starts as root, sets up the tunnel, gives that user the data
+# folder, and then drops root for good. Starting the container as another user
+# (docker run --user, compose user:) works too, without the built-in WireGuard,
+# because only root can create the tunnel.
 set -euo pipefail
 
 log() { echo "[wireguard] $*"; }
 die() { echo "[wireguard] ERROR: $*" >&2; exit 1; }
 
 BASE="${HYDRA_BASE:-/data}"
+uid="${PUID:-0}"; gid="${PGID:-$uid}"
+[[ "$uid" =~ ^[0-9]+$ && "$gid" =~ ^[0-9]+$ ]] || { echo "[user] ERROR: PUID and PGID must be numbers, got '$uid' and '$gid'" >&2; exit 1; }
+if [[ "$(id -u)" != 0 && ! -w "$BASE" ]]; then
+  echo "[user] ERROR: the container runs as user $(id -u):$(id -g), which cannot write to $BASE. Give that user the folder on the host (chown $(id -u):$(id -g)), or start as root and set PUID and PGID, which does it for you." >&2
+  exit 1
+fi
 # Create the folder the docs tell people to drop their .conf into, so it is
 # there to find on a fresh install (Unraid: appdata/hydra-torrent/wireguard).
 mkdir -p "$BASE/wireguard" 2>/dev/null || true
@@ -32,6 +44,7 @@ fi
 if [[ -n "$conf" ]]; then
   [[ -f "$conf" ]] || die "HYDRA_WG_CONFIG=$conf does not exist"
   log "using $conf"
+  [[ "$(id -u)" == 0 ]] || die "only root can create the tunnel, and this container runs as user $(id -u). Remove the user setting and set PUID and PGID instead: Hydra then runs as that user once the tunnel is up."
 
   # Values from the [Interface] section, comma lists flattened.
   iface_values() {
@@ -175,4 +188,22 @@ if [[ -n "$conf" ]]; then
   export HYDRA_VPN_REQUIRED=1
 fi
 
-exec python3 hydra_daemon.py
+if [[ "$(id -u)" != 0 || "$uid" == 0 ]]; then
+  exec python3 hydra_daemon.py
+fi
+
+# Only what is not that user's yet, so it costs nothing after the first start.
+# Library folders (/movies, /tv) are left alone: they are not Hydra's to change.
+find "$BASE" \( ! -uid "$uid" -o ! -gid "$gid" \) -exec chown -h "$uid:$gid" {} + \
+  || echo "[user] WARNING: could not give $uid:$gid everything in $BASE" >&2
+echo "[user] running as $uid:$gid"
+drop=(setpriv --reuid "$uid" --regid "$gid" --clear-groups --no-new-privs)
+setpriv "${drop[@]:1}" test -w "$BASE" \
+  || { echo "[user] ERROR: user $uid:$gid cannot write to $BASE" >&2; exit 1; }
+if [[ -n "$conf" ]]; then
+  # Reading the tunnel's last handshake, which is how Hydra notices a dead
+  # tunnel, needs this one capability.
+  drop+=(--inh-caps +net_admin --ambient-caps +net_admin)
+fi
+export HOME="$BASE"
+exec "${drop[@]}" python3 hydra_daemon.py

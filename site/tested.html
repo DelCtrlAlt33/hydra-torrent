@@ -89,7 +89,7 @@
   <tr><td>3 hours (the end)</td><td>24 of 24</td><td>21 of 24</td><td>1 of 24</td></tr>
 </table>
 <p>Hydra finished all 24, Transmission 21 and qBittorrent 1. Afterwards I checked every client's files against the torrents, piece by piece, and everything reported as finished really was complete.</p>
-<p>It wasn't a clean sweep. Hydra had 23 done in just over 6 minutes, but the last one took an hour and 16 minutes: it stalled, and only finished when Hydra tried again an hour later. That wait is a weakness in Hydra that I plan to fix. Transmission was quicker than Hydra on 6 of the 24, and its last three stopped at 98% or more. Most of qBittorrent's downloads got more than halfway, and 9 of them passed 90%, but only one finished.</p>
+<p>It wasn't a clean sweep. Hydra had 23 done in just over 6 minutes, but the last one took an hour and 16 minutes: it stalled, and only finished when Hydra tried again an hour later. That wait was a weakness in Hydra, and version 1.5.2 fixes it: on the same 24 torrents it had all of them done in just over 5 minutes. Transmission was quicker than Hydra on 6 of the 24, and its last three stopped at 98% or more. Most of qBittorrent's downloads got more than halfway, and 9 of them passed 90%, but only one finished.</p>
 <details><summary>Every torrent, with its time</summary><div class="scroll">
 <table class="full">
   <tr><th>Torrent</th><th>MB</th><th>Hydra</th><th>Transmission</th><th>qBittorrent</th></tr>

@@ -434,8 +434,10 @@ def _start_daemon(host: str, port: int, use_ssl: bool) -> None:
 
 
 def _wait_for_daemon(url: str, api_key: str, cfg: dict, host: str, port,
-                      timeout: float = 15.0) -> bool:
-    """Poll the daemon until it responds or timeout is reached.
+                      timeout: float = 120.0, thread=None) -> bool:
+    """Poll the daemon until it responds, its thread ends, or timeout is
+    reached. The first start on a slow PC can take most of a minute, and a
+    window opened before then shows an error page that never reloads.
 
     Returns False (refuses to proceed) if the daemon does come up but its
     TLS certificate doesn't match what was pinned on an earlier run - see
@@ -454,6 +456,8 @@ def _wait_for_daemon(url: str, api_key: str, cfg: dict, host: str, port,
                 return _verify_daemon_identity(cfg, host, port)
         except Exception:
             pass
+        if thread is not None and not thread.is_alive():
+            return False
         time.sleep(0.5)
     return False
 
@@ -534,8 +538,8 @@ def main():
 
     # 3. Wait for daemon to be ready
     print("[app] Waiting for daemon to start...")
-    if not _wait_for_daemon(_daemon_url, api_key, cfg, connect_host, port):
-        print("[app] ERROR: daemon failed to start within 15s, or its TLS "
+    if not _wait_for_daemon(_daemon_url, api_key, cfg, connect_host, port, thread=daemon_thread):
+        print("[app] ERROR: daemon failed to start, or its TLS "
               "certificate didn't match what was pinned on an earlier run "
               "(see the WARNING above)", file=sys.stderr)
         # Still try to open - the page will show an error but at least the app opens

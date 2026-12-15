@@ -6206,7 +6206,10 @@ function _checkLibraryPath(which, overridePath) {
     try {
       const r = await fetch(`${BASE}/check-path?path=${encodeURIComponent(path)}`, { headers: HEADERS });
       const d = await r.json();
-      if (d.exists) {
+      if (d.exists && d.writable === false) {
+        statusEl.textContent = "⚠ Hydra isn't allowed to save files in that folder. Give its user write access.";
+        statusEl.className = 'path-status warn';
+      } else if (d.exists) {
         statusEl.textContent = '✓ Found';
         statusEl.className = 'path-status ok';
       } else {

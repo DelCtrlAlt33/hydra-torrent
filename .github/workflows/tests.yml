@@ -149,7 +149,7 @@ jobs:
           pip install -r requirements-docker.txt
 
       - name: Run engine tests
-        run: python -m pytest tests/test_torrent_engine.py tests/test_kill_switch_default.py tests/test_engine_moves_and_duplicates.py tests/test_peer_port.py tests/test_reliability_and_speed.py tests/test_search_setup_errors.py tests/test_failed_seeds.py tests/test_private_trackers.py tests/test_qbit_import.py tests/test_seeding_scale.py tests/test_seeding_tab.py tests/test_seeding_tab_mode.py tests/test_tracker_rules.py tests/test_unregistered.py tests/test_peer_fingerprint.py tests/test_upload_totals.py tests/test_stuck_torrents.py tests/test_web_seed_redirects.py -v
+        run: python -m pytest tests/test_torrent_engine.py tests/test_kill_switch_default.py tests/test_engine_moves_and_duplicates.py tests/test_peer_port.py tests/test_reliability_and_speed.py tests/test_search_setup_errors.py tests/test_failed_seeds.py tests/test_private_trackers.py tests/test_qbit_import.py tests/test_seeding_scale.py tests/test_seeding_tab.py tests/test_seeding_tab_mode.py tests/test_tracker_rules.py tests/test_unregistered.py tests/test_peer_fingerprint.py tests/test_upload_totals.py tests/test_stuck_torrents.py tests/test_web_seed_redirects.py tests/test_check_path.py -v
 
       - name: Notify Discord on failure
         if: failure()

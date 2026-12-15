@@ -41,6 +41,7 @@ def test_direct_web_seed_is_the_address_the_file_landed_on():
 class _Archive(BaseHTTPRequestHandler):
     root = None
     redirecting = ("/download/", "/old1/items/", "/old2/items/")
+    serves_itself = ()    # endings the main address serves without a redirect
     hocr_body = None      # set to serve wrong bytes for the OCR file
 
     def log_message(self, *a):
@@ -49,7 +50,9 @@ class _Archive(BaseHTTPRequestHandler):
     def do_GET(self):
         path = urllib.parse.unquote(self.path.split("?", 1)[0])
         prefix = next((p for p in self.redirecting if path.startswith(p)), None)
-        if prefix:
+        if prefix and path.endswith(self.serves_itself or ("\0",)):
+            path = "/store/0/items/" + path[len(prefix):]
+        elif prefix:
             self.send_response(302)
             self.send_header("Location", "/store/0/items/" + urllib.parse.quote(path[len(prefix):]))
             self.send_header("Content-Length", "0")
@@ -382,3 +385,47 @@ def test_a_download_not_moving_is_rescued_though_its_pieces_look_available(ocr_i
                           (engine.store.get(name) or {}).get("status") == "Seeding"), timeout=60), (
         f"rescued and completed, got {engine.store.get(name)}")
     assert not any(labelled), "never labelled stuck: nothing looked unobtainable"
+
+
+def test_the_biggest_file_is_followed_not_the_first(tmp_path, engine):
+    # The Archive serves a tiny subtitle file itself and redirects the big
+    # files. Following the subtitle, the first file, found no server, and
+    # the download took 76 minutes.
+    src = tmp_path / "src" / "film"
+    src.mkdir(parents=True)
+    (src / "a_first.srt").write_bytes(os.urandom(800))
+    (src / "b_film.mp4").write_bytes(os.urandom(PIECE * 3))
+    (src / "c_thumb.jpg").write_bytes(os.urandom(5000))
+    fs = lt.file_storage()
+    for f in sorted(src.iterdir()):
+        fs.add_file(f"film/{f.name}", f.stat().st_size)
+    t = lt.create_torrent(fs, piece_size=PIECE, flags=lt.create_torrent.v1_only)
+    lt.set_piece_hashes(t, str(tmp_path / "src"))
+    ti = lt.torrent_info(lt.bencode(t.generate()))
+    handler = type("H", (_Archive,), {"root": str(tmp_path / "src"), "serves_itself": (".srt",)})
+    server = ThreadingHTTPServer(("127.0.0.1", 0), handler)
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    try:
+        dest = tmp_path / "dl"
+        dest.mkdir()
+        base = f"http://127.0.0.1:{server.server_port}"
+        h = _add(engine, ti, [base + "/download/"], str(dest))
+        engine._follow_web_seeds_early("Film", h, {}, 0.0)
+        assert _wait(lambda: base + "/store/0/items/" in h.url_seeds(), timeout=10), list(h.url_seeds())
+        assert _wait(lambda: h.status().is_finished)
+    finally:
+        server.shutdown()
+
+
+@pytest.mark.parametrize("got, again", [(28, True), (0, False)])
+def test_a_fetch_that_got_something_is_not_made_to_wait_an_hour(engine, monkeypatch, got, again):
+    runs = []
+    monkeypatch.setattr(engine, "_fetch_missing_pieces", lambda name, handle: runs.append(1) or got)
+    monkeypatch.setattr(engine, "_queue_web_job", lambda name, fn, args, kind="fetch": fn(*args))
+    track = {"probed": 1.0, "probe_reported": True}
+    engine._rescue_from_web_seeds("Film", None, track, 1000.0, "film/b.mp4")
+    assert len(runs) == 1
+    engine._rescue_from_web_seeds("Film", None, track, 1700.0, "film/b.mp4")
+    assert len(runs) == (2 if again else 1)
+    engine._rescue_from_web_seeds("Film", None, track, 1000.0 + engine._FETCH_RETRY + 701, "film/b.mp4")
+    assert len(runs) == (3 if again else 2)

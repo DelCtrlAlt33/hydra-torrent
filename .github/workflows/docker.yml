@@ -77,6 +77,18 @@ jobs:
           done
           test "$code" = "401"
           docker rm -f smoke
+          # PUID/PGID must take over a data folder that root made, and drop root.
+          docker run -d --name smoke -p 8765:8765 -v smokedata:/data -e PUID=568 -e PGID=568 hydra-smoke:test
+          for i in $(seq 1 60); do
+            code=$(curl -sk -o /dev/null -w '%{http_code}' https://127.0.0.1:8765/ui || true)
+            if [ "$code" = "200" ]; then echo "up as 568 after ${i}s"; break; fi
+            sleep 1
+          done
+          docker logs smoke | tail -20
+          test "$code" = "200"
+          docker exec smoke grep -qE '^Uid:[[:space:]]+568[[:space:]]+568' /proc/1/status
+          test "$(docker exec smoke stat -c %u /data/hydra_config.json)" = "568"
+          docker rm -f smoke
 
       - uses: docker/login-action@v3
         with:

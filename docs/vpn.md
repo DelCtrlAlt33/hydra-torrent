@@ -38,6 +38,8 @@ What it does:
 - **The kill switch is always on.** If the tunnel dies later, traffic has nowhere to go: nothing falls back to your real connection, and downloads pause until it recovers.
 - **IPv6:** if the config has no IPv6 address, IPv6 is blocked rather than allowed around the tunnel.
 
+**Running as a normal user.** Set `PUID` and `PGID` and Hydra runs as that user, not root. The container still starts as root, because only root can create the tunnel, then drops root before Hydra starts. With a tunnel, Hydra keeps one permission (`NET_ADMIN`), which it needs to notice when the tunnel has died. Starting the container itself as another user (`user:` in compose) also works, but not together with the built-in WireGuard: Hydra then refuses to start instead of running without the tunnel.
+
 Reaching other containers by name (for example Jackett at `http://jackett:9117`) needs Docker's own DNS. Set `HYDRA_WG_DNS=docker` to keep it, or use the container's IP address instead. Seeding works better if your provider forwards a port to you: enter it in **Settings > VPN > Listening port**.
 
 ### If Hydra picks the wrong adapter
