@@ -5,11 +5,19 @@
 [![license: MIT](https://img.shields.io/static/v1?label=license&message=MIT&color=blue)](LICENSE)
 [![last commit](https://img.shields.io/github/last-commit/DelCtrlAlt33/hydra-torrent?label=last%20commit)](https://github.com/DelCtrlAlt33/hydra-torrent/commits/main)
 
-**[Website](https://hydratorrent.org/)** · **A BitTorrent client, built for your media server.** Search through your own Jackett or Prowlarr, pick up new episodes with RSS rules, and have finished downloads filed into Plex or Jellyfin automatically, with a VPN kill switch built in. Free and open source.
+**One app instead of qBittorrent, Sonarr, Radarr and a VPN container.**
+
+Hydra is a BitTorrent client, built for your media server. Search through your own Jackett or Prowlarr, pick up new episodes with RSS rules, and have finished downloads filed into Plex or Jellyfin automatically, with a VPN kill switch built in. Free and open source. **[hydratorrent.org](https://hydratorrent.org/)**
 
 ![Search for a film in Hydra, it downloads through the VPN, and it shows up in Plex ready to play](screenshots/Demo.gif)
 
 *Search, download, and it's in Plex: the [one-minute demo](https://hydratorrent.org/#demo) at normal speed. Sintel &copy; Blender Foundation, CC BY 3.0.*
+
+**Tested, with the method and raw logs in the repo:**
+
+- **24 of 24** Internet Archive downloads finished in a 3 hour race. Transmission finished 21 and qBittorrent 1. ([results](benchmarks/archive-race/RESULTS.md))
+- **30,000 torrents** all seeding again about 25 seconds after a restart. ([results](benchmarks/seeding-30k/RESULTS.md))
+- **About a second** to get off the real network when the VPN was cut mid-download. ([how it was tested](https://hydratorrent.org/kill-switch.html))
 
 ## Install
 
@@ -33,7 +41,11 @@ Or as a one-liner: `docker run -d --name hydra-torrent -p 8765:8765 -p 6001:6001
 
 **Built-in VPN:** put your provider's WireGuard config in `./data/wireguard/` and add `--cap-add=NET_ADMIN` (or uncomment `cap_add` in the compose file). Hydra brings up the tunnel itself, routes everything through it, and won't start without it. Details in [docs/vpn.md](docs/vpn.md#docker-and-unraid-built-in-wireguard).
 
-Settings and downloads live in `./data` (finished and in-progress downloads are in `./data/downloads`). The container runs as root, so those files are root-owned: use `sudo` to move or delete them, or run `sudo chown -R $USER ./data` once. If you get a permission error running `docker`, use `sudo docker compose up -d` or add yourself to the `docker` group.
+Settings and downloads live in `./data` (finished and in-progress downloads are in `./data/downloads`). By default the container runs as root, so those files are root-owned. To run it as your own user instead, set `PUID` and `PGID` in the compose file (your numbers are in the output of `id`). Hydra then owns `./data` as that user, and the built-in VPN still works. If you get a permission error running `docker`, use `sudo docker compose up -d` or add yourself to the `docker` group.
+
+### Unraid
+
+Open the **Apps** tab, search for **Hydra Torrent** and press Install. For the built-in VPN, put your provider's WireGuard config in `/mnt/user/appdata/hydra-torrent/wireguard/` and restart the container.
 
 ### Linux (Ubuntu, Debian, LXC, VM)
 
