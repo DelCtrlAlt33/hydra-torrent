@@ -1422,8 +1422,12 @@ def test_store_save_is_throttled_but_state_changes_save_immediately(tmp_path, mo
     store._SAVE_MIN_GAP = 0.05
     settle = lambda: time.sleep(0.15)
     # "Immediate" saves run on a background thread straight away, never on
-    # the caller's thread, so give them a moment.
-    soon = lambda: time.sleep(0.03)
+    # the caller's thread. Wait for them (less than the 2 seconds a routine
+    # change may take): on GitHub's Mac a thread can start late.
+    def soon():
+        n, end = len(saves), time.perf_counter() + 1.5
+        while len(saves) == n and time.perf_counter() < end:
+            time.sleep(0.005)
 
     store.add("a", "magnet:?xt=urn:btih:x", 1, None)
     soon()
@@ -1446,9 +1450,11 @@ def test_store_save_is_throttled_but_state_changes_save_immediately(tmp_path, mo
     soon()
     assert len(saves) == 3
 
+    store._SAVE_MIN_GAP = 1.0                    # long enough to look before it's up
     store.add("b", "magnet:?xt=urn:btih:y", 1, None)
     store.add("c", "magnet:?xt=urn:btih:z", 1, None)
     assert len(saves) == 3                       # right after a save: held back...
+    soon()
     settle()
     assert len(saves) == 4                       # ...and saved once, shortly after
 
@@ -1457,21 +1463,24 @@ def test_store_never_saves_on_the_callers_thread(tmp_path, monkeypatch):
     """With 30,000 torrents a save took 0.8s and ran inside update(), so a
     restart rewrote the whole file once per torrent re-added (hours)."""
     store = hd.DaemonStore(path=str(tmp_path / "transfers.json"))
-    saves = []
+    saves, saving = [], threading.Event()
     def slow_save(p):
+        saves.append(store.get("a")["bytes_done"])
+        saving.set()
         time.sleep(0.3)
-        saves.append(p)
     monkeypatch.setattr(store, "save", slow_save)
     store.add("a", "magnet:?xt=urn:btih:x", 1, None)
+    # Changes made before the first save starts go into that one, so let it start.
+    assert saving.wait(10)
     t0 = time.perf_counter()
-    for i in range(200):
-        store.update("a", paused=bool(i % 2))    # every one a "save now" change
-    assert time.perf_counter() - t0 < 0.2, "update() waited for a save"
+    for i in range(1, 201):
+        store.update("a", bytes_done=i, paused=bool(i % 2))    # every one a "save now" change
+    assert time.perf_counter() - t0 < 0.25, "update() waited for a save"
     end = time.perf_counter() + 15               # first save, gap (2 x save time), second save
     while len(saves) < 2 and time.perf_counter() < end:
         time.sleep(0.05)
     time.sleep(1.2)                              # long enough for a third one to show up
-    assert len(saves) == 2, "changes made during a save go into one more save, not 200"
+    assert saves == [0, 200], "changes made during a save go into one more save, not 200"
 
 
 # ---------------------------------------------------------------------------
