@@ -58,6 +58,7 @@
   .kicker { font:600 1.1rem/1.4 var(--sans); color:var(--muted); margin:0 0 1.1rem; }
   .promise { font:600 1.7rem/1.25 var(--sans); letter-spacing:-.01em; color:#fff; margin:0 0 1.1rem; }
   .lead p { color:var(--text); max-width:42rem; }
+  .lead .instead { font:600 1.12rem/1.45 var(--sans); color:var(--link); margin:-.5rem 0 1.1rem; }
 
   /* download */
   .cta { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:.8rem; max-width:38rem; margin:1.5rem 0 .7rem; }
@@ -88,6 +89,13 @@
   .shot video { display:block; width:100%; height:auto; background:#000; }
   .shot figcaption, .gal figcaption { font:.82rem var(--sans); color:var(--muted); padding:.5rem .8rem; border-top:1px solid var(--line); background:var(--panel); }
 
+  /* proof */
+  .proof { list-style:none; margin:1.6rem 0 0; padding:0; display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:1rem; }
+  .proof a { display:block; height:100%; padding:1rem 1.2rem 1.1rem; background:var(--panel); border:1px solid var(--line); border-top:2px solid var(--accent); border-radius:8px; text-decoration:none; color:var(--text); }
+  .proof a:hover { border-color:var(--accent); background:var(--panel-2); color:#fff; }
+  .proof b { display:block; font:700 1.9rem/1.15 var(--sans); letter-spacing:-.02em; color:#fff; margin-bottom:.35rem; }
+  .proof span { display:block; font-size:.92rem; line-height:1.5; }
+
   /* how it works */
   .steps { list-style:none; margin:0; padding:0; display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:1rem; counter-reset:s; }
   .steps li { background:var(--panel); border:1px solid var(--line); border-radius:8px; padding:1.1rem 1.2rem 1.2rem; counter-increment:s; position:relative; }
@@ -102,6 +110,18 @@
   .steps li, .gal figure { min-width:0; }
   .card.wide { grid-column:1 / -1; border-color:var(--line-2); background:linear-gradient(180deg,var(--panel-2),var(--panel)); }
   .card p { margin:.15rem 0 0; font-size:.96rem; }
+
+  .rows { display:grid; gap:2.6rem; }
+  .rows section { display:grid; grid-template-columns:minmax(0,5fr) minmax(0,8fr); gap:1.8rem; align-items:center; }
+  .rows section > * { min-width:0; }
+  .rows h3 { font-size:1.28rem; line-height:1.3; letter-spacing:-.01em; margin-bottom:.5rem; }
+  .rows .shot { margin:0; }
+  .also { margin:3rem 0 .9rem; font-size:1.1rem; }
+  .more { list-style:none; margin:0; padding:0; display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:.9rem 2rem; }
+  .more li { font-size:.95rem; line-height:1.55; padding-left:1rem; border-left:2px solid var(--line-2); }
+  .more b { color:#fff; }
+  .unraid { margin-top:1.4rem; }
+  #yours { align-items:start; }
 
   /* gallery */
   .gal { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:1rem; }
@@ -138,7 +158,8 @@
     pre#log { align-self:stretch; }
     h1 { font-size:2rem; }
     .steps { grid-template-columns:minmax(0,1fr); } .steps li::after { content:"\2193"; right:auto; left:1.2rem; top:auto; bottom:-1.05rem; }
-    .grid, .gal, .install { grid-template-columns:minmax(0,1fr); }
+    .grid, .gal, .install, .proof, .more, .rows section { grid-template-columns:minmax(0,1fr); }
+    .rows section { gap:.9rem; } .proof a { padding:.85rem 1.1rem; }
     .cta { grid-template-columns:minmax(0,1fr); max-width:none; } .btn { min-width:0; }
   }
   /* click an image to see it large */
@@ -171,10 +192,9 @@
   </div>
   <div class="lead">
     <h1>Hydra Torrent</h1>
-    <p class="kicker">A BitTorrent client, built for your media server.</p>
     <p class="promise">Your shows, downloaded and filed while you sleep.</p>
-    <p>Hydra Torrent is free, open source, and does the boring part for you. It searches through your own Jackett, picks up new episodes with RSS rules, sorts finished downloads into your Plex or Jellyfin library, and tells the server to take a look. You just open Plex or Jellyfin and press play.</p>
-    <p><strong>One app instead of qBittorrent, Sonarr, Radarr and a VPN container.</strong></p>
+    <p class="instead">One app instead of qBittorrent, Sonarr, Radarr and a VPN container.</p>
+    <p>Hydra Torrent is a free, open-source BitTorrent client, built for your media server. It searches through your own Jackett, picks up new episodes with RSS rules, sorts finished downloads into your Plex or Jellyfin library, and tells the server to take a look. You just open Plex or Jellyfin and press play.</p>
 
     <div class="cta">
       <a class="btn btn-primary" id="dl-win" href="https://github.com/DelCtrlAlt33/hydra-torrent/releases/latest">
@@ -182,12 +202,11 @@
         <span class="s" id="dl-win-sub">HydraTorrent.exe &middot; latest release</span>
       </a>
       <a class="btn btn-ghost" id="dl-linux" href="#install">
-        <span class="t">Linux &amp; Docker</span>
-        <span class="s">install in three commands</span>
+        <span class="t">Docker, Unraid &amp; Linux</span>
+        <span class="s">see the install steps</span>
       </a>
     </div>
     <p class="smartscreen">The Windows exe isn't code-signed yet, so SmartScreen may warn the first time you run it. Choose <b>More info</b>, then <b>Run anyway</b>.</p>
-    <p class="sha" id="sha-row"><span>SHA256</span> <code id="sha-val"></code> <button class="copy" type="button" data-copy-from="sha-val">copy</button></p>
     <p class="rel"><span id="ver">Open source &middot; MIT licensed &middot; Windows, Linux and Docker</span> &middot; <a href="https://github.com/DelCtrlAlt33/hydra-torrent">Source code</a></p>
   </div>
 </header>
@@ -196,6 +215,12 @@
   <img src="img/Downloads.png" width="1576" height="1000" alt="Hydra Torrent showing the live world map of peers, three Linux ISO downloads, a VPN-protected badge, and the peer list with a country flag for each peer">
   <figcaption>Three downloads running through the VPN, the live map of where your peers are, and the peer list with a flag for every peer.</figcaption>
 </figure>
+
+<ul class="proof">
+  <li><a href="tested.html"><b>24 of 24</b><span>Internet Archive downloads finished in a 3 hour race. Transmission finished 21 and qBittorrent 1.</span></a></li>
+  <li><a href="tested.html"><b>30,000</b><span>torrents all seeding again about 25 seconds after a restart.</span></a></li>
+  <li><a href="kill-switch.html"><b>1 second</b><span>is about how long it took to get off the real network when I cut the VPN mid-download.</span></a></li>
+</ul>
 
 <h2 id="how">How it works</h2>
 <ol class="steps">
@@ -212,31 +237,39 @@
 </figure>
 
 <h2>What it does</h2>
-<div class="grid">
-  <div class="card wide"><h3>Tested with 30,000 torrents</h3><p>Restart Hydra with 30,000 torrents and they are all seeding again in about 25 seconds. Bring your qBittorrent library with you and nothing needs checking again. See <a href="tested.html">what Hydra can handle, and how it was measured</a>. Run a private tracker? <a href="trackers.html">Here is what Hydra sends, and how to check it</a>.</p></div>
-  <div class="card"><h3>Finishes stalled downloads</h3><p>Plenty of Internet Archive torrents have no seeders, only the Archive's own servers, and can stall partway. Hydra finds the server that has the files and fetches the missing pieces itself, checking every one. If a download truly can't finish, it says so and tells you why.</p></div>
-  <div class="card"><h3>Everything in one place</h3><p>Search, download, RSS, filing and the Plex or Jellyfin scan all happen in the same app.</p></div>
-  <div class="card"><h3>Search is built in</h3><p>Connect your own Jackett (or the Prowlarr you already run) and pick your own indexers. Hydra ships with none, so every source is your choice.</p></div>
-  <div class="card"><h3>Built on libtorrent</h3><p>The same BitTorrent library that qBittorrent and Deluge use.</p></div>
-  <div class="card"><h3>RSS rules</h3><p>New episodes get grabbed as they appear. Seed ratio limits and auto-remove.</p></div>
-  <div class="card"><h3>Auto-filing</h3><p>Movies, TV and anime go into the right folders, and Plex and Jellyfin are told to scan.</p></div>
-  <div class="card"><h3>Runs anywhere</h3><p>Windows exe with a tray icon, a Linux service, or Docker. Manage it from any browser on your network.</p></div>
-  <div class="card"><h3>Pick your files</h3><p>Choose which files in a torrent to download, and where to save them, before anything starts.</p></div>
-  <div class="card"><h3>On your phone</h3><p>The whole app works in your phone's browser: map, downloads, search and settings. Find something from the couch and it's downloading before you've put the phone down.</p></div>
-  <div class="card"><h3>27 themes</h3><p>From quiet to fluoro: Kill Switch, Hot Pink Riot, Acid Rave, Glitch and more, each repainting the map in its own colours.</p></div>
-  <div class="card"><h3>See your swarm</h3><p>A live map of where your peers are, as it happens (country level). Every country you've traded with lights up on your passport, with a card for each: first peer, data each way, and which clients people there use.</p></div>
-  <div class="card wide"><h3>VPN kill switch</h3><p>Hydra binds torrent traffic to your VPN interface and arms the kill switch itself the first time it sees a VPN. If the tunnel drops, every transfer pauses and no sockets stay open on your real connection, then everything resumes when the VPN is back. I measured it on a real drop: with the switch off, Hydra rebound to the real network and kept downloading on my real IP. With it on, nothing ran on a real interface within about a second. Click the head up top to see it, or read <a href="kill-switch.html">how it was tested</a>.</p></div>
-  <div class="card wide"><h3>VPN in the box</h3><p>On Docker and Unraid, drop your VPN provider's WireGuard config into Hydra's data folder and it brings up the tunnel itself: no gluetun, no second container. Everything goes through it, DNS included, while the web UI, Jackett and Plex on your network stay reachable. If the tunnel can't come up, Hydra doesn't start, so it never runs on your real connection. Works with PIA, Mullvad, ProtonVPN, AirVPN or your own WireGuard server. <a href="https://github.com/DelCtrlAlt33/hydra-torrent/blob/main/docs/vpn.md#docker-and-unraid-built-in-wireguard">Setup guide</a>.</p></div>
+<div class="rows">
+  <section>
+    <div><h3>New episodes turn up by themselves</h3><p>Tell Hydra which show you follow and what quality you want. It watches for new episodes and grabs them, or fetches a whole season at once.</p></div>
+    <figure class="shot"><img src="img/AutoDL.png" loading="lazy" width="1280" height="425" alt="The Auto-DL tab watching Pioneer One, Big Buck Bunny and Tears of Steel, with six episodes of Pioneer One being added"><figcaption>Three on watch. It has just found six episodes of the first.</figcaption></figure>
+  </section>
+  <section>
+    <div><h3>Search without leaving the app</h3><p>Connect your own Jackett, or the Prowlarr you already run, and pick your own indexers. Hydra ships with none, so every source is your choice. Choose which files you want before anything starts.</p></div>
+    <figure class="shot"><img src="img/SearchResults.png" loading="lazy" width="1280" height="382" alt="Search results for Sintel with quality, size and seed count"><figcaption>Searching for Sintel, a free film.</figcaption></figure>
+  </section>
+  <section>
+    <div><h3>Straight into Plex or Jellyfin</h3><p>Movies, TV and anime go into the right folders, subtitles included. Then the server is told to scan, so it's there when you sit down.</p></div>
+    <figure class="shot"><img src="img/Plex.jpg" loading="lazy" width="1040" height="530" alt="Sintel in Plex, ready to play"><figcaption>The same film, ready to play. Sintel &copy; Blender Foundation, CC BY 3.0.</figcaption></figure>
+  </section>
+  <section>
+    <div><h3>A kill switch that was tested for real</h3><p>If the VPN drops, every transfer pauses and nothing stays open on your real connection. It all resumes when the VPN is back. <a href="kill-switch.html">How it was tested</a>, including the leak the test found.</p><p>On Docker and Unraid, Hydra can also <a href="https://github.com/DelCtrlAlt33/hydra-torrent/blob/main/docs/vpn.md#docker-and-unraid-built-in-wireguard">run the VPN itself</a> from your provider's WireGuard file, with no second container.</p></div>
+    <figure class="shot"><img src="img/VPN.gif" loading="lazy" width="1100" height="700" alt="The VPN tunnel drops mid-download: the badge turns to VPN down, downloads paused, every transfer pauses, and both resume when the tunnel returns"><figcaption>Recorded on a real VPN drop.</figcaption></figure>
+  </section>
 </div>
 
-<h2>Screenshots</h2>
-<div class="gal">
-  <figure class="wide"><img src="img/Phone.png" loading="lazy" width="1270" height="686" alt="Hydra on a phone in the Kill Switch theme: transfers with the live map, search results, and the theme picker"><figcaption>On your phone: the live map and your downloads, search, and the theme picker.</figcaption></figure>
-  <figure class="wide"><img src="img/Themes.png" loading="lazy" width="1576" height="1002" alt="The Transfers screen in four themes: Kill Switch, Hot Pink Riot, Acid Rave and Glitch"><figcaption>Four of the 27 themes: Kill Switch, Hot Pink Riot, Acid Rave and Glitch. The map repaints with each one.</figcaption></figure>
-  <figure class="wide"><img src="img/VPN.gif" loading="lazy" width="1100" height="700" alt="The VPN tunnel drops mid-download: the badge turns to VPN down, downloads paused, every transfer pauses, and both resume when the tunnel returns"><figcaption>The kill switch, recorded for real: the tunnel drops, everything pauses, and it all resumes when the VPN is back.</figcaption></figure>
-  <figure class="wide"><img src="img/Search.gif" loading="lazy" width="1100" height="340" alt="Searching through Jackett"><figcaption>Searching through your Jackett.</figcaption></figure>
-  <figure class="wide"><img src="img/Title.gif" loading="lazy" width="1000" height="374" alt="The live world map of connected peers"><figcaption>The live swarm map.</figcaption></figure>
-  <figure class="wide"><img src="img/Passport.png" loading="lazy" width="1360" height="625" alt="The passport map: countries Hydra has traded with are lit up, with a hover card for the United Kingdom"><figcaption>The passport: every country you've traded with, and what people there use.</figcaption></figure>
+<h3 class="also">Also in there</h3>
+<ul class="more">
+  <li><b>Finishes stalled downloads.</b> When a torrent has no seeders, only a web server, Hydra finds the server and fetches the missing pieces itself. If it truly can't finish, it tells you why.</li>
+  <li><b>Moves in from qBittorrent.</b> Bring your library with you, with nothing to download or check again.</li>
+  <li><b>Looks after your ratio.</b> Set how long each tracker needs you to seed. <a href="trackers.html">For tracker staff</a>.</li>
+  <li><b>Runs anywhere.</b> Windows, Linux or Docker, and you can use it from any browser on your network.</li>
+  <li><b>Built on libtorrent,</b> the same library qBittorrent and Deluge use.</li>
+  <li><b>A live map of your swarm,</b> and a passport of every country you've traded with.</li>
+</ul>
+
+<h2>Make it yours</h2>
+<div class="gal" id="yours">
+  <figure><img src="img/Phone.png" loading="lazy" width="1270" height="686" alt="Hydra on a phone in the Kill Switch theme: transfers with the live map, search results, and the theme picker"><figcaption>The whole app on your phone: start a download from the couch.</figcaption></figure>
+  <figure><img src="img/Themes.png" loading="lazy" width="1576" height="1002" alt="The Transfers screen in four themes: Kill Switch, Hot Pink Riot, Acid Rave and Glitch"><figcaption>Four of the 27 themes: Kill Switch, Hot Pink Riot, Acid Rave and Glitch.</figcaption></figure>
 </div>
 
 <h2 id="faq">FAQ</h2>
@@ -246,14 +279,17 @@
   <details><summary>Do I need Plex, Jellyfin or Jackett?</summary><p>No. Paste a magnet link or open a .torrent file and it downloads. Plex and Jellyfin are only for auto-filing and library scans, and Jackett (or Prowlarr) is only for the built-in search.</p></details>
   <details><summary>Does it work with Sonarr or Radarr?</summary><p>No. Hydra isn't a download client for them: it does the core of their job itself, with search through your Jackett or Prowlarr, RSS rules that grab new episodes, and filing into Plex or Jellyfin. It doesn't do quality profiles, upgrading a file you already have, or calendars, so if you rely on those, keep your *arr stack.</p></details>
   <details><summary>What does the VPN kill switch actually do?</summary><p>Hydra binds torrent traffic to your VPN interface. If the tunnel drops, transfers pause and nothing stays open on your real connection. They resume when the VPN is back. It is measured on a real drop: <a href="kill-switch.html">how it was tested, and the leak the test found</a>.</p></details>
-  <details><summary>Why does Windows show a SmartScreen warning?</summary><p>The exe is not code-signed yet, because a signing certificate costs money. Choose More info, then Run anyway. You can check the download against the SHA256 shown above the screenshot.</p></details>
+  <details><summary>Why does Windows show a SmartScreen warning?</summary><p>The exe is not code-signed yet, because a signing certificate costs money. Choose More info, then Run anyway. You can check the download against the SHA256 under <a href="#install">Install</a>.</p></details>
   <details><summary>Is it safe to expose to the internet?</summary><p>No. You can set a web UI password (Settings, Web UI password, or <code>HYDRA_PASSWORD</code> in Docker), and you should if anyone else shares your network. But Hydra is still built for your own network or a VPN: do not forward port 8765.</p></details>
   <details><summary>Where do I report a bug?</summary><p>On the <a href="https://github.com/DelCtrlAlt33/hydra-torrent/issues">GitHub issue tracker</a>.</p></details>
-</div><h2 id="install">Install</h2>
+</div>
+
+<h2 id="install">Install</h2>
 <div class="install">
   <div class="card">
     <h3>Windows</h3>
-    <p class="note">Download <b>HydraTorrent.exe</b> from the latest release and run it. It installs itself (shortcut, Start Menu, tray icon). SmartScreen will warn because the exe is not code-signed: choose More info, then Run anyway. Hydra opens in its own window; to use a browser instead, open <code>http://localhost:8765/ui</code>.</p>
+    <p class="note">Download <b>HydraTorrent.exe</b> from the latest release and run it. It installs itself (shortcut, Start Menu, tray icon). Hydra opens in its own window; to use a browser instead, open <code>http://localhost:8765/ui</code>.</p>
+    <p class="sha" id="sha-row"><span>SHA256</span> <code id="sha-val"></code> <button class="copy" type="button" data-copy-from="sha-val">copy</button></p>
   </div>
   <div class="card">
     <div class="card-head"><h3>Docker</h3><button class="copy" type="button" data-copy-from="c-docker">copy</button></div>
@@ -268,9 +304,11 @@ docker compose up -d</pre></div>
     <div class="code"><pre id="c-linux">git clone https://github.com/DelCtrlAlt33/hydra-torrent.git
 cd hydra-torrent
 sudo bash install.sh</pre></div>
+    <h3 class="unraid">Unraid</h3>
+    <p class="note">Open the <b>Apps</b> tab, search for <b>Hydra Torrent</b> and press Install. For the built-in VPN, put your provider's WireGuard file in <code>/mnt/user/appdata/hydra-torrent/wireguard/</code> and restart the container.</p>
   </div>
 </div>
-<p class="note">On Linux and Docker your browser will show a certificate warning on the first visit. That's expected: the certificate is self-signed.</p>
+<p class="note">On Linux, Docker and Unraid your browser will show a certificate warning on the first visit. That's expected: the certificate is self-signed.</p>
 
 <h2>Before you start</h2>
 <div class="before">
@@ -279,7 +317,6 @@ sudo bash install.sh</pre></div>
     <li><b>Search</b> goes through your own Jackett, since Hydra ships with no indexers. Point it at your Jackett in Settings.</li>
     <li><b>Plex and Jellyfin filing</b> needs Hydra to be able to open your library folders (a mapped drive or a network share works).</li>
     <li><b>Set a password</b> in Settings if other people share your network; the desktop app's own window never asks. Keep Hydra on your own network or behind a VPN either way, and do not expose port 8765 to the internet.</li>
-    <li><b>The Windows exe isn't code-signed,</b> so SmartScreen warns the first time you run it. Choose More info, then Run anyway.</li>
     <li><b>Peer locations</b> are country level.</li>
   </ul>
 </div>
@@ -299,7 +336,7 @@ sudo bash install.sh</pre></div>
   var win = document.getElementById("dl-win"), lin = document.getElementById("dl-linux");
   if (!isWin && win && lin) {                      // Linux / Mac visitors: lead with the install commands
     win.className = "btn btn-ghost"; lin.className = "btn btn-primary";
-    lin.querySelector(".s").textContent = "install in three commands";
+    lin.querySelector(".s").textContent = "see the install steps";
     win.querySelector(".t").textContent = "Windows exe";
   }
   if (!window.fetch) return;
