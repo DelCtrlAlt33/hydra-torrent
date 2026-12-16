@@ -158,6 +158,9 @@ def test_the_servers_found_get_a_turn(engine):
 def test_libtorrent_alone_stalls_on_redirects(archive, engine):
     # Why the probe exists. If a libtorrent release fixes this, this test
     # says so and the probe is just a shortcut.
+    # The first try at a server sometimes fails, and libtorrent then waits 30
+    # seconds: a few of those in a row ran past the 60 allowed here.
+    engine.ses.apply_settings({"urlseed_wait_retry": 3})
     ti, seeds, dest = archive
     h = _add(engine, ti, seeds, dest)
     assert _wait(lambda: h.status().num_pieces >= 3, timeout=60), "the big file's own pieces download"
