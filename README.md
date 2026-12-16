@@ -7,7 +7,7 @@
 
 **One app instead of qBittorrent, Sonarr, Radarr and a VPN container.**
 
-Hydra is a BitTorrent client, built for your media server. Search through your own Jackett or Prowlarr, pick up new episodes with RSS rules, and have finished downloads filed into Plex or Jellyfin automatically, with a VPN kill switch built in. Free and open source. **[hydratorrent.org](https://hydratorrent.org/)**
+Hydra is a BitTorrent client, built for your media server. Search through your own Jackett or Prowlarr, pick up new episodes with RSS rules, and have finished downloads filed into Plex or Jellyfin automatically, with a VPN kill switch built in. Free and open source. **[hydratorrent.org](https://hydratorrent.org/)** · **[Discord](https://discord.gg/9rhFPTmRrJ)**
 
 ![Search for a film in Hydra, it downloads through the VPN, and it shows up in Plex ready to play](screenshots/Demo.gif)
 
@@ -174,7 +174,7 @@ An assistant can't know your Plex token, Jackett key, VPN credentials or your re
 
 ## Status
 
-Works. Runs on Docker, bare-metal Linux, and Windows. Battle-tested on my homelab, shipping it for yours. Issues and pull requests are welcome on [GitHub](https://github.com/DelCtrlAlt33/hydra-torrent/issues).
+Works. Runs on Docker, bare-metal Linux, and Windows. Battle-tested on my homelab, shipping it for yours. Issues and pull requests are welcome on [GitHub](https://github.com/DelCtrlAlt33/hydra-torrent/issues), and there's a [Discord](https://discord.gg/9rhFPTmRrJ) for questions, ideas and showing off your setup.
 
 ## License
 
