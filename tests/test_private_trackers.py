@@ -210,7 +210,8 @@ def test_restart_cleans_the_public_list_off_a_private_torrent(monkeypatch, make_
 
 def test_restart_keeps_a_public_torrents_own_tracker_and_adds_the_list(monkeypatch, make_ti):
     urls = _restore_through_hydra(monkeypatch, make_ti, False, [OWN])
-    assert urls[0] == OWN and set(hd._TRACKERS) <= set(urls)
+    # Not "first": libtorrent moves a tracker that answers to the front.
+    assert {OWN, *hd._TRACKERS} <= set(urls)
 
 
 def test_adding_the_torrent_again_repairs_trackers_lost_to_v1_4_45(monkeypatch, make_ti):

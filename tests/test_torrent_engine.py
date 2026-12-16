@@ -1467,7 +1467,10 @@ def test_store_never_saves_on_the_callers_thread(tmp_path, monkeypatch):
     for i in range(200):
         store.update("a", paused=bool(i % 2))    # every one a "save now" change
     assert time.perf_counter() - t0 < 0.2, "update() waited for a save"
-    time.sleep(0.3 + 0.6 + 0.3 + 0.2)            # first save, gap (2 x save time), second save
+    end = time.perf_counter() + 15               # first save, gap (2 x save time), second save
+    while len(saves) < 2 and time.perf_counter() < end:
+        time.sleep(0.05)
+    time.sleep(1.2)                              # long enough for a third one to show up
     assert len(saves) == 2, "changes made during a save go into one more save, not 200"
 
 
