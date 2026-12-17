@@ -13,6 +13,33 @@ where knowing *why* it broke matters as much as knowing that it's fixed now.
 
 ---
 
+## 2026-12-18 - The list of torrents that could empty itself, and a slimmer top bar (v1.5.4)
+
+**Hydra could lose every torrent in its list by failing to start.** Found while
+testing with Hydra's port taken by another program. The engine starts on its
+own thread, and stopping saves the list. When Hydra gave up, or was told to
+stop, before that thread had read transfers.json, it saved the empty list it
+had at that moment over the real one: five torrents before, none after. The
+downloaded files were never touched. It happened on every system, and a quick
+stop while Hydra was still starting was enough. Now a list that hasn't been
+read yet is never written over (tests/test_list_not_wiped.py runs the real
+program both ways).
+
+**The top bar looked like a strip stuck on top.** It is 34 pixels instead of
+41, and the open tab has a soft pill behind it instead of a line under it. The
+height is in three places (the page, the drag area, the resize strips), so a
+test now keeps them the same.
+
+**A maximized window covered the taskbar and lost the top of its bar.** Hydra
+draws its own title bar, and Windows gives a window without one the whole
+screen plus its invisible borders. Hydra now answers with the space the taskbar
+leaves, on whichever screen the window is.
+
+**Text boxes were in a different font from everything else.** Browsers don't
+pass the page's font on to form fields, so on Windows they were in Arial. The
+two drop-downs in Auto-DL were drawn by the system and didn't match the height
+of the boxes next to them. Hydra now draws them itself.
+
 ## 2026-12-17 - Clearing out hundreds of torrents, and an app you can check (v1.5.3)
 
 **Removing 600 torrents meant clicking 600 times.** The Seeding tab can act on

@@ -19,10 +19,29 @@
   <style>
     *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
 
+    /* Browsers give these their own font (Arial on Windows) unless told not
+       to. Rules below may still ask for the monospace one. */
+    button, input, select, textarea { font-family: inherit; }
+
+    /* The system's own drop-down ignores our height and looks different on
+       every system, so it is drawn here: a box like the text boxes beside it,
+       with a small arrow made of two gradients. */
+    select {
+      appearance: none;
+      -webkit-appearance: none;
+      background-image:
+        linear-gradient(45deg, transparent 50%, var(--muted) 50%),
+        linear-gradient(-45deg, transparent 50%, var(--muted) 50%) !important;
+      background-position: right 15px center, right 10px center !important;
+      background-size: 5px 5px, 5px 5px !important;
+      background-repeat: no-repeat !important;
+      padding-right: 28px !important;
+    }
+
     /* Custom frameless title bar */
     .titlebar {
       display: none;
-      height: 41px;
+      height: 34px;
       background: var(--card);
       border-bottom: 1px solid var(--border);
       align-items: center;
@@ -45,9 +64,10 @@
       background: none;
       border: none;
       padding: 0;
-      margin-left: 24px;
+      margin-left: 18px;
       align-self: stretch;
-      align-items: stretch;
+      align-items: center;
+      gap: 2px;
     }
     .titlebar .tabs {
       -webkit-app-region: no-drag;
@@ -56,9 +76,12 @@
     .titlebar .tab, header .tab {
       display: flex;
       align-items: center;
-      padding: 0 16px;
-      font-size: 13px;
+      height: 24px;
+      padding: 0 12px;
+      font-size: 12.5px;
     }
+    /* Smaller than the badges in Settings, so it doesn't fill the slim bar. */
+    .titlebar .vpn-badge, header .vpn-badge { padding: 2px 9px; font-size: 11.5px; }
     .top-right {
       display: flex;
       align-items: center;
@@ -124,7 +147,7 @@
 
     .titlebar-btn {
       width: 46px;
-      height: 40px;
+      height: 33px;
       border: none;
       background: transparent;
       color: var(--text);
@@ -205,7 +228,7 @@
       align-items: center;
       gap: 16px;
       /* Same height as the desktop app's title bar. */
-      height: 41px;
+      height: 34px;
       position: sticky;
       top: 0;
       z-index: 100;
@@ -342,14 +365,14 @@
       cursor: pointer;
       font-weight: 500;
       color: var(--muted);
-      border-bottom: 2px solid transparent;
-      transition: color 0.2s, border-color 0.2s;
+      border-radius: 5px;
+      transition: color 0.2s, background 0.2s;
       user-select: none;
     }
 
     .tab.active {
       color: var(--accent);
-      border-bottom-color: var(--accent);
+      background: color-mix(in srgb, var(--accent) 14%, transparent);
     }
 
     .tab:hover:not(.active) { color: var(--text); }
@@ -1734,7 +1757,7 @@
     .autodl-row {
       display: flex;
       gap: 8px;
-      align-items: center;
+      align-items: stretch;
       flex-wrap: wrap;
       margin-bottom: 8px;
     }
@@ -1750,7 +1773,7 @@
     }
     .autodl-row input:focus, .autodl-row select:focus { border-color: var(--accent); }
     .autodl-row input::placeholder { color: var(--muted); }
-    .autodl-row select { cursor: pointer; padding: 9px 10px; }
+    .autodl-row select { cursor: pointer; }
     .autodl-name-input { flex: 1; min-width: 180px; }
     .autodl-num { width: 96px; flex-shrink: 0; }
     .autodl-mode { width: 150px; flex-shrink: 0; }
@@ -1804,7 +1827,7 @@
       .header-rates { margin-left: auto; font-size: 11px; }
 
       /* VPN badge: show status word, hide IP address */
-      .vpn-badge { padding: 3px 7px; min-width: 0; }
+      .vpn-badge, header .vpn-badge { padding: 3px 7px; min-width: 0; }
       .vpn-ip { display: none; }
       .vpn-dot { width: 8px; height: 8px; }
 
@@ -1818,8 +1841,8 @@
       /* Tabs: 4 equal-width columns filling full row */
       .tabs { padding: 0; }
       header { flex-wrap: wrap; height: auto; padding-bottom: 0; }
-      header .tabs { order: 10; flex-basis: 100%; margin-left: 0; }
-      header .tab { padding: 10px 4px; justify-content: center; }
+      header .tabs { order: 10; flex-basis: 100%; margin: 4px 0; }
+      header .tab { height: auto; padding: 9px 4px; justify-content: center; }
       .tab { flex: 1; text-align: center; padding: 10px 4px; font-size: 12px; white-space: nowrap; }
 
       /* Magnet row: wrap so input stays full width */
@@ -2045,7 +2068,7 @@
     .sd-bulk span a { color: var(--accent); text-decoration: underline; cursor: pointer; margin-left: 4px; }
     .sd-pager { justify-content: center; }
     .sd-empty { color: var(--muted); font: 13px Consolas, monospace; padding: 24px 4px; }
-    .sd-pointer, .sd-note { font: 12px/1.8 Consolas, 'Cascadia Code', monospace; color: var(--muted); margin: 0 0 10px; }
+    .sd-pointer, .sd-note { font-size: 13px; line-height: 1.6; color: var(--muted); margin: 0 0 10px; }
     .sd-pointer a, .sd-note a { color: var(--accent); text-decoration: underline; cursor: pointer; margin-left: 8px; }
     .sd-note { border: 1px solid var(--border); background: #000; border-radius: 3px; padding: 8px 12px; color: var(--text);
                display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
@@ -2057,7 +2080,7 @@
     .qi-panel { margin-bottom: 14px; font: 12px/1.8 Consolas, 'Courier New', monospace; }
     .qi-panel .qi-warn { display: inline-block; background: var(--accent); color: var(--bg); font-weight: 700; padding: 0 6px; margin: 8px 0; }
     .qi-panel .qi-row { display: flex; gap: 8px; align-items: center; margin: 6px 0; flex-wrap: wrap; }
-    .qi-panel input, .qi-panel select { background: var(--input-bg); border: 1px solid var(--border); color: var(--text); padding: 6px 8px; font: 12px Consolas, monospace; min-width: 0; }
+    .qi-panel input, .qi-panel select { background: var(--input-bg); border: 1px solid var(--border); color: var(--text); padding: 6px 8px; font-size: 12px; min-width: 0; }
     .qi-panel input.qi-path, .qi-panel select { flex: 1; min-width: 220px; }
     .qi-panel button { background: transparent; border: 1px solid var(--border); color: var(--accent); padding: 5px 12px; font: 12px Consolas, monospace; cursor: pointer; }
     .qi-panel button.go { background: var(--accent); color: var(--bg); border-color: var(--accent); font-weight: 700; }

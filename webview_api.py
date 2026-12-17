@@ -10,12 +10,13 @@ import time
 import webview
 
 from window_lookup import find_window
-from window_placement import fix_placement, resize_rect
+from window_placement import fix_placement, maximized_bounds, resize_rect
 
 logger = logging.getLogger("hydra_torrent")
 
 # ── Win32 constants ──────────────────────────────────────────────────────────
 
+WM_GETMINMAXINFO = 0x0024
 WM_NCCALCSIZE = 0x0083
 WM_NCHITTEST = 0x0084
 GWL_STYLE = -16
@@ -24,7 +25,7 @@ WS_THICKFRAME = 0x00040000
 WS_CAPTION = 0x00C00000
 HTCAPTION = 2
 HTCLIENT = 1
-TITLEBAR_HEIGHT = 41           # px - must match .titlebar height in index.html
+TITLEBAR_HEIGHT = 34           # px - must match .titlebar height in index.html
 TITLEBAR_CONTROLS_WIDTH = 138  # px - space reserved for min/max/close buttons
 
 # Clickable spans inside the title bar (tabs, update badge, VPN badge), as
@@ -110,6 +111,36 @@ def _work_area():
     return (r.left, r.top, r.right, r.bottom)
 
 
+class _MonitorInfo(ctypes.Structure):
+    _fields_ = [('cbSize', ctypes.wintypes.DWORD), ('rcMonitor', ctypes.wintypes.RECT),
+                ('rcWork', ctypes.wintypes.RECT), ('dwFlags', ctypes.wintypes.DWORD)]
+
+
+class _MinMaxInfo(ctypes.Structure):
+    _fields_ = [(name, ctypes.wintypes.POINT) for name in (
+        'reserved', 'max_size', 'max_position', 'min_track', 'max_track')]
+
+
+_MonitorFromWindow = ctypes.windll.user32.MonitorFromWindow
+_MonitorFromWindow.restype = ctypes.c_void_p
+_MonitorFromWindow.argtypes = [ctypes.wintypes.HWND, ctypes.wintypes.DWORD]
+_GetMonitorInfoW = ctypes.windll.user32.GetMonitorInfoW
+_GetMonitorInfoW.argtypes = [ctypes.c_void_p, ctypes.POINTER(_MonitorInfo)]
+
+
+def _maximize_inside_work_area(hwnd, lparam):
+    """Answer WM_GETMINMAXINFO for the monitor the window is on."""
+    info = _MonitorInfo(cbSize=ctypes.sizeof(_MonitorInfo))
+    if not _GetMonitorInfoW(_MonitorFromWindow(hwnd, 2), ctypes.byref(info)):     # 2: nearest
+        return
+    m, w = info.rcMonitor, info.rcWork
+    x, y, width, height = maximized_bounds((m.left, m.top, m.right, m.bottom),
+                                           (w.left, w.top, w.right, w.bottom))
+    limits = ctypes.cast(lparam, ctypes.POINTER(_MinMaxInfo)).contents
+    limits.max_position.x, limits.max_position.y = x, y
+    limits.max_size.x, limits.max_size.y = width, height
+
+
 def _virtual_screen():
     gm = ctypes.windll.user32.GetSystemMetrics
     left, top = gm(SM_XVIRTUALSCREEN), gm(SM_YVIRTUALSCREEN)
@@ -162,7 +193,7 @@ _RESIZE_JS = """
     // bar. These invisible resize strips used to run across the whole top edge
     // and right edge, so a click near the top of a button started a resize drag
     // instead of pressing the button. Keep every strip clear of the controls.
-    var T = 41;    // title bar height (TITLEBAR_HEIGHT)
+    var T = 34;    // title bar height (TITLEBAR_HEIGHT)
     var C = 146;   // controls width plus margin (TITLEBAR_CONTROLS_WIDTH + 8)
     var edges = [
         {id:'r-left',   css:'left:0;top:0;width:'+B+'px;height:100%;cursor:ew-resize',              dir:'left'},
@@ -437,6 +468,10 @@ def apply_frameless(window, title='Hydra Torrent'):
     _old_proc = [0]
 
     def _wndproc(hwnd, msg, wparam, lparam):
+        if msg == WM_GETMINMAXINFO:
+            result = CallWindowProcW(_old_proc[0], hwnd, msg, wparam, lparam)
+            _maximize_inside_work_area(hwnd, lparam)
+            return result
         if msg == WM_NCCALCSIZE and wparam:
             return 0  # client area = full window → no border
         if msg == WM_NCHITTEST:

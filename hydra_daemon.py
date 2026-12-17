@@ -573,6 +573,7 @@ class DaemonStore:
 
     def __init__(self, path: str = None) -> None:
         self._data: dict = {}
+        self._file_known = False     # read, or written by us: see save()
         self._lock = threading.Lock()
         self.path = path
         # Set by every change, cleared by the WebSocket broadcaster when it
@@ -789,6 +790,12 @@ class DaemonStore:
         # (atomic_file), so a crash mid-save keeps the previous file instead
         # of leaving a cut-off one that loads as "no transfers at all".
         with atomic_file.lock_for(path):
+            # Not read yet, so nothing here says what is in it. Hydra stopping
+            # while it was still starting (its port taken, or a quick restart)
+            # used to write an empty list over every saved torrent.
+            if not self._file_known and os.path.exists(path):
+                logger.warning("Stopped before the saved transfers were read; leaving them as they are")
+                return
             with self._lock:
                 data = {}
                 for k, v in self._data.items():
@@ -807,6 +814,7 @@ class DaemonStore:
                 # No indent: indenting made the file 4.5x slower to write
                 # (0.73s vs 0.16s at 30,000 torrents), and only Hydra reads it.
                 atomic_file.write_json(path, data)
+                self._file_known = True
                 logger.debug(f"Saved {len(data)} transfer(s) to {path}")
             except Exception as e:
                 logger.error(f"DaemonStore.save failed: {e}")
@@ -845,6 +853,7 @@ class DaemonStore:
                 logger.error(f"Kept the unreadable transfer list at {backup}")
             except OSError:
                 pass
+        self._file_known = True
 
     # ── Internal ──────────────────────────────────────────────────────────────
 

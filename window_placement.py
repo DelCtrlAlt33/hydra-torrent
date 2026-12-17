@@ -18,6 +18,14 @@ MIN_SIZE = (800, 500)       # matches the min_size given to the window
 MIN_VISIBLE = (100, 50)     # at least this much of the window must be on a screen
 
 
+def maximized_bounds(monitor, work):
+    """(x, y, w, h) for a maximized window, measured from the monitor's own
+    corner, as WM_GETMINMAXINFO wants it. Windows gives a window without a
+    title bar the whole monitor plus its invisible borders: the top bar lost its
+    first pixels and the taskbar was covered."""
+    return work[0] - monitor[0], work[1] - monitor[1], work[2] - work[0], work[3] - work[1]
+
+
 def fix_placement(win, virtual, work, maximized=False,
                   min_size=MIN_SIZE, min_visible=MIN_VISIBLE):
     """Return None if the window is fine, else the (x, y, w, h) to move it to.

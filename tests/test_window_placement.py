@@ -8,7 +8,7 @@ display scale, visible to Windows but on no screen.
 """
 import pytest
 
-from window_placement import fix_placement, resize_rect
+from window_placement import fix_placement, maximized_bounds, resize_rect
 
 SCREEN = (0, 0, 1536, 864)
 WORK = (0, 0, 1536, 824)          # minus a 40px taskbar
@@ -95,3 +95,12 @@ def test_result_never_smaller_than_the_minimum(direction):
     _, _, w, h = resize_rect((0, 0, 800, 500), 400, 400, direction)
     _, _, w2, h2 = resize_rect((0, 0, 800, 500), -400, -400, direction)
     assert min(w, w2) >= 800 and min(h, h2) >= 500
+
+
+def test_maximized_leaves_the_taskbar():
+    assert maximized_bounds(SCREEN, WORK) == (0, 0, 1536, 824)
+
+
+def test_maximized_on_a_second_screen_is_measured_from_that_screen():
+    # A screen to the left of the main one, with its taskbar on the left.
+    assert maximized_bounds((-1920, 0, 0, 1080), (-1860, 0, 0, 1080)) == (60, 0, 1860, 1080)
