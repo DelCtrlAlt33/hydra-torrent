@@ -281,6 +281,7 @@
   <details><summary>What does the VPN kill switch actually do?</summary><p>Hydra binds torrent traffic to your VPN interface. If the tunnel drops, transfers pause and nothing stays open on your real connection. They resume when the VPN is back. It is measured on a real drop: <a href="kill-switch.html">how it was tested, and the leak the test found</a>.</p></details>
   <details><summary>Why does Windows show a SmartScreen warning?</summary><p>The exe is not code-signed yet, because a signing certificate costs money. Choose More info, then Run anyway. You can check the download against the SHA256 under <a href="#install">Install</a>.</p></details>
   <details><summary>Is it safe to expose to the internet?</summary><p>No. You can set a web UI password (Settings, Web UI password, or <code>HYDRA_PASSWORD</code> in Docker), and you should if anyone else shares your network. But Hydra is still built for your own network or a VPN: do not forward port 8765.</p></details>
+  <details><summary>How do I uninstall it?</summary><p>On Windows: Settings, Apps, Hydra Torrent, Uninstall. Your downloads always stay. <a href="https://github.com/DelCtrlAlt33/hydra-torrent/blob/main/docs/uninstall.md">The steps for every system</a>.</p></details>
   <details><summary>Where do I get help or report a bug?</summary><p>Ask on <a href="https://discord.gg/9rhFPTmRrJ">Discord</a>, or report a bug on the <a href="https://github.com/DelCtrlAlt33/hydra-torrent/issues">GitHub issue tracker</a>.</p></details>
 </div>
 
@@ -322,7 +323,7 @@ sudo bash install.sh</pre></div>
 </div>
 
 <footer>
-  <p>Hydra Torrent &middot; MIT licence &middot; <a href="tested.html">Test results</a> &middot; <a href="trackers.html">For tracker staff</a> &middot; <a href="https://discord.gg/9rhFPTmRrJ">Discord</a> &middot; <a href="https://github.com/DelCtrlAlt33/hydra-torrent/issues">Report a bug</a> &middot; <a href="https://github.com/DelCtrlAlt33/hydra-torrent/blob/main/CHANGELOG.md">Changelog</a> &middot; <a href="https://github.com/DelCtrlAlt33/hydra-torrent">Source</a></p>
+  <p>Hydra Torrent &middot; MIT licence &middot; <a href="tested.html">Test results</a> &middot; <a href="trackers.html">For tracker staff</a> &middot; <a href="privacy.html">Privacy</a> &middot; <a href="https://discord.gg/9rhFPTmRrJ">Discord</a> &middot; <a href="https://github.com/DelCtrlAlt33/hydra-torrent/issues">Report a bug</a> &middot; <a href="https://github.com/DelCtrlAlt33/hydra-torrent/blob/main/CHANGELOG.md">Changelog</a> &middot; <a href="https://github.com/DelCtrlAlt33/hydra-torrent">Source</a></p>
   <p>No cookies, no analytics. The page only asks GitHub for the latest version number. Only use Hydra for things you have the right to download.</p>
 </footer>
 

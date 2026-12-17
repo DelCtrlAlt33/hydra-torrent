@@ -2,3 +2,4 @@ https://hydratorrent.org/
 https://hydratorrent.org/kill-switch.html
 https://hydratorrent.org/tested.html
 https://hydratorrent.org/trackers.html
+https://hydratorrent.org/privacy.html

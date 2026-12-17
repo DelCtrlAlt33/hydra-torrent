@@ -98,6 +98,7 @@ from daemon_models import (
     ConfigResponse,
     ConfigUpdate,
     SeedingBulkRequest,
+    TransfersBulkRequest,
     QbitImportRequest,
     DaemonStatus,
     HealthStatus,
@@ -525,6 +526,15 @@ _show_window_callback: Optional[callable] = None
 def set_show_window_callback(cb) -> None:
     global _show_window_callback
     _show_window_callback = cb
+
+
+# Set by the desktop app only: what the tray's Exit does.
+_quit_callback: Optional[callable] = None
+
+
+def set_quit_callback(cb) -> None:
+    global _quit_callback
+    _quit_callback = cb
 
 
 # ---------------------------------------------------------------------------
@@ -1898,6 +1908,15 @@ class TorrentEngine:
         ).start()
         return real_name
 
+    @staticmethod
+    def parse_torrent(data: bytes):
+        """The contents of a .torrent file. Raises if it is damaged or not one."""
+        try:
+            return lt.torrent_info(data)
+        except Exception:
+            # Older libtorrent versions require explicit bdecode first
+            return lt.torrent_info(lt.bdecode(data))
+
     def add_torrent_file(self, data: bytes, filename: str) -> str:
         """
         Add a torrent from raw .torrent file bytes.
@@ -1908,11 +1927,7 @@ class TorrentEngine:
         if self.ses is None:
             raise RuntimeError("libtorrent session not ready yet - try again shortly")
 
-        try:
-            ti = lt.torrent_info(data)
-        except Exception:
-            # Older libtorrent versions require explicit bdecode first
-            ti = lt.torrent_info(lt.bdecode(data))
+        ti = self.parse_torrent(data)
 
         existing = self._claim(ti.info_hashes(), for_preview=False)
         if existing is not None:
@@ -4284,6 +4299,16 @@ def show_window() -> dict:
     return {"shown": False}
 
 
+@app.post("/app/quit", dependencies=[Depends(_require_api_key)])
+def quit_app(background_tasks: BackgroundTasks) -> dict:
+    """Save and close the Windows app, as the tray's Exit does. The uninstaller
+    uses it. Does nothing on a server or in Docker, where no app is registered."""
+    if _quit_callback is None:
+        return {"quitting": False}
+    background_tasks.add_task(_quit_callback)       # after this answer is sent
+    return {"quitting": True}
+
+
 @app.get("/status", dependencies=[Depends(_require_api_key)])
 def get_status() -> DaemonStatus:
     """Overall daemon status including VPN and aggregate transfer stats."""
@@ -4403,6 +4428,16 @@ async def upload_torrent_file(background_tasks: BackgroundTasks, file: UploadFil
         raise HTTPException(status_code=400, detail="File too large (max 10 MB)")
 
     fname = file.filename or 'upload.torrent'
+
+    # Checked before answering. It used to say "accepted" and fail in the
+    # background, where only the log ever heard about it.
+    try:
+        engine.parse_torrent(data)
+    except Exception as e:
+        logger.warning(f"Not a usable torrent file '{fname}': {e}")
+        raise HTTPException(
+            status_code=400,
+            detail="That file is damaged or isn't a torrent. Try downloading it again.")
 
     def _add() -> None:
         try:
@@ -4703,6 +4738,36 @@ def resume_transfer(name: str) -> dict:
         raise HTTPException(status_code=409, detail="VPN kill switch is on but no VPN is connected")
     engine.resume(name)
     return {"ok": True}
+
+
+@app.post("/transfers/bulk", dependencies=[Depends(_require_api_key)])
+def transfers_bulk(req: TransfersBulkRequest) -> dict:
+    """Remove, pause or resume several transfers. One that fails doesn't stop
+    the rest: it comes back in 'failed'. Names already gone are in 'missing'."""
+    if req.action not in ('remove', 'pause', 'resume'):
+        raise HTTPException(status_code=400, detail="action must be remove, pause or resume")
+    if req.delete_files and req.action != 'remove':
+        raise HTTPException(status_code=400, detail="delete_files only goes with remove")
+    if req.action == 'resume' and load_config().get('vpn_required', False) and not engine.vpn_ip:
+        raise HTTPException(status_code=409, detail="VPN kill switch is on but no VPN is connected")
+    done, missing, failed = 0, [], []
+    for name in dict.fromkeys(req.names):
+        if store.get(name) is None:
+            missing.append(name)
+            continue
+        try:
+            if req.action == 'remove':
+                engine.remove(name, req.delete_files)
+            elif req.action == 'pause':
+                engine.pause(name)
+            else:
+                engine.resume(name)
+            done += 1
+        except Exception as e:
+            logger.warning(f"Transfers {req.action} failed for '{name}': {e}")
+            failed.append(name)
+    logger.info(f"Transfers: {req.action} {done} torrent(s)" + (", files deleted" if req.delete_files else ""))
+    return {'done': done, 'missing': missing, 'failed': failed}
 
 
 @app.delete("/transfers/{name}", dependencies=[Depends(_require_api_key)])

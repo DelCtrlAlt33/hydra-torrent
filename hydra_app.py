@@ -9,6 +9,12 @@ window, and shows a system tray icon.
 Usage:
     python hydra_app.py       # normal
     pythonw hydra_app.py      # no console window
+    HydraTorrent.exe /S       # install or update without showing anything
+                              # (also --silent). Doesn't start Hydra. Exit code
+                              # 0 done, 1 failed, 2 Hydra is running.
+    HydraTorrent.exe --uninstall      # what Settings > Apps > Uninstall runs.
+                              # With /S it asks nothing and keeps the settings.
+                              # 1602 means the user changed their mind.
 """
 
 import ctypes
@@ -81,6 +87,34 @@ def _load_config() -> dict:
 
 _MUTEX_NAME = "HydraTorrentSingleInstance"
 
+# Package managers (winget and the like) install with no one at the screen.
+_SILENT = any(a.lower() in ('/s', '--silent') for a in sys.argv[1:])
+_UNINSTALL = '--uninstall' in (a.lower() for a in sys.argv[1:])
+_EXIT_FAILED, _EXIT_RUNNING, _EXIT_CANCELLED = 1, 2, 1602
+
+
+def _post_to_running(path: str) -> None:
+    """Ask the Hydra that is already running to do something. Raises if it
+    can't be reached."""
+    import urllib.request
+    cfg = _load_config()
+    scheme = 'https' if cfg.get('daemon_use_ssl', False) else 'http'
+    host = cfg.get('daemon_host', '127.0.0.1')
+    if host == '0.0.0.0':
+        host = '127.0.0.1'
+    req = urllib.request.Request(
+        f"{scheme}://{host}:{int(cfg.get('daemon_port', 8765))}{path}",
+        method="POST",
+        headers={"X-API-Key": cfg.get('daemon_api_key', '')},
+    )
+    ctx = None
+    if scheme == 'https':
+        import ssl
+        ctx = ssl.create_default_context()
+        ctx.check_hostname = False
+        ctx.verify_mode = ssl.CERT_NONE
+    urllib.request.urlopen(req, timeout=3, context=ctx)
+
 
 def _is_other_build() -> bool:
     """True if this exe is not the build that is installed: someone opened a
@@ -112,33 +146,17 @@ def _say_exit_first() -> None:
     )
 
 
-_mutex_handle = ctypes.windll.kernel32.CreateMutexW(None, False, _MUTEX_NAME)
-if ctypes.windll.kernel32.GetLastError() == 183:  # ERROR_ALREADY_EXISTS
+# An uninstall closes the running Hydra itself, so it doesn't count as one.
+_mutex_handle = None if _UNINSTALL else ctypes.windll.kernel32.CreateMutexW(None, False, _MUTEX_NAME)
+if not _UNINSTALL and ctypes.windll.kernel32.GetLastError() == 183:  # ERROR_ALREADY_EXISTS
+    if _SILENT:
+        # The installed exe is in use, so it can't be replaced.
+        sys.exit(_EXIT_RUNNING)
     if _is_other_build():
         _say_exit_first()
         sys.exit(0)
     try:
-        import urllib.request
-        _cfg = _load_config()
-        _scheme = 'https' if _cfg.get('daemon_use_ssl', False) else 'http'
-        _host = _cfg.get('daemon_host', '127.0.0.1')
-        if _host == '0.0.0.0':
-            _host = '127.0.0.1'
-        _port = int(_cfg.get('daemon_port', 8765))
-        _api_key = _cfg.get('daemon_api_key', '')
-        _req = urllib.request.Request(
-            f"{_scheme}://{_host}:{_port}/window/show",
-            method="POST",
-            headers={"X-API-Key": _api_key},
-        )
-        if _scheme == 'https':
-            import ssl
-            _ctx = ssl.create_default_context()
-            _ctx.check_hostname = False
-            _ctx.verify_mode = ssl.CERT_NONE
-            urllib.request.urlopen(_req, timeout=3, context=_ctx)
-        else:
-            urllib.request.urlopen(_req, timeout=3)
+        _post_to_running("/window/show")
     except Exception:
         # Fallback: works for a plain-minimized window, harmless no-op
         # for a cloaked one. Only a window owned by another running copy of
@@ -236,6 +254,15 @@ def _needs_install() -> bool:
     return os.path.abspath(running_exe) != os.path.abspath(installed_exe)
 
 
+def _shortcut_paths() -> list:
+    """Desktop and Start Menu"""
+    links = [os.path.join(os.path.expanduser('~'), 'Desktop', 'Hydra Torrent.lnk')]
+    start_menu = os.path.join(os.environ.get('APPDATA', ''), 'Microsoft', 'Windows', 'Start Menu', 'Programs')
+    if os.path.isdir(start_menu):
+        links.append(os.path.join(start_menu, 'Hydra Torrent.lnk'))
+    return links
+
+
 def _self_install() -> None:
     """Copy exe + assets to %LOCALAPPDATA%\\HydraTorrent, create shortcuts
     and firewall rules. Runs silently on first launch."""
@@ -266,13 +293,15 @@ def _self_install() -> None:
                 "search_mode": "jackett",
             }, f, indent=2)
 
-    # Desktop and Start Menu shortcuts
     icon_path = os.path.join(_INSTALL_DIR, 'image8.ico')
-    links = [os.path.join(os.path.expanduser('~'), 'Desktop', 'Hydra Torrent.lnk')]
-    start_menu = os.path.join(os.environ.get('APPDATA', ''), 'Microsoft', 'Windows', 'Start Menu', 'Programs')
-    if os.path.isdir(start_menu):
-        links.append(os.path.join(start_menu, 'Hydra Torrent.lnk'))
-    _create_shortcuts(links, exe_dst, _INSTALL_DIR, icon_path)
+    _create_shortcuts(_shortcut_paths(), exe_dst, _INSTALL_DIR, icon_path)
+
+    # The entry under Settings > Apps
+    try:
+        import uninstall
+        uninstall.register(exe_dst, uninstall.bundled_version(_BUNDLE_DIR))
+    except Exception:
+        pass
 
     # Firewall rules need admin. Without it netsh can only fail, and Windows
     # asks the user about the firewall itself the first time Hydra listens.
@@ -304,6 +333,70 @@ def _self_install() -> None:
             )
     except Exception:
         pass  # best effort: Windows asks the user about the firewall instead
+
+
+def _silent_install() -> int:
+    """Install or update, then stop. Returns the exit code."""
+    if not getattr(sys, 'frozen', False):
+        return _EXIT_FAILED            # there is no exe to install
+    try:
+        _self_install()
+    except Exception:
+        return _EXIT_FAILED
+    return 0
+
+
+def _ask(text: str, flags: int) -> int:
+    return ctypes.windll.user32.MessageBoxW(None, text, "Hydra Torrent", flags | 0x10000 | 0x40000)
+
+
+def _uninstall() -> int:
+    """Remove the installed Hydra. Downloads are never touched. Returns the
+    exit code."""
+    import subprocess
+    import tempfile
+    import uninstall
+    if not getattr(sys, 'frozen', False):
+        return _EXIT_FAILED
+    yes, no_is_default, question, information = 6, 0x100, 0x4 | 0x20, 0x40
+    settings_too = False
+    if not _SILENT:
+        if _ask("Remove Hydra Torrent from this PC?\n\nYour downloads are kept.", question) != yes:
+            return _EXIT_CANCELLED
+        settings_too = _ask(
+            "Delete your Hydra settings and list of torrents too?\n\n"
+            "Choose No if you might install Hydra again. Your downloads are kept either way.",
+            question | no_is_default) == yes
+
+    os.chdir(tempfile.gettempdir())        # a folder in use can't be removed
+    exe = os.path.join(_INSTALL_DIR, 'HydraTorrent.exe')
+    if not uninstall.stop_running(exe, lambda: _post_to_running("/app/quit")):
+        if not _SILENT:
+            _ask("Hydra is still running and could not be closed, so nothing was removed.\n\n"
+                 "Right-click its icon by the clock, choose Exit, and try again.", 0x30)
+        return _EXIT_RUNNING
+
+    import hydra_tray
+    hydra_tray._disable_startup()
+    if not settings_too and os.path.isfile(_CONFIG_FILE):
+        # Installed again later, it should ask about starting with Windows again.
+        _save_config_values({'tray_startup_initialized': False})
+    for link in _shortcut_paths():
+        try:
+            os.remove(link)
+        except OSError:
+            pass
+    uninstall.remove_files(_INSTALL_DIR, settings_too)
+    if os.path.isfile(exe):
+        script = uninstall.write_last_step(exe, _ps_quote)
+        subprocess.Popen(
+            ['powershell', '-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-File', script],
+            cwd=tempfile.gettempdir(), close_fds=True,
+            creationflags=getattr(subprocess, 'CREATE_NO_WINDOW', 0))
+    uninstall.unregister()
+    if not _SILENT:
+        _ask("Hydra Torrent has been removed. Your downloads are still where they were.", information)
+    return 0
 
 
 def _relaunch_installed() -> bool:
@@ -484,6 +577,11 @@ def _open_callback():
 def main():
     global _daemon_url
 
+    if _UNINSTALL:
+        sys.exit(_uninstall())
+    if _SILENT:
+        sys.exit(_silent_install())
+
     # WebView2's embedded Chromium process doesn't necessarily inherit the
     # same color-management/rasterization path a standalone Edge/Chrome tab
     # uses - reported as the UI looking visibly duller/less saturated in the
@@ -601,6 +699,10 @@ def main():
     # 5. Start tray icon on a background thread
     from hydra_tray import HydraTray
     tray = HydraTray(desktop_mode=True, open_callback=_open_callback)
+    try:
+        hydra_daemon.set_quit_callback(lambda: tray._action_exit(None, None))
+    except Exception:
+        pass
     threading.Thread(
         target=tray.run,
         daemon=True,

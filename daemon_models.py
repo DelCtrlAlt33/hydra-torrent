@@ -51,6 +51,7 @@ class TransferState(BaseModel):
     total_uploaded: int = 0       # cumulative bytes uploaded (all sessions)
     stuck: Optional[int] = None   # files nobody has, while a download can't finish
     skipped_files: List[int] = [] # file indexes it finished without
+    tracker_host: Optional[str] = None   # the Transfers filter searches it too
 
 
 class AddMagnetRequest(BaseModel):
@@ -294,6 +295,15 @@ class SeedingBulkRequest(BaseModel):
     match: Optional[SeedingMatch] = None
     exclude: List[str] = Field(default=[], max_length=2000)
     action: str
+
+
+class TransfersBulkRequest(BaseModel):
+    """Remove, pause or resume the ticked transfers. Always exact names, never
+    a search: what gets removed is what the page showed as ticked. The page
+    sends long lists in parts, so it can show progress and be stopped."""
+    names: List[str] = Field(min_length=1, max_length=500)
+    action: str
+    delete_files: bool = False
 
 
 class QbitImportRequest(BaseModel):

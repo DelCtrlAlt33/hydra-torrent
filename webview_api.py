@@ -312,6 +312,15 @@ class WebViewAPI:
             hf = None
         _titlebar_height_frac = hf if hf is not None and 0 < hf < 1 else None
 
+    def startup_choice(self):
+        """{'on': starts with Windows, 'ask': the user hasn't been asked yet}"""
+        import hydra_tray
+        return hydra_tray.startup_choice()
+
+    def set_startup(self, on):
+        import hydra_tray
+        return hydra_tray.set_startup(bool(on))
+
     def browse_folder(self, current_path=''):
         """Native folder picker for the add-torrent dialog's Save at field.
         Returns the chosen path, or None if cancelled or no window/dialog

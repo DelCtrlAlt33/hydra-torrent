@@ -1,0 +1,71 @@
+name: Windows app
+
+# Builds HydraTorrent.exe from the public code, on GitHub's machine, so anyone
+# can check that the download is what the code says. Runs on every version tag.
+# The exe is kept on the run for 90 days; the release is made from that file, and
+#   gh attestation verify HydraTorrent.exe --repo DelCtrlAlt33/hydra-torrent
+# proves which commit it was built from.
+
+on:
+  push:
+    tags: ["v*.*.*"]
+  workflow_dispatch: {}
+
+permissions:
+  contents: read
+
+jobs:
+  exe:
+    runs-on: windows-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      id-token: write       # both only for the attestation
+      attestations: write
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+
+      - name: Install the exact versions the app is built from
+        run: |
+          python -m pip install -r requirements-build.txt
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+
+      - name: Build
+        run: python build_installer.py
+
+      - name: Read the version
+        id: version
+        env:
+          REF: ${{ github.ref }}
+        run: |
+          $v = python -c "from config import VERSION; print(VERSION)"
+          if ($env:REF -like 'refs/tags/*' -and $env:REF -ne "refs/tags/v$v") { throw "The tag is $env:REF but config.py says $v" }
+          "version=$v" >> $env:GITHUB_OUTPUT
+
+      # Before anything is kept: a missing module only shows when the exe runs.
+      - name: Install it, start it, open its page
+        shell: powershell
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+        run: .\tests\smoke_windows_exe.ps1 installer_package\HydraTorrent.exe $env:VERSION
+
+      - name: Checksum
+        run: |
+          $h = (Get-FileHash installer_package\HydraTorrent.exe).Hash.ToLower()
+          "SHA256 of HydraTorrent.exe: ``$h``" >> $env:GITHUB_STEP_SUMMARY
+          $h
+
+      - name: Record where this exe came from
+        uses: actions/attest-build-provenance@v4
+        with:
+          subject-path: installer_package/HydraTorrent.exe
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: HydraTorrent-exe
+          path: installer_package/HydraTorrent.exe
+          if-no-files-found: error

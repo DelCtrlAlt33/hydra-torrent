@@ -13,6 +13,48 @@ where knowing *why* it broke matters as much as knowing that it's fixed now.
 
 ---
 
+## 2026-12-17 - Clearing out hundreds of torrents, and an app you can check (v1.5.3)
+
+**Removing 600 torrents meant clicking 600 times.** The Seeding tab can act on
+many torrents at once, but it is off unless someone needs it, and Transfers had
+nothing. With 8 or more transfers there is now a line above the list to filter
+them and to select several, then remove, pause or resume those. The filter also
+looks at the tracker's address: on the proving server 33 of the 603 Internet
+Archive torrents have names that don't say so.
+
+**The page could not delete a torrent's files at all.** The X always kept them,
+although the API could delete them. Both ways of removing now use one window
+with that choice, off by default, and it says so when the files are in the Plex
+or Jellyfin library.
+
+**A damaged .torrent file vanished without a word.** Hydra answered "accepted"
+before reading the file, then failed in the background, where only the log heard
+about it. It now reads the file first and says when it is damaged. Picking the
+same file a second time also did nothing at all, because the page never cleared
+its file box after an error.
+
+**Hydra switched on "start with Windows" without asking.** The first run wrote
+the registry entry by itself. The window now asks once, and there is a switch in
+Settings. Nothing changes for people who already have Hydra.
+
+**The Windows exe could only be trusted on my word.** It was built on my own PC.
+GitHub now builds it from the public code, installs and starts it as a check,
+and records which commit it came from, so anyone can verify a download. The exe
+also carries its name and version, which Windows shows in Properties and Task
+Manager.
+
+**There was no way to install without clicking.** `HydraTorrent.exe /S` installs
+or updates and shows nothing, which package managers such as winget need.
+
+**There was no way to uninstall.** People had to find and delete the folder, the
+shortcuts and a registry entry themselves. Hydra is now in Windows' list of
+apps, with an Uninstall button. It never deletes a folder with anything in it,
+only its own files by name, because early versions kept downloads in the app's
+own folder.
+
+Also new: docs/uninstall.md for every system, and a page listing everything
+Hydra connects to (hydratorrent.org/privacy.html).
+
 ## 2026-12-15 - The 76 minute download, a window that never opened, and a container that needn't run as root (v1.5.2)
 
 **One Archive download took 76 minutes while 23 others took 6.** In a race of

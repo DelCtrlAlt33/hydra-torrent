@@ -27,7 +27,7 @@ Pick one. Everything works out of the box. Plex, search and VPN are all optional
 
 **[Download HydraTorrent.exe](https://github.com/DelCtrlAlt33/hydra-torrent/releases/latest)** and double-click it. It installs itself (desktop shortcut, Start Menu entry, tray icon). No Python, no terminal.
 
-Windows may show a SmartScreen warning because the exe is not code-signed. Click **More info**, then **Run anyway**.
+Windows may show a SmartScreen warning because the exe is not code-signed. Click **More info**, then **Run anyway**. From 1.5.3 on, the exe is built by GitHub from the public code, and you can check that: `gh attestation verify HydraTorrent.exe --repo DelCtrlAlt33/hydra-torrent`.
 
 ### Docker
 
@@ -154,6 +154,7 @@ None of this is needed to download torrents. Add what you want, when you want it
 | Seed a lot, use private trackers, or import from qBittorrent | [docs/seeding.md](docs/seeding.md) |
 | Run Hydra and Jackett together behind a VPN in Docker | [docs/recommended-setup.md](docs/recommended-setup.md) |
 | Update to a new version | [docs/updating.md](docs/updating.md) |
+| Uninstall | [docs/uninstall.md](docs/uninstall.md) |
 | Fix a problem | [docs/troubleshooting.md](docs/troubleshooting.md) |
 
 ![Settings](screenshots/Settings1.png)
@@ -175,6 +176,10 @@ An assistant can't know your Plex token, Jackett key, VPN credentials or your re
 ## Status
 
 Works. Runs on Docker, bare-metal Linux, and Windows. Battle-tested on my homelab, shipping it for yours. Issues and pull requests are welcome on [GitHub](https://github.com/DelCtrlAlt33/hydra-torrent/issues), and there's a [Discord](https://discord.gg/9rhFPTmRrJ) for questions, ideas and showing off your setup.
+
+## Privacy
+
+No accounts, no analytics, no tracking. What Hydra does connect to, and why: [hydratorrent.org/privacy.html](https://hydratorrent.org/privacy.html).
 
 ## License
 

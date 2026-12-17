@@ -261,6 +261,23 @@ def _disable_startup() -> None:
 # HydraTray
 # ---------------------------------------------------------------------------
 
+def startup_choice() -> dict:
+    """For the desktop window: is Hydra set to start with Windows, and has the
+    user been asked yet?"""
+    on = _startup_enabled()
+    return {'on': on, 'ask': not on and not _load_config().get('tray_startup_initialized')}
+
+
+def set_startup(on: bool) -> dict:
+    """Start with Windows or not, and remember that the user has chosen."""
+    if on:
+        _enable_startup()
+    else:
+        _disable_startup()
+    _save_config_values({'tray_startup_initialized': True})
+    return startup_choice()
+
+
 class HydraTray:
 
     def __init__(
@@ -465,10 +482,7 @@ class HydraTray:
         self._bulk_action('resume', only_paused=True)
 
     def _action_toggle_startup(self, icon, item) -> None:
-        if _startup_enabled():
-            _disable_startup()
-        else:
-            _enable_startup()
+        set_startup(not _startup_enabled())
         if self._icon:
             self._icon.update_menu()
 
@@ -541,16 +555,11 @@ class HydraTray:
             self._icon.run()
             return
 
-        # 2. Register for startup, once. Doing this on every launch silently
-        # undid "Disable startup" from the menu. If it is already registered
-        # there is nothing to do; otherwise enable it the first time only, and
-        # remember that we did so a later opt-out sticks.
-        if not cfg.get('tray_startup_initialized'):
-            _enable_startup()          # first run; also repairs a stale command
-            cfg['tray_startup_initialized'] = True
-            _save_config_values({'tray_startup_initialized': True})
-        elif _startup_enabled():
-            _enable_startup()          # still on: keep it pointing at the installed exe
+        # 2. Starting with Windows is the user's choice: the window asks once
+        # (startup_choice), and the menu and Settings can change it. Up to 1.5.2
+        # the first run switched it on without asking.
+        if _startup_enabled():
+            _enable_startup()          # on: keep it pointing at the installed exe
 
         # 3. Do first status check immediately so icon starts with correct colour
         self._refresh_status()

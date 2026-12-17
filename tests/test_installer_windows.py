@@ -36,9 +36,11 @@ def test_every_console_program_the_app_starts_runs_without_a_window():
         return b[:b.index("\ndef ", 1)]
 
     calls = re.findall(r"subprocess\.(?:run|Popen|call|check_call|check_output)\(", src)
-    # Console programs only through _run_hidden. The one other start is Hydra
+    # Console programs only through _run_hidden, or hidden the same way when
+    # they have to outlive Hydra (_uninstall). The one other start is Hydra
     # itself (a windowed exe, so no console) in _relaunch_installed.
-    assert len(calls) == 2
+    assert len(calls) == 3
+    assert "subprocess.Popen(" in body_of("_uninstall") and "CREATE_NO_WINDOW" in body_of("_uninstall")
     assert "subprocess.run(" in body_of("_run_hidden") and "CREATE_NO_WINDOW" in body_of("_run_hidden")
     assert "subprocess.Popen(" in body_of("_relaunch_installed")
 
@@ -181,3 +183,28 @@ def test_another_build_says_so_before_handing_over_to_the_running_one():
     src = _source()
     check = src.index("if _is_other_build():\n        _say_exit_first()\n        sys.exit(0)")
     assert src.index("ERROR_ALREADY_EXISTS") < check < src.index("/window/show")
+
+
+def _silent(frozen, install):
+    fake_sys = type("S", (), {"frozen": frozen})()
+    return _functions("_silent_install", sys=fake_sys, _self_install=install, _EXIT_FAILED=1)["_silent_install"]()
+
+
+def test_a_silent_install_reports_how_it_went():
+    done = []
+    assert _silent(True, lambda: done.append(1)) == 0 and done == [1]
+
+    def fails():
+        raise OSError("disk full")
+    assert _silent(True, fails) == 1
+    assert _silent(False, lambda: done.append(2)) == 1 and done == [1]   # no exe to install
+
+
+def test_a_silent_install_shows_nothing_and_starts_nothing():
+    src = _source()
+    # While Hydra runs: an exit code, before the message box or the window.
+    running = src.index("if _SILENT:\n        # The installed exe is in use")
+    assert src.index("ERROR_ALREADY_EXISTS") < running < src.index("if _is_other_build():\n        _say_exit_first()")
+    # Otherwise it ends before anything is started.
+    main = src[src.index("def main():"):]
+    assert main.index("sys.exit(_silent_install())") < main.index("_relaunch_installed()")

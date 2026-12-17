@@ -20,6 +20,7 @@ const saveSrc = 'const collectTrackerRules = () => ({ rules: {} });'
 const autoSrc = slice('const _autoFillTried = {};', '// Debounced live check');
 const uiSrc   = slice('// ── Title bar: the maximize button', '// True once the saved settings have been copied');
 const loadSrc = slice('async function loadSettings() {', 'function toggleAcc(');
+const txMatches = new Function(slice('function txMatches(', 'function txShown(') + '; return txMatches;')();
 
 let pass = 0, fail = 0;
 function check(name, cond) { if (cond) { pass++; console.log('  ok   ' + name); } else { fail++; console.log('  FAIL ' + name); } }
@@ -36,6 +37,14 @@ function fakeDoc(initial = {}) {
 }
 
 (async () => {
+  // ---- Transfers filter: what "select all" then picks, so it has to be exact
+  console.log('transfers filter');
+  const raven = { name: 'raven', tracker_host: 'bt2.archive.org' }, fedora = { name: 'Fedora-KDE-45', tracker_host: 'torrent.fedoraproject.org' };
+  check('finds by tracker, not only by name', txMatches(raven, 'archive.org') && !txMatches(fedora, 'archive.org'));
+  check('ignores upper and lower case', txMatches(fedora, 'fedora-kde'));
+  check('every word has to match', txMatches(fedora, 'fedora 45') && !txMatches(fedora, 'fedora 44'));
+  check('a torrent with no tracker is searched by name', txMatches({ name: 'raven' }, 'rav') && !txMatches({ name: 'raven' }, 'archive'));
+
   // ---- saveSettings ---------------------------------------------------------
   console.log('saveSettings');
   function makeSave(values) {

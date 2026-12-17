@@ -381,8 +381,10 @@
       margin-bottom: 14px;
     }
 
-    .add-row input {
+    /* The filter above the transfers is the same box, by sharing its rules. */
+    .add-row input, .tx-bar input {
       flex: 1;
+      min-width: 0;
       background: var(--input-bg);
       border: 1px solid var(--border);
       border-radius: 2px;
@@ -393,8 +395,8 @@
       transition: border-color 0.2s;
     }
 
-    .add-row input:focus { border-color: var(--accent); }
-    .add-row input::placeholder { color: var(--muted); }
+    .add-row input:focus, .tx-bar input:focus { border-color: var(--accent); }
+    .add-row input::placeholder, .tx-bar input::placeholder { color: var(--muted); }
 
     /* Buttons */
     .btn {
@@ -444,6 +446,30 @@
        of rows, the once-a-second update laid out every one of them and froze
        the page for ~75 ms, which showed as the map's dots jumping. */
     #transfers-list > .tx-item { content-visibility: auto; contain-intrinsic-size: auto 36px; }
+
+    /* Filter and select, above a long list (see syncTxBar) */
+    .tx-bar { display: flex; align-items: stretch; gap: 8px; margin-bottom: 14px; flex-shrink: 0; }
+    .tx-bar[hidden], .tx-bar .sel { display: none; }
+    .tx-bar.selecting .sel { display: block; }
+    .tx-bar-count { align-self: center; color: var(--muted); font-size: 13px; white-space: nowrap; font-variant-numeric: tabular-nums; }
+    .tx-bar.selecting .tx-bar-count { color: var(--text); }
+    /* Same size and lettering as Add, but not filled in. */
+    .tx-bar .btn { background: transparent; border: 1px solid var(--border); color: var(--accent); }
+    .tx-bar .btn:hover:not(:disabled) { border-color: var(--accent); }
+    .tx-bar .btn:disabled { color: var(--muted); opacity: .55; cursor: default; }
+    #transfers-list > .tx-item.tx-hide { display: none; }
+    #transfers-list.selecting .tx-actions { visibility: hidden; }
+    #transfers-list.selecting .tx-chev { width: 13px; height: 13px; border: 1px solid var(--muted); border-radius: 2px; font-size: 0; transform: none; }
+    #transfers-list.selecting .tx-item.picked { border-color: var(--accent); }
+    #transfers-list.selecting .tx-item.picked .tx-chev { background: var(--accent); border-color: var(--accent); }
+    .tx-rm-names { font-size: 12.5px; color: var(--muted); margin-bottom: 16px; }
+    .tx-rm-names div { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; line-height: 1.7; }
+    .tx-rm-names .more { color: var(--text); }
+    .tx-rm-opt { display: flex; gap: 9px; align-items: flex-start; font-size: 13px; line-height: 1.5; cursor: pointer; }
+    .tx-rm-opt input { margin-top: 3px; accent-color: var(--accent); }
+    .tx-rm-moved { display: none; font-size: 12.5px; line-height: 1.5; margin-top: 10px; padding: 8px 11px; border-left: 2px solid var(--accent); }
+    .tx-rm-moved.on:not(:empty) { display: block; }
+    .tx-rm-progress { font-size: 12px; color: var(--muted); min-height: 18px; margin-top: 12px; }
 
     .card {
       background: var(--card);
@@ -1845,6 +1871,13 @@
         row-gap: 3px;
       }
       #transfers-list .tx-name { flex: 1 1 0; }
+      .tx-bar { flex-wrap: wrap; }
+      .tx-bar .btn { padding: 8px 10px; }
+      .tx-bar.selecting .sel { flex: 1 1 auto; padding: 8px 6px; }
+      /* Filter and "done" on the first line, the actions under them. */
+      .tx-bar.selecting input { flex-basis: calc(100% - 90px); }
+      .tx-bar.selecting #tx-count { order: 1; flex-basis: 100%; }
+      .tx-bar.selecting .sel { order: 2; }
       #transfers-list .tx-actions { order: 1; width: auto; }
       /* The stats line never wraps, so a wider speed can't push the
          "Moved" tag onto a line of its own: the status word shortens
@@ -2149,8 +2182,24 @@
     <input type="file" id="torrent-file" accept=".torrent" onchange="uploadTorrent()" style="display:none">
   </div>
   <div class="ws-banner" id="ws-banner">⚡ Reconnecting to live feed...</div>
+  <div class="sd-note" id="startup-note" hidden>
+    <span class="sd-note-text">Start Hydra when Windows starts, so downloads and seeding carry on by themselves? You can change this in Settings.</span>
+    <span class="sd-note-btns">
+      <button class="btn btn-sm btn-pause" onclick="setStartup(false)">No thanks</button>
+      <button class="btn btn-sm btn-primary" onclick="setStartup(true)">Yes</button>
+    </span>
+  </div>
   <div class="sd-note" id="sd-note" hidden></div>
   <div class="sd-pointer" id="sd-pointer" hidden></div>
+  <div class="tx-bar" id="tx-bar" hidden>
+    <input type="text" id="tx-filter" placeholder="filter by name or tracker..." autocomplete="off" spellcheck="false" aria-label="Filter transfers">
+    <span class="tx-bar-count" id="tx-count" aria-live="polite"></span>
+    <button type="button" class="btn sel" id="tx-all" onclick="txToggleAll()">Select all</button>
+    <button type="button" class="btn sel" data-tx-act="pause" onclick="txPauseResume('pause')">Pause</button>
+    <button type="button" class="btn sel" data-tx-act="resume" onclick="txPauseResume('resume')">Resume</button>
+    <button type="button" class="btn sel" data-tx-act="remove" onclick="openTxRemove([..._txPicked])">Remove</button>
+    <button type="button" class="btn" id="tx-select" onclick="txSetSelecting(!_txSelecting)">Select</button>
+  </div>
   <div id="transfers-list">
     <div class="empty">
 <div class="ascii-hero">                  ++++
@@ -2184,6 +2233,21 @@
 <!-- ═══════════════════════════════════════════════════════════════════════ -->
 <!-- Seeding Pane: long-term seeds, grouped by tracker, one page at a time      -->
 <!-- ═══════════════════════════════════════════════════════════════════════ -->
+<div class="modal-overlay" id="tx-rm-overlay" onclick="if(event.target===this) closeTxRemove()">
+  <div class="modal-box" role="dialog" aria-modal="true" aria-labelledby="tx-rm-title">
+    <div class="modal-title" id="tx-rm-title"></div>
+    <div class="tx-rm-names" id="tx-rm-names"></div>
+    <label class="tx-rm-opt"><input type="checkbox" id="tx-rm-files" onchange="txRemoveLabel()">
+      <span>Also delete the files, <b id="tx-rm-size"></b>. This can't be undone.</span></label>
+    <div class="tx-rm-moved" id="tx-rm-moved"></div>
+    <div class="tx-rm-progress" id="tx-rm-progress" aria-live="polite"></div>
+    <div class="modal-actions">
+      <button class="btn btn-pause" id="tx-rm-cancel" onclick="closeTxRemove()">Cancel</button>
+      <button class="btn btn-primary" id="tx-rm-ok" onclick="confirmTxRemove()">Remove</button>
+    </div>
+  </div>
+</div>
+
 <div class="pane" id="pane-seeding">
   <div class="sd-panel qi-panel" id="qi-panel" hidden></div>
   <div class="sd-panel">
@@ -2422,6 +2486,27 @@
           </div>
           <div class="acc-subtext">
             Auto-generated key for external access to Hydra's API. You only need this if you're using remote control or scripting Hydra.
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Windows: only in the desktop app's own window -->
+    <div class="acc-item" data-acc="windows" id="acc-windows" style="display:none">
+      <div class="acc-head" onclick="toggleAcc(this)">
+        <svg class="acc-chevron" viewBox="0 0 10 10"><path d="M2 1l5 4-5 4" fill="none" stroke="currentColor" stroke-width="1.6"/></svg>
+        <span class="acc-icon">&#9635;</span>
+        <span class="acc-title">Windows</span>
+        <span class="acc-summary" id="acc-summary-windows"></span>
+      </div>
+      <div class="acc-body">
+        <div class="acc-body-inner single">
+          <div class="acc-toggle-row">
+            <label class="switch"><input type="checkbox" id="cfg-startup" onchange="setStartup(this.checked)"><span class="track"></span></label>
+            <div>
+              Start Hydra when Windows starts
+              <div class="hint">Downloads and seeding then carry on by themselves after a restart.</div>
+            </div>
           </div>
         </div>
       </div>
@@ -3337,6 +3422,7 @@ function renderTransfers(list) {
 <div class="ascii-title">H Y D R A &nbsp; T O R R E N T</div>
 <span class="hint">Paste a magnet link or upload a .torrent to get started</span>
 </div>`;
+    syncTxBar();
     return;
   }
 
@@ -3390,6 +3476,7 @@ function renderTransfers(list) {
       }
     }
   });
+  syncTxBar();
 }
 
 // ═══════════════════════════════════════════════════════════════════════════
@@ -4548,6 +4635,32 @@ document.getElementById('magnet-input').addEventListener('keydown', e => {
 });
 
 // ═══════════════════════════════════════════════════════════════════════════
+// Start with Windows (the desktop app only)
+// ═══════════════════════════════════════════════════════════════════════════
+function showStartup(choice) {
+  document.getElementById('startup-note').hidden = !choice.ask;
+  document.getElementById('acc-windows').style.display = '';
+  document.getElementById('cfg-startup').checked = choice.on;
+  setSummary('windows', choice.on ? 'Starts with Windows' : 'Starts when you open it');
+}
+
+async function loadStartup() {
+  const api = window.pywebview && pywebview.api;
+  if (!(api && api.startup_choice)) return;
+  try { showStartup(await api.startup_choice()); } catch (e) { /* leave it hidden */ }
+}
+window.addEventListener('pywebviewready', loadStartup);
+
+async function setStartup(on) {
+  try {
+    const choice = await pywebview.api.set_startup(on);
+    showStartup(choice);
+    if (choice.on !== on) toast('Windows did not let Hydra change that', 'err');
+    else toast(on ? 'Hydra will start with Windows' : 'Hydra will not start with Windows', 'ok');
+  } catch (e) { toast('Could not save: ' + e.message, 'err'); }
+}
+
+// ═══════════════════════════════════════════════════════════════════════════
 // Upload .torrent file
 // ═══════════════════════════════════════════════════════════════════════════
 async function uploadTorrent() {
@@ -4572,13 +4685,14 @@ async function uploadTorrent() {
     });
     if (r.status === 202) {
       toast('Torrent file accepted, loading…', 'ok');
-      fileInput.value = '';
     } else {
       const d = await r.json();
       toast('Error: ' + (d.detail || r.status), 'err');
     }
   } catch (e) {
     toast('Upload failed: ' + e.message, 'err');
+  } finally {
+    fileInput.value = '';   // or picking the same file again does nothing
   }
 }
 
@@ -4613,20 +4727,195 @@ async function resumeTransfer(name) {
   }
 }
 
-async function removeTransfer(name) {
-  if (!confirm(`Remove "${name}"?\n\nClick OK to remove (files kept on disk).`)) return;
-  const encoded = encodeURIComponent(name);
+// ═══════════════════════════════════════════════════════════════════════════
+// Transfers: filter, select several, and the remove window
+// The bar only shows from TX_BAR_FROM transfers up, so a short list stays as
+// simple as it was. What gets removed is always the list of ticked names.
+// ═══════════════════════════════════════════════════════════════════════════
+const TX_BAR_FROM = 8;
+let _txSelecting = false;
+let _txFilter = '';
+let _txLastPicked = null;         // for shift-click
+const _txPicked = new Set();
+
+// Every word must be in the name or the tracker's address.
+function txMatches(t, filter) {
+  const hay = (t.name + ' ' + (t.tracker_host || '')).toLowerCase();
+  return filter.toLowerCase().split(/\s+/).every(w => hay.includes(w));
+}
+
+function txShown() {
+  return (_lastTransfers || []).filter(t => !_txFilter || txMatches(t, _txFilter));
+}
+
+// After every list update and every click: show/hide rows, ticks and the bar.
+function syncTxBar() {
+  const list = _lastTransfers || [];
+  const here = new Set(list.map(t => t.name));
+  _txPicked.forEach(n => { if (!here.has(n)) _txPicked.delete(n); });
+  const bar = document.getElementById('tx-bar');
+  const on = list.length >= TX_BAR_FROM || _txSelecting || !!_txFilter;
+  bar.hidden = !on;
+  if (!list.length) { _txSelecting = false; }
+  const shown = new Set(txShown().map(t => t.name));
+  const box = document.getElementById('transfers-list');
+  box.classList.toggle('selecting', _txSelecting);
+  box.querySelectorAll('.tx-item[data-name]').forEach(el => {
+    const n = el.dataset.name;
+    el.classList.toggle('tx-hide', !shown.has(n));
+    el.classList.toggle('picked', _txSelecting && _txPicked.has(n));
+  });
+  const set = (id, txt) => { const e = document.getElementById(id); if (e.textContent !== txt) e.textContent = txt; };
+  const hiddenPicked = [..._txPicked].filter(n => !shown.has(n)).length;
+  set('tx-count', _txSelecting
+    ? `${_txPicked.size} selected` + (hiddenPicked ? ` (${hiddenPicked} not shown)` : '')
+    : _txFilter ? `${shown.size} of ${list.length}` : `${list.length} transfers`);
+  const allOn = shown.size > 0 && [...shown].every(n => _txPicked.has(n));
+  set('tx-all', allOn ? 'Select none' : `Select all ${shown.size}`);
+  set('tx-select', _txSelecting ? 'Done' : 'Select');
+  bar.classList.toggle('selecting', _txSelecting);
+  bar.querySelectorAll('[data-tx-act]').forEach(b => { b.disabled = !_txPicked.size; });
+}
+
+function txSetSelecting(on) {
+  _txSelecting = on;
+  _txPicked.clear();
+  _txLastPicked = null;
+  syncTxBar();
+}
+
+function txToggleAll() {
+  const shown = txShown().map(t => t.name);
+  if (shown.every(n => _txPicked.has(n))) shown.forEach(n => _txPicked.delete(n));
+  else shown.forEach(n => _txPicked.add(n));
+  syncTxBar();
+}
+
+function txPick(name, range) {
+  const shown = txShown().map(t => t.name);
+  const a = shown.indexOf(_txLastPicked), b = shown.indexOf(name);
+  if (range && a >= 0 && b >= 0) shown.slice(Math.min(a, b), Math.max(a, b) + 1).forEach(n => _txPicked.add(n));
+  else if (_txPicked.has(name)) _txPicked.delete(name);
+  else _txPicked.add(name);
+  _txLastPicked = name;
+  syncTxBar();
+}
+
+document.getElementById('tx-filter').addEventListener('input', e => { _txFilter = e.target.value.trim(); syncTxBar(); });
+// While selecting, a click anywhere on a row ticks it instead of opening it.
+document.getElementById('transfers-list').addEventListener('click', e => {
+  if (!_txSelecting) return;
+  const item = e.target.closest('.tx-item[data-name]');
+  if (!item || e.target.closest('.tx-detail')) return;
+  e.stopPropagation(); e.preventDefault();
+  txPick(item.dataset.name, e.shiftKey);
+}, true);
+
+async function txBulk(action, names, deleteFiles, onProgress) {
+  const out = { done: 0, failed: 0 };
+  for (let i = 0; i < names.length; i += 25) {
+    if (onProgress && onProgress(i, names.length) === false) break;
+    const r = await fetch(BASE + '/transfers/bulk', {
+      method: 'POST', headers: HEADERS,
+      body: JSON.stringify({ names: names.slice(i, i + 25), action, delete_files: !!deleteFiles }),
+    });
+    const d = await r.json().catch(() => ({}));
+    if (!r.ok) throw new Error(typeof d.detail === 'string' ? d.detail : 'HTTP ' + r.status);
+    out.done += d.done; out.failed += d.failed.length;
+  }
+  return out;
+}
+
+async function txPauseResume(action) {
+  const names = [..._txPicked];
   try {
-    const r = await fetch(`${BASE}/transfers/${encoded}`, { method: 'DELETE', headers: HEADERS });
-    if (!r.ok) {
-      let msg = r.status;
-      try { const j = await r.json(); if (j.detail) msg = j.detail; } catch {}
-      toast('Remove failed: ' + msg, 'err');
+    const r = await txBulk(action, names);
+    toast(`${action === 'pause' ? 'Paused' : 'Resumed'} ${r.done}` + (r.failed ? `, ${r.failed} failed` : ''), r.failed ? 'err' : 'ok');
+  } catch (e) { toast(`${action === 'pause' ? 'Pause' : 'Resume'} failed: ${e.message}`, 'err'); }
+}
+
+// One window for the row's X and for the ticked ones.
+let _txRemoving = null;           // { names, running, stop }
+
+function removeTransfer(name) { openTxRemove([name]); }
+
+function openTxRemove(names) {
+  if (!names.length) return;
+  const byName = new Map((_lastTransfers || []).map(t => [t.name, t]));
+  const picked = names.map(n => byName.get(n)).filter(Boolean);
+  const moved = picked.filter(t => t.moved_to_plex).length;
+  const many = names.length > 1;
+  _txRemoving = { names: names.slice(), running: false, stop: false };
+  document.getElementById('tx-rm-title').textContent = many ? `Remove ${names.length} transfers?` : 'Remove this transfer?';
+  document.getElementById('tx-rm-names').innerHTML = names.slice(0, 5).map(n => `<div>${escHtml(n)}</div>`).join('')
+    + (names.length > 5 ? `<div class="more">and ${names.length - 5} more</div>` : '');
+  document.getElementById('tx-rm-size').textContent = fmtBytes(picked.reduce((a, t) => a + (t.size || 0), 0));
+  const m = document.getElementById('tx-rm-moved');
+  m.textContent = !moved ? '' : many
+    ? `${moved} of these ${moved === 1 ? 'was' : 'were'} filed into your library. Deleting the files removes ${moved === 1 ? 'it' : 'them'} from there too.`
+    : 'This was filed into your library. Deleting the files removes it from there too.';
+  const box = document.getElementById('tx-rm-files');
+  box.checked = false; box.disabled = false;
+  document.getElementById('tx-rm-progress').textContent = '';
+  txRemoveLabel();
+  document.getElementById('tx-rm-overlay').classList.add('visible');
+  document.getElementById('tx-rm-cancel').focus();
+}
+
+function txRemoveLabel() {
+  const del = document.getElementById('tx-rm-files').checked;
+  const ok = document.getElementById('tx-rm-ok');
+  ok.textContent = del ? 'Remove and delete files' : 'Remove, keep files';
+  ok.disabled = false;
+  document.getElementById('tx-rm-cancel').textContent = 'Cancel';
+  document.getElementById('tx-rm-moved').classList.toggle('on', del);
+}
+
+// Cancel before it starts; Stop once it is running (what is gone stays gone).
+function closeTxRemove() {
+  if (_txRemoving && _txRemoving.running) { _txRemoving.stop = true; return; }
+  _txRemoving = null;
+  document.getElementById('tx-rm-overlay').classList.remove('visible');
+}
+
+async function confirmTxRemove() {
+  const job = _txRemoving;
+  if (!job || job.running) return;
+  job.running = true;
+  const box = document.getElementById('tx-rm-files'), del = box.checked;
+  box.disabled = true;
+  document.getElementById('tx-rm-ok').disabled = true;
+  document.getElementById('tx-rm-cancel').textContent = 'Stop';
+  const what = n => `${n} transfer${n === 1 ? '' : 's'}`;
+  let r = null, error = '';
+  try {
+    r = await txBulk('remove', job.names, del, (i, n) => {
+      document.getElementById('tx-rm-progress').textContent = n > 25 ? `Removing ${i} of ${n}...` : 'Removing...';
+      return !job.stop;
+    });
+  } catch (e) { error = e.message; }
+  const stopped = job.stop && r && r.done < job.names.length;
+  job.running = false;
+  closeTxRemove();
+  if (error) toast('Remove failed: ' + error, 'err');
+  else if (r.failed) toast(`Removed ${what(r.done)}, ${r.failed} failed`, 'err');
+  else toast(`${stopped ? 'Stopped. ' : ''}Removed ${what(r.done)}${del ? ' and their files' : ''}`.replace('1 transfer and their', '1 transfer and its'), 'ok');
+  if (_txSelecting && !error && !stopped && !r.failed) {
+    // Everything the filter found is gone: don't leave an empty list behind it.
+    const gone = new Set(job.names);
+    if (_txFilter && txShown().every(t => gone.has(t.name))) {
+      _txFilter = '';
+      document.getElementById('tx-filter').value = '';
     }
-  } catch (e) {
-    toast('Remove failed: ' + e.message, 'err');
+    txSetSelecting(false);
   }
 }
+
+document.addEventListener('keydown', e => {
+  if (e.key !== 'Escape') return;
+  if (document.getElementById('tx-rm-overlay').classList.contains('visible')) closeTxRemove();
+  else if (_txSelecting) txSetSelecting(false);
+});
 
 // ═══════════════════════════════════════════════════════════════════════════
 // Search

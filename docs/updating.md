@@ -4,6 +4,8 @@
 
 **Windows:** the app checks for a newer release on launch and shows an update badge (top-right in the browser/web UI, top-left of the title bar in the desktop app) when a newer version is out. Click it, download the new `HydraTorrent.exe`, and run it - but fully quit the running instance first (right-click the tray icon and choose Exit, not just the window's close button, which only hides it to the tray). If the old version is still running, nothing is updated: from 1.5.1 on the new exe says so, and anything older just shows the old window again.
 
+To install or update from a script, run `HydraTorrent.exe /S`. It shows nothing and doesn't start Hydra. The exit code is 0 when it worked, 1 when it failed, and 2 when Hydra is running and has to be closed first.
+
 **Docker:**
 ```bash
 docker compose pull

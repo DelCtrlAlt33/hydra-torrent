@@ -1,0 +1,82 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Privacy: what Hydra connects to | Hydra Torrent</title>
+<meta name="description" content="Hydra Torrent has no accounts, analytics or tracking. This page lists everything the app and this website connect to, and why.">
+<meta property="og:title" content="Privacy: what Hydra connects to">
+<meta property="og:description" content="No accounts, no analytics, no tracking, and a full list of what Hydra connects to.">
+<meta property="og:image" content="https://hydratorrent.org/img/Downloads.png">
+<meta property="og:url" content="https://hydratorrent.org/privacy.html">
+<meta property="og:site_name" content="Hydra Torrent">
+<meta property="og:type" content="article">
+<link rel="canonical" href="https://hydratorrent.org/privacy.html">
+<link rel="icon" href="/favicon.ico" sizes="48x48">
+<link rel="icon" href="/img/icon-192.png" type="image/png" sizes="192x192">
+<link rel="apple-touch-icon" href="/img/apple-touch-icon.png">
+<style>
+  @font-face { font-family:"JetBrains Mono"; font-weight:400; font-display:swap; src:url(fonts/jetbrains-mono-latin-400-normal.woff2) format("woff2"); }
+  @font-face { font-family:"Inter"; font-weight:400; font-display:swap; src:url(fonts/inter-latin-400-normal.woff2) format("woff2"); }
+  @font-face { font-family:"Inter"; font-weight:600; font-display:swap; src:url(fonts/inter-latin-600-normal.woff2) format("woff2"); }
+  :root { color-scheme: dark; --bg:#0e110f; --panel:#141815; --line:#242b26; --accent:#3fb771; --text:#d9dfda; --muted:#8f9a92; --link:#6fcf97;
+          --mono:"JetBrains Mono", ui-monospace, Consolas, Menlo, monospace; --sans:"Inter", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+  * { box-sizing:border-box; }
+  body { margin:0; background:var(--bg); color:var(--text); font:17px/1.7 var(--sans); }
+  .wrap { max-width:44rem; margin:0 auto; padding:2rem 16px 3rem; }
+  a { color:var(--link); text-underline-offset:3px; } a:hover { color:#fff; }
+  .back { font-size:.9rem; }
+  h1 { font:700 2.1rem/1.15 var(--sans); letter-spacing:-.02em; color:#fff; margin:1.2rem 0 .4rem; }
+  .meta { color:var(--muted); font-size:.92rem; margin:0 0 2rem; }
+  h2 { font:600 1.3rem/1.3 var(--sans); color:#fff; margin:2.4rem 0 .6rem; }
+  p, li { margin:.7rem 0; }
+  code { font-family:var(--mono); font-size:.86em; background:var(--panel); border:1px solid var(--line); border-radius:4px; padding:.05em .35em; overflow-wrap:anywhere; }
+  pre { font:13px/1.55 var(--mono); background:#050805; border:1px solid var(--line); border-radius:6px; padding:.9rem 1rem; overflow-x:auto; color:#bfe3bf; }
+  pre code { background:none; border:0; padding:0; font-size:inherit; }
+  .callout { background:var(--panel); border:1px solid var(--line); border-left:3px solid var(--accent); border-radius:6px; padding:.8rem 1.1rem; }
+  table { border-collapse:collapse; width:100%; font-size:.93rem; margin:1rem 0; }
+  th, td { text-align:left; padding:.45rem .6rem; border-bottom:1px solid var(--line); vertical-align:top; }
+  th { color:#fff; font-weight:600; }
+  td code { white-space:nowrap; }
+  footer { margin-top:3rem; padding-top:1rem; border-top:1px solid var(--line); color:var(--muted); font-size:.9rem; }
+</style>
+</head>
+<body>
+<div class="wrap">
+<p class="back"><a href="./">&larr; Hydra Torrent</a></p>
+<h1>Privacy: what Hydra connects to</h1>
+<p class="meta">Hydra Torrent &middot; December 2026 &middot; checked against the code of 1.5.3</p>
+
+<div class="callout"><p style="margin:0"><strong>The short version:</strong> Hydra has no accounts, no analytics and no tracking. I don't receive anything about you or what you download. Everything Hydra stores stays on your own machine.</p></div>
+
+<h2>What the app connects to by itself</h2>
+<table>
+  <tr><th>What</th><th>Why, and what it sees</th></tr>
+  <tr><td>GitHub<br><code>api.github.com</code></td><td>To see if there is a newer version, each time you open Hydra's page. GitHub sees your IP address. Nothing is downloaded or installed.</td></tr>
+  <tr><td>ipify, or icanhazip if that fails<br><code>api.ipify.org</code><br><code>icanhazip.com</code></td><td>Every 5 minutes, to show your public address and country, so you can see that the VPN works. It goes through your VPN when one is connected, and over your normal connection when none is. They see the IP address it comes from.</td></tr>
+  <tr><td>The BitTorrent network</td><td>DHT, which finds other people for your torrents. It is on while Hydra runs.</td></tr>
+</table>
+
+<h2>What it connects to for your torrents</h2>
+<ul>
+  <li><strong>Other people and trackers.</strong> That is how BitTorrent works: the people you share with, and the torrent's trackers, can see your IP address (your VPN's address if you use one) and which torrent it is about.</li>
+  <li><strong>Extra public trackers.</strong> Hydra adds a short list of them to public torrents, to find more people. It never adds them to private torrents.</li>
+  <li><strong>Web servers.</strong> Some torrents name a web server that also has the files, and Hydra can download from it.</li>
+</ul>
+
+<h2>What it connects to only if you set it up</h2>
+<p>Your Plex or Jellyfin, your Jackett or Prowlarr, and the RSS feeds in your rules. Their addresses and keys are stored on your machine and are only sent to the service they belong to.</p>
+
+<h2>What is kept on your machine</h2>
+<p>Your settings, your list of torrents, your rules, the countries you have traded with, and a log that can contain torrent names. On Windows they are in <code>%LOCALAPPDATA%\HydraTorrent</code>, in Docker in <code>./data</code>, and on Linux in <code>/opt/hydra</code>. <a href="https://github.com/DelCtrlAlt33/hydra-torrent/blob/main/docs/uninstall.md">Uninstalling</a> is deleting them. If you post your log in a bug report, read it first.</p>
+
+<h2>This website</h2>
+<p>No cookies and no analytics. The front page asks GitHub for the latest version number, and the site is hosted on GitHub Pages, so GitHub sees the IP address of visitors. That is covered by <a href="https://docs.github.com/en/site-policy/privacy-policies/github-general-privacy-statement">GitHub's privacy statement</a>.</p>
+
+<h2>Check it yourself</h2>
+<p>Hydra is <a href="https://github.com/DelCtrlAlt33/hydra-torrent">open source</a>. If you find a connection that isn't on this page, that is a bug: please <a href="https://github.com/DelCtrlAlt33/hydra-torrent/issues">report it</a>.</p>
+
+<footer>No cookies, no analytics. Only use Hydra for things you have the right to download.</footer>
+</div>
+</body>
+</html>

@@ -35,6 +35,14 @@ if os.path.exists("installer_package"):
 import fetch_geoip
 fetch_geoip.fetch()
 
+# The name and version Windows shows in the exe's Properties, Task Manager and
+# the firewall question.
+from config import VERSION
+import exe_version_info
+os.makedirs("build", exist_ok=True)
+with open("build/version_info.txt", "w", encoding="utf-8") as f:
+    f.write(exe_version_info.text(VERSION))
+
 # Build the .exe
 print("\n[2/3] Building Hydra Torrent executable...")
 print("This may take a few minutes...\n")
@@ -49,6 +57,7 @@ pyinstaller_cmd = [
     "--windowed",  # No console window
     "--onefile",   # Single .exe
     "--icon=image8.ico",
+    "--version-file=build/version_info.txt",
     # Data files
     "--add-data=image8.ico;.",
     "--add-data=geoip-country.mmdb;.",
