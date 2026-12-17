@@ -39,6 +39,7 @@ try {
     # Downloads in the worst places: inside the app's own folder.
     New-Item -ItemType Directory -Force "$folder\downloads\A Film" | Out-Null
     Set-Content "$folder\downloads\A Film\film.mkv", "$folder\Loose Film.mkv" 'mine'
+    if (-not (Test-Path $runKey)) { New-Item $runKey | Out-Null }     # some new users have none
     Set-ItemProperty $runKey HydraTorrent "`"$installed`""
     $line = (Get-ItemProperty $entry).QuietUninstallString
     $p = Start-Process $installed -ArgumentList ($line -replace '^"[^"]+"\s*', '') -Wait -PassThru

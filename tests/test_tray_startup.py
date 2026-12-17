@@ -19,7 +19,8 @@ class _FakeWinreg:
     def __init__(self):
         self.written = {}
 
-    def OpenKey(self, *a, **k):
+    # Not OpenKey, which fails for a new Windows user who has no Run key yet.
+    def CreateKeyEx(self, *a, **k):
         class _Ctx:
             def __enter__(s):
                 return s

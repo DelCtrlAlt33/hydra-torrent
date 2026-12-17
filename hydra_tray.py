@@ -236,7 +236,8 @@ def _enable_startup() -> None:
             pythonw = python_exe
         value = f'"{pythonw}" "{os.path.abspath(__file__)}"'
     try:
-        with winreg.OpenKey(
+        # Create, not open: a new Windows user may not have this key yet.
+        with winreg.CreateKeyEx(
             winreg.HKEY_CURRENT_USER, _STARTUP_REG_KEY, 0, winreg.KEY_SET_VALUE
         ) as key:
             winreg.SetValueEx(key, _STARTUP_REG_VALUE, 0, winreg.REG_SZ, value)
