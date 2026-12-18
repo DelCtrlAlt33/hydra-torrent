@@ -2837,6 +2837,14 @@ class TorrentEngine:
                 speed_down = delta_bytes / delta_time
             else:
                 speed_down = t.get('speed_down', 0.0)
+            # A paused torrent moves nothing. Both numbers above look back a
+            # few seconds (libtorrent's rate is an average), so right after
+            # the kill switch they still showed traffic from before the cut:
+            # MB/s on a torrent saying "vpn paused" with 0 peers, which reads
+            # as a leak.
+            paused_now = bool(s.paused or t.get('vpn_paused'))
+            if paused_now:
+                speed_down = 0.0
 
             eta = 'N/A'
             if speed_down > 0 and total_size > s.total_done:
@@ -2887,7 +2895,7 @@ class TorrentEngine:
                 bytes_done=s.total_done,
                 progress=progress,
                 speed_down=speed_down,
-                speed_up=float(s.upload_rate),
+                speed_up=0.0 if paused_now else float(s.upload_rate),
                 eta=eta,
                 peers=s.num_peers,
                 seeds=s.num_seeds,
@@ -3373,6 +3381,8 @@ class TorrentEngine:
                 speed_up = max(0.0, delta_bytes / delta_time)
             else:
                 speed_up = t.get('speed_up', float(s.upload_rate))
+            if s.paused or t.get('vpn_paused'):
+                speed_up = 0.0                  # see _monitor_download: nothing moves
         state['prev_bytes'] = s.total_upload
         state['prev_time'] = current_time
         # For the Seeding tab; kept here, not in the store (see prev_bytes).
@@ -4330,6 +4340,10 @@ def get_status() -> DaemonStatus:
     """Overall daemon status including VPN and aggregate transfer stats."""
     vpn_connected, vpn_iface, vpn_ip = engine.vpn_guard.cached_status()
     ses_status = engine.get_session_status()
+    cfg = load_config()
+    # The session's rates are averages over the last few seconds; while the
+    # kill switch holds everything, nothing moves, so say so at once.
+    held = bool(cfg.get('vpn_required', False)) and not vpn_connected
     home_country_code = None
     if _public_ip:
         # Country only (never the IP itself when unprotected), so the peer map
@@ -4343,10 +4357,10 @@ def get_status() -> DaemonStatus:
             vpn_ip=vpn_ip,
             public_ip=_public_ip if vpn_connected else None,
             country_code=home_country_code,
-            kill_switch=bool(load_config().get('vpn_required', False)),
+            kill_switch=bool(cfg.get('vpn_required', False)),
         ),
-        total_download_rate=float(ses_status.get('download_rate', 0)),
-        total_upload_rate=float(ses_status.get('upload_rate', 0)),
+        total_download_rate=0.0 if held else float(ses_status.get('download_rate', 0)),
+        total_upload_rate=0.0 if held else float(ses_status.get('upload_rate', 0)),
         num_torrents=len(store.all_names()) - store.hidden_count(),
         seeding_tab=_seeding_mode(),
         seeding_count=store.long_term_count() if DaemonStore.split else 0,

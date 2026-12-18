@@ -54,6 +54,15 @@ announced itself as a new finished download. An empty Hydra now offers the
 import in plain words. Tested against a real qBittorrent 5.2.3 library on a
 Mac.
 
+**Right after the kill switch fired, the speeds still showed traffic.** Found
+while taking the pictures for this release: five seconds after the VPN was
+cut, rows said "vpn paused" and 0 peers next to 185 KB/s up, and the top bar
+said 17 MB/s down. Nothing was moving (packet captures show 0 packets), but
+the speeds look back a few seconds and libtorrent's rates are averages, so
+they still counted what came in before the cut. A paused torrent now shows no
+speed, and neither does the top bar while the kill switch holds everything
+(tests/test_paused_speed.py).
+
 **Smaller things.** The Mac section of Settings always says whether
 notifications are on, with a button to the right System Settings page, and
 checks again when you come back to the window. The time-left column no longer
