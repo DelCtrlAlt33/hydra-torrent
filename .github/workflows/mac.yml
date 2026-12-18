@@ -1,0 +1,115 @@
+name: Mac app
+
+# Builds HydraTorrent-mac.dmg from the public code, on GitHub's Mac. The app and
+# the download are signed with the Developer ID certificate, approved by Apple
+# (notarized) and stapled, then installed the way a visitor does it. Runs on
+# every version tag. The dmg is kept on the run for 90 days; the release is
+# made from that file, and
+#   gh attestation verify HydraTorrent-mac.dmg --repo DelCtrlAlt33/hydra-torrent
+# proves which commit it was built from.
+#
+# The keys are only used here, on a tag or a run started by hand, never for a
+# pull request.
+
+on:
+  push:
+    tags: ["v*.*.*"]
+  workflow_dispatch: {}
+
+permissions:
+  contents: read
+
+jobs:
+  dmg:
+    runs-on: macos-15
+    timeout-minutes: 60
+    permissions:
+      contents: read
+      id-token: write       # both only for the attestation
+      attestations: write
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+
+      - name: Install the exact versions the app is built from
+        run: python -m pip install -q -r requirements-mac.txt
+
+      - name: Read the version
+        id: version
+        env:
+          REF: ${{ github.ref }}
+        run: |
+          v=$(python -c "from config import VERSION; print(VERSION)")
+          if [[ "$REF" == refs/tags/* && "$REF" != "refs/tags/v$v" ]]; then echo "The tag is $REF but config.py says $v"; exit 1; fi
+          echo "version=$v" >> "$GITHUB_OUTPUT"
+
+      - name: Certificate and Apple key
+        env:
+          P12: ${{ secrets.MAC_CERT_P12 }}
+          PW: ${{ secrets.MAC_CERT_PASSWORD }}
+          KEY: ${{ secrets.MAC_NOTARY_KEY }}
+          KEY_ID: ${{ secrets.MAC_NOTARY_KEY_ID }}
+          ISSUER: ${{ secrets.MAC_NOTARY_ISSUER }}
+        run: |
+          K=$RUNNER_TEMP/sign.keychain-db; P=$(uuidgen); C=$RUNNER_TEMP/c.p12
+          security create-keychain -p "$P" $K; security set-keychain-settings -lut 3600 $K; security unlock-keychain -p "$P" $K
+          echo "$P12" | base64 -d > $C; security import $C -k $K -P "$PW" -T /usr/bin/codesign; rm $C
+          security set-key-partition-list -S apple-tool:,apple: -s -k "$P" $K > /dev/null
+          security list-keychains -d user -s $K login.keychain-db
+          printf '%s\n' "$KEY" > $RUNNER_TEMP/notary.p8
+          {
+            echo "HYDRA_SIGN_IDENTITY=Developer ID Application"
+            echo "HYDRA_NOTARY_KEY=$RUNNER_TEMP/notary.p8"
+            echo "HYDRA_NOTARY_KEY_ID=$KEY_ID"
+            echo "HYDRA_NOTARY_ISSUER=$ISSUER"
+          } >> "$GITHUB_ENV"
+
+      - name: Build, sign and send the app to Apple
+        run: python mac/build_app.py
+
+      - name: Build, sign and send the download to Apple
+        run: python mac/build_dmg.py
+
+      - name: Forget the keys
+        if: always()
+        run: |
+          rm -f $RUNNER_TEMP/notary.p8
+          security delete-keychain $RUNNER_TEMP/sign.keychain-db || true
+
+      - name: Check what a visitor's Mac will check
+        run: |
+          xcrun stapler validate "dist/Hydra Torrent.app"
+          xcrun stapler validate dist/HydraTorrent-mac.dmg
+          spctl -a -vv -t install dist/HydraTorrent-mac.dmg
+          spctl -a -vv "dist/Hydra Torrent.app"
+
+      # Before anything is kept: install it from the download as a person does.
+      - name: Install it from the download, start it, open its page
+        run: python tests/mac/dmg_test.py --approved
+
+      - name: Checksum
+        run: |
+          h=$(shasum -a 256 dist/HydraTorrent-mac.dmg | cut -d' ' -f1)
+          echo "SHA256 of HydraTorrent-mac.dmg: \`$h\`" >> "$GITHUB_STEP_SUMMARY"
+          echo $h
+
+      - name: Record where this dmg came from
+        uses: actions/attest-build-provenance@v4
+        with:
+          subject-path: dist/HydraTorrent-mac.dmg
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: HydraTorrent-mac
+          path: dist/HydraTorrent-mac.dmg
+          if-no-files-found: error
+
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: install-pictures
+          path: "shots/*"
+          retention-days: 14

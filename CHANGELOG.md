@@ -13,6 +13,52 @@ where knowing *why* it broke matters as much as knowing that it's fixed now.
 
 ---
 
+## 2026-12-19 - Hydra on the Mac, and Sign in with Plex (v1.6.0)
+
+**Hydra is now a Mac app.** A real one, with a window, a menu bar item, start
+at login and a notification when a download finishes. It comes as a dmg you
+drag into Applications. The app and the dmg are signed with a Developer ID
+certificate and approved by Apple (notarized), with the approval attached to
+both, so the first open says Apple checked it, even offline. GitHub's Mac
+builds the dmg from the public code, installs it from the download the way a
+visitor does, and records which commit it came from
+(`gh attestation verify HydraTorrent-mac.dmg --repo DelCtrlAlt33/hydra-torrent`).
+Needs macOS 14 or newer on Apple silicon.
+
+**The kill switch had to learn how a Mac VPN looks.** On Windows and Linux
+Hydra looks for a VPN adapter by name. On a Mac every VPN app makes a `utun`
+interface, and macOS makes several of its own, so names prove nothing. Hydra
+now takes the VPN to be whatever interface carries the route to the internet,
+and listens for route changes instead of checking every few seconds. On a lab
+WireGuard tunnel it noticed a cut in under 0.2 seconds (was 26 seconds, or
+never) with 0 packets leaked. Tested on a real Mac with the PIA app: Hydra
+found PIA by itself, and pulling the VPN mid-download at 35 MB/s stopped
+Hydra in the same second, 0 packets on the real network for 45 seconds.
+Reconnecting got it back to full speed in about a second. Sleep and wake with
+the VPN down: 0 packets either.
+
+**Getting Plex connected meant finding a token most people can't find.** With
+an empty library Plex doesn't show it anywhere. Settings > Plex now has Sign
+in with Plex: Hydra asks plex.tv for a PIN, opens the approval page in the
+browser, and once you approve it keeps the first address of your server that
+answers (the server on this computer comes first). The Movies and TV folders
+then fill in from Plex. Hydra never asks for a Plex password. The first try
+on the Mac app did nothing at all: inside the app window a page can't open
+the browser by itself, and the Windows app had the same problem. Both apps
+now open it themselves, and only for the Plex approval page.
+
+**Torrents brought over from qBittorrent misbehaved after the import.** They
+were moved into the Plex folders when they resumed (they are left where
+qBittorrent had them now), queued ones came in paused, and every one of them
+announced itself as a new finished download. An empty Hydra now offers the
+import in plain words. Tested against a real qBittorrent 5.2.3 library on a
+Mac.
+
+**Smaller things.** The Mac section of Settings always says whether
+notifications are on, with a button to the right System Settings page, and
+checks again when you come back to the window. The time-left column no longer
+wraps "1h 23m" onto two lines.
+
 ## 2026-12-18 - The list of torrents that could empty itself, and a slimmer top bar (v1.5.4)
 
 **Hydra could lose every torrent in its list by failing to start.** Found while

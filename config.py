@@ -17,6 +17,13 @@ from logging.handlers import RotatingFileHandler
 def get_base_dir():
     """Get the correct base directory for data files"""
     # Check if running as PyInstaller bundle
+    if getattr(sys, 'frozen', False) and sys.platform == 'darwin':
+        # The Mac app. Never inside the .app: that is replaced by an update.
+        # HYDRA_BASE is for the tests, which must not touch real settings.
+        support = os.environ.get('HYDRA_BASE') or os.path.join(
+            os.path.expanduser('~'), 'Library', 'Application Support', 'HydraTorrent')
+        os.makedirs(support, exist_ok=True)
+        return support
     if getattr(sys, 'frozen', False):
         # Running as compiled .exe - use AppData
         app_data = os.path.join(os.environ['LOCALAPPDATA'], 'HydraTorrent')
@@ -36,7 +43,7 @@ BASE_DIR = get_base_dir()
 # whatever a stray print statement elsewhere might claim. Bump this as
 # part of cutting each release, alongside the git tag.
 # ----------------------------------------------------------------------
-VERSION = "1.5.4"
+VERSION = "1.6.0"
 REPO_SLUG = "DelCtrlAlt33/hydra-torrent"   # owner/name on GitHub (see updater.py)
 
 # ----------------------------------------------------------------------

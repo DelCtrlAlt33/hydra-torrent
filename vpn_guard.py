@@ -1,6 +1,7 @@
 import os
 import socket
 import subprocess
+import sys
 import threading
 import time
 import logging
@@ -143,6 +144,78 @@ def _wg_handshake_ok(iface_name):
         return True  # can't verify, assume ok
 
 
+# ---------------------------------------------------------------------------
+# macOS
+# ---------------------------------------------------------------------------
+# Every VPN app's tunnel there is called utunN (or ipsecN), and so are a few of
+# the system's own, so the name says nothing. What counts is where the Mac would
+# send traffic for the internet right now: if that is a tunnel, the VPN is up.
+# It also tells a VPN from a mesh network such as Tailscale (no exit node), which
+# has a utun too but doesn't carry internet traffic.
+
+_MAC = sys.platform == 'darwin'
+# Not ppp: that can be an ordinary broadband connection.
+_MAC_TUNNELS = ('utun', 'ipsec', 'tun', 'tap')
+# One in each half of the address space: VPNs often route the two separately.
+_MAC_PROBES = ('1.1.1.1', '198.41.0.4')
+
+
+def _mac_source_ip(dest):
+    """The address this Mac would use to reach dest. Connecting a UDP socket only
+    looks the route up: nothing is sent."""
+    s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+    try:
+        s.connect((dest, 53))
+        return s.getsockname()[0]
+    except OSError:
+        return None                      # no route at all
+    finally:
+        s.close()
+
+
+def _detect_vpn_mac():
+    sources = {_mac_source_ip(dest) for dest in _MAC_PROBES}
+    if len(sources) != 1 or None in sources:
+        return None, None                # offline, or only half of it is tunnelled
+    ip = sources.pop()
+    stats = psutil.net_if_stats()
+    ignored = _configured_ignores()
+    for name, addresses in psutil.net_if_addrs().items():
+        if not any(a.family == socket.AF_INET and a.address == ip for a in addresses):
+            continue
+        lower = name.lower()
+        if (lower.startswith(_MAC_TUNNELS) and not any(i in lower for i in ignored)
+                and (name not in stats or stats[name].isup)):
+            return name, ip
+    return None, None
+
+
+def _mac_notify_thread(wake_event, stop_event):
+    """Wakes the monitor when macOS changes a route, an address or an interface,
+    which it announces on a routing socket. Without it the poll still works."""
+    changes = {0x1, 0x2, 0x3, 0xc, 0xd, 0xe}    # RTM_ADD DELETE CHANGE NEWADDR DELADDR IFINFO
+    try:
+        s = socket.socket(socket.AF_ROUTE, socket.SOCK_RAW, 0)
+        s.settimeout(1.0)
+    except (OSError, AttributeError) as e:
+        logger.warning(f"No route notices from macOS ({e}) - polling only")
+        return
+    try:
+        while not stop_event.is_set():
+            try:
+                msg = s.recv(2048)
+            except socket.timeout:
+                continue
+            except OSError:
+                time.sleep(0.5)          # e.g. it overflowed: the next read is fine
+                wake_event.set()
+                continue
+            if len(msg) > 3 and msg[3] in changes:
+                wake_event.set()
+    finally:
+        s.close()
+
+
 def detect_vpn_interface():
     """
     Find any active VPN interface.
@@ -158,6 +231,8 @@ def detect_vpn_interface():
     Returns (interface_name, ip_address) or (None, None).
     """
     try:
+        if _MAC:
+            return _detect_vpn_mac()
         stats = psutil.net_if_stats()
         addrs = psutil.net_if_addrs()
         excludes = _VPN_EXCLUDE + _configured_ignores()
@@ -391,7 +466,8 @@ class VPNGuard:
             # Windows: Win32 NotifyAddrChange fires instantly, 2s is just a safety fallback.
             # Linux: pure polling - 30s is sufficient for a kill switch and avoids
             # flooding journald with sudo PAM entries (~90 writes/min at 2s).
-            check_interval = 2 if os.name == 'nt' else 30
+            # macOS: route notices, with 2s as the fallback. Looking up a route is cheap.
+            check_interval = 2 if os.name == 'nt' or _MAC else 30
         self.check_interval = check_interval
         self._callback      = None
         self._thread        = None
@@ -443,6 +519,9 @@ class VPNGuard:
                 daemon=True,
                 name="vpn-guard-notify",
             ).start()
+        elif _MAC:
+            threading.Thread(target=_mac_notify_thread, args=(self._wake, self._stop),
+                             daemon=True, name="vpn-guard-notify").start()
 
         self._thread = threading.Thread(
             target=self._monitor_loop,
@@ -451,7 +530,7 @@ class VPNGuard:
         )
         self._thread.start()
 
-        notify_mode = "Win32 NotifyAddrChange + " if os.name == 'nt' else ""
+        notify_mode = "Win32 NotifyAddrChange + " if os.name == 'nt' else "route notices + " if _MAC else ""
         logger.info(
             f"VPNGuard started - initial: {'connected' if connected else 'disconnected'} "
             f"({notify_mode}{self.check_interval}s fallback poll)"

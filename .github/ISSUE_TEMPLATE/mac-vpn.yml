@@ -1,0 +1,57 @@
+name: My VPN on a Mac
+description: Tell us whether Hydra's kill switch worked with your VPN app on a Mac. Works or not, both help.
+labels: [mac, vpn-report]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks! The test takes a minute: start a download in Hydra, disconnect your VPN in its app, and watch Hydra. Then connect again.
+  - type: input
+    id: vpn
+    attributes:
+      label: Which VPN app?
+      placeholder: "Mullvad 2026.6"
+    validations:
+      required: true
+  - type: dropdown
+    id: found
+    attributes:
+      label: Did Hydra find the VPN by itself?
+      description: The pill at the top says Protected when it did.
+      options:
+        - "Yes"
+        - "No, I had to choose it in Settings"
+        - "No, not even in Settings"
+    validations:
+      required: true
+  - type: dropdown
+    id: paused
+    attributes:
+      label: When you disconnected the VPN, did Hydra pause?
+      options:
+        - "Yes, straight away"
+        - "Yes, after a while"
+        - "No"
+    validations:
+      required: true
+  - type: dropdown
+    id: resumed
+    attributes:
+      label: When you connected again, did the downloads carry on?
+      options:
+        - "Yes"
+        - "No"
+    validations:
+      required: true
+  - type: input
+    id: versions
+    attributes:
+      label: Hydra and macOS versions
+      placeholder: "Hydra 1.6.0, macOS 15.4"
+    validations:
+      required: true
+  - type: textarea
+    id: notes
+    attributes:
+      label: Anything else?
+      description: The VPN protocol (WireGuard, OpenVPN, IKEv2) helps if you know it. Please leave out your IP addresses.

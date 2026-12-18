@@ -352,6 +352,14 @@ class WebViewAPI:
         import hydra_tray
         return hydra_tray.set_startup(bool(on))
 
+    def open_plex_signin(self, url):
+        """The page can't open a browser itself in the app, so open Plex's
+        approval page in the real one. Only that page, nothing else."""
+        if not str(url).startswith('https://app.plex.tv/auth#?'):
+            return False
+        import webbrowser
+        return webbrowser.open(url)
+
     def browse_folder(self, current_path=''):
         """Native folder picker for the add-torrent dialog's Save at field.
         Returns the chosen path, or None if cancelled or no window/dialog

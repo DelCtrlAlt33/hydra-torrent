@@ -7,6 +7,7 @@ the libtorrent 1.2 build writes a byte per piece).
 import base64
 import json
 import os
+import threading
 import time
 
 import libtorrent as lt
@@ -34,7 +35,7 @@ def _torrent(data_dir, name, size=3 * 16384, private=True, tracker=PRIV):
 
 
 def _qbit_entry(folder, ti, save_path, complete=True, paused=False, uploaded=0, seeding=0,
-                category='', tags=(), with_torrent=True, byte_per_piece=False, tracker=PRIV):
+                category='', tags=(), with_torrent=True, byte_per_piece=False, tracker=PRIV, queued=False):
     """Write <id>.fastresume (+ .torrent) the way qBittorrent does."""
     p = lt.add_torrent_params()
     p.ti = ti
@@ -51,7 +52,9 @@ def _qbit_entry(folder, ti, save_path, complete=True, paused=False, uploaded=0, 
     if byte_per_piece:                                   # what the libtorrent 1.2 build writes
         raw[b'pieces'] = bytes([1 if complete else 0]) * ti.num_pieces()
         raw[b'file-version'] = 1
-    raw[b'paused'] = 1 if paused else 0
+    # stopped by the user: paused, not auto-managed. Waiting in its queue: both.
+    raw[b'paused'] = 1 if paused or queued else 0
+    raw[b'auto_managed'] = 0 if paused else 1
     if not with_torrent:
         raw[b'name'] = ti.name().encode()    # a magnet's name (dn), as qBittorrent keeps it
     raw.update({b'qBt-savePath': save_path.replace('\\', '/').encode(), b'qBt-category': category.encode(),
@@ -242,3 +245,96 @@ def test_no_scan_while_hydra_is_still_loading_its_torrents(library, engine, monk
     with pytest.raises(HTTPException) as e:
         hd.qbit_scan(QbitImportRequest(path=bt))
     assert e.value.status_code == 409 and 'still loading' in e.value.detail
+
+
+# ── The question on an empty Transfers page ──────────────────────────────────
+
+@pytest.fixture
+def offer(monkeypatch, tmp_path):
+    import threading
+    folder = tmp_path / 'BT_backup'
+    folder.mkdir()
+    for n in range(3):
+        (folder / f'{n}.fastresume').write_bytes(b'')
+    cfg, names, restored = {}, [], threading.Event()
+    restored.set()
+    monkeypatch.setattr(qi, 'candidate_dirs', lambda: [str(folder)])
+    monkeypatch.setattr(hd, 'load_config', lambda: dict(cfg))
+    monkeypatch.setattr(hd, 'save_config_values', lambda v: cfg.update(v))
+    monkeypatch.setattr(hd.store, 'all_names', lambda: list(names))
+    monkeypatch.setattr(hd.engine, 'restored', restored)
+    return hd, names, restored
+
+
+def test_an_empty_hydra_offers_what_qbittorrent_has(offer):
+    assert offer[0].qbit_candidates()['offer'] == 3
+
+
+def test_no_offer_once_hydra_has_torrents(offer):
+    offer[1].append('mine')
+    assert offer[0].qbit_candidates()['offer'] == 0
+
+
+def test_no_thanks_is_for_good(offer):
+    offer[0].qbit_no_thanks()
+    assert offer[0].qbit_candidates()['offer'] == 0
+    assert offer[0].qbit_candidates()['folders'][0]['torrents'] == 3      # Settings still finds it
+
+
+def test_it_does_not_guess_before_the_saved_torrents_are_loaded(offer):
+    offer[2].clear()
+    assert offer[0].qbit_candidates()['offer'] is None
+
+
+def test_it_notices_qbittorrent_is_open(monkeypatch):
+    from types import SimpleNamespace
+    import psutil
+    def running(*names):
+        monkeypatch.setattr(psutil, 'process_iter', lambda attrs: [SimpleNamespace(info={'name': n}) for n in names])
+        return qi.is_running()
+    assert running('explorer.exe', 'qbittorrent.exe')
+    assert running('qbittorrent')               # Mac
+    assert running('qbittorrent-nox')
+    assert not running('explorer.exe', None, 'Hydra Torrent')
+
+
+def test_torrents_waiting_in_its_queue_are_not_paused(tmp_path, engine):
+    """qBittorrent runs a few at a time and saves the rest as paused and
+    auto-managed. Hydra took that for "the user stopped it", so most of a big
+    library came in paused."""
+    bt, data = tmp_path / 'BT_backup', tmp_path / 'data'
+    bt.mkdir()
+    data.mkdir()
+    for name, how in (('waiting.mkv', {'queued': True}), ('stopped.mkv', {'paused': True})):
+        _qbit_entry(str(bt), _torrent(str(data), name), str(data), **how)
+    result = engine.import_qbit(qi.scan(str(bt)))
+    assert (result['seeding'], result['paused']) == (1, 1)
+    assert engine.store.get('waiting.mkv')['paused'] is False
+    assert engine.store.get('stopped.mkv')['paused'] is True
+    time.sleep(1)
+    assert not engine.store.get_handle('waiting.mkv').status(0).flags & lt.torrent_flags.paused
+
+
+def test_an_old_torrent_is_not_organized_like_a_new_download(tmp_path, engine, monkeypatch):
+    """Stopped in qBittorrent, imported, Hydra restarted, resumed: Hydra took
+    it for a download that had just finished, and moved the files to Plex."""
+    organized = []
+    monkeypatch.setattr(engine, '_post_download', lambda name, handle: organized.append(name))
+    bt, data = tmp_path / 'BT_backup', tmp_path / 'data'
+    bt.mkdir()
+    data.mkdir()
+    _qbit_entry(str(bt), _torrent(str(data), 'old.mkv'), str(data), paused=True)
+    engine.import_qbit(qi.scan(str(bt)))
+    engine.store.update('old.mkv', status='Paused')              # what a restart finds
+    handle = engine.store.get_handle('old.mkv')
+    # the real one: the fixture above switches it off
+    threading.Thread(target=hd.TorrentEngine._monitor_download, args=(engine, 'old.mkv', handle, 3 * 16384),
+                     daemon=True).start()
+    engine.resume('old.mkv')
+    deadline = time.time() + 20
+    while time.time() < deadline and engine.store.get('old.mkv')['status'] != 'Seeding':
+        time.sleep(0.2)
+    time.sleep(5)
+    entry = engine.store.get('old.mkv')
+    assert entry['status'] == 'Seeding' and entry['completed_at'] == 1700000100
+    assert organized == []

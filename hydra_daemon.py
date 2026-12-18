@@ -91,6 +91,7 @@ from health import check_indexer, check_plex, check_jellyfin
 from updater import check_for_update
 from rss_poller import RssPoller
 from daemon_models import (
+    PlexChoice,
     AddMagnetRequest,
     AddTorrentUrlRequest,
     AddRssRuleRequest,
@@ -2959,20 +2960,26 @@ class TorrentEngine:
                 # A paused seed that is resumed comes through here again:
                 # keep when it really finished, or it would move back to
                 # Transfers for a day.
-                if (self.store.get(name) or {}).get('completed_at') is None:
+                before = self.store.get(name) or {}
+                if before.get('completed_at') is None:
                     finished_fields['completed_at'] = time.time()
+                # Brought over from qBittorrent, finished: the user put those
+                # files where they are. Resuming one after a restart comes
+                # through here, and moved them to the Plex folders.
+                old_files = bool(before.get('imported_from')) and before.get('completed_at') is not None
                 self.store.update(name, **finished_fields)
                 # Record "all pieces verified" now, not at the next clean exit:
                 # after a crash the older resume data would bring this torrent
                 # back as seeding only the pieces it had back then.
                 threading.Thread(target=self._save_resume_data, daemon=True,
                                  name=f"resume-{name[:20]}").start()
-                threading.Thread(
-                    target=self._post_download,
-                    args=(name, handle),
-                    daemon=True,
-                    name=f"plex-{name[:20]}",
-                ).start()
+                if not old_files:
+                    threading.Thread(
+                        target=self._post_download,
+                        args=(name, handle),
+                        daemon=True,
+                        name=f"plex-{name[:20]}",
+                    ).start()
                 self._monitor_seeding(name, handle)
                 break
 
@@ -4648,6 +4655,57 @@ def check_path(path: str) -> dict:
     return {"path": path, "exists": exists, "writable": exists and os.access(path, os.W_OK | os.X_OK)}
 
 
+def _local_plex_identity():
+    """The machine id of a Plex running on this same computer, if there is
+    one: /identity needs no token. Inside Docker this is the container, so
+    usually nothing, and sign-in falls back to the addresses plex.tv knows."""
+    try:
+        r = _requests_lib.get('http://localhost:32400/identity',
+                              headers={'Accept': 'application/json'}, timeout=1.5)
+        return r.json().get('MediaContainer', {}).get('machineIdentifier')
+    except Exception:
+        return None
+
+
+@app.post("/plex/signin", dependencies=[Depends(_require_api_key)])
+def plex_signin_start() -> dict:
+    """Step 1 of Sign in with Plex: the page where the person approves Hydra."""
+    import plex_signin
+    cid = plex_signin.client_id(load_config(), save_config_values)
+    try:
+        return plex_signin.start(cid, VERSION)
+    except Exception as e:
+        logger.warning(f'Plex sign-in could not start: {e}')
+        raise HTTPException(status_code=502, detail="Couldn't reach plex.tv. Is this computer online?")
+
+
+@app.get("/plex/signin/{pin_id}", dependencies=[Depends(_require_api_key)])
+def plex_signin_check(pin_id: str) -> dict:
+    """Step 2, polled: 'waiting', 'expired', or 'done' with the account's servers."""
+    import plex_signin
+    cid = plex_signin.client_id(load_config(), save_config_values)
+    try:
+        return plex_signin.check(pin_id, cid, VERSION, _local_plex_identity())
+    except Exception as e:
+        logger.warning(f'Plex sign-in check failed: {e}')
+        raise HTTPException(status_code=502, detail="Couldn't reach plex.tv. Is this computer online?")
+
+
+@app.post("/plex/signin/{pin_id}/choose", dependencies=[Depends(_require_api_key)])
+def plex_signin_choose(pin_id: str, req: PlexChoice) -> dict:
+    """Step 3: keep the server, at the first of its addresses that answers."""
+    import plex_signin
+    try:
+        got = plex_signin.choose(pin_id, req.server_id, check_plex)
+    except LookupError as e:
+        raise HTTPException(status_code=410, detail=str(e))
+    except ConnectionError as e:
+        raise HTTPException(status_code=502, detail=str(e))
+    save_config_values({'plex_url': got['url'], 'plex_token': got['token']})
+    logger.info(f"Signed in with Plex: {got['name']} at {got['url']}")
+    return {'name': got['name'], 'url': got['url']}
+
+
 @app.get("/plex/libraries", dependencies=[Depends(_require_api_key)])
 def plex_libraries() -> dict:
     """List the current Plex server's libraries (name, type, path) using
@@ -5096,7 +5154,20 @@ def qbit_candidates() -> dict:
         except OSError:
             n = 0
         out.append({'path': d, 'torrents': n})
-    return {'folders': out}
+    # The question on an empty Transfers page. None: ask again in a moment, the
+    # saved torrents aren't loaded yet, so "empty" would be a guess.
+    offer = None
+    if engine.restored.is_set():
+        unwanted = store.all_names() or load_config().get('qbit_offer') is False
+        offer = 0 if unwanted else max((f['torrents'] for f in out), default=0)
+    return {'folders': out, 'offer': offer, 'running': qbit_import.is_running()}
+
+
+@app.post("/import/qbit/no-thanks", dependencies=[Depends(_require_api_key)])
+def qbit_no_thanks() -> dict:
+    """Don't offer the import again. It stays in Settings."""
+    save_config_values({'qbit_offer': False})
+    return {'ok': True}
 
 
 @app.post("/import/qbit/scan", dependencies=[Depends(_require_api_key)])

@@ -38,6 +38,17 @@ def candidate_dirs() -> List[str]:
     return out
 
 
+def is_running() -> bool:
+    """Is qBittorrent open on this computer? It saves the latest state of its
+    torrents when it closes, and the same torrent must not run in two clients."""
+    try:
+        import psutil
+        return any((p.info.get('name') or '').lower().startswith('qbittorrent')
+                   for p in psutil.process_iter(['name']))
+    except Exception:
+        return False
+
+
 def remap(path: str, rules: Iterable[Tuple[str, str]]) -> str:
     """Rewrite the start of a path: ('/downloads', '/mnt/media') turns
     /downloads/movies into /mnt/media/movies. The longest matching rule wins.
@@ -136,7 +147,9 @@ def read_one(folder: str, file_name: str, rules=(), check_files: bool = True) ->
     item.qbit_save_path = _s(params.save_path) or _s(raw.get(b'qBt-savePath'))
     item.save_path = remap(item.qbit_save_path, rules)
     item.name = _s(raw.get(b'qBt-name')) or (ti.name() if ti else '') or _s(params.name) or tid
-    item.paused = bool(raw.get(b'paused', 0))
+    # Paused and auto-managed: waiting its turn in qBittorrent's queue (it runs
+    # only a few at a time), not stopped by the user. Its own code reads it so.
+    item.paused = bool(raw.get(b'paused', 0)) and not raw.get(b'auto_managed', 0)
     item.trackers = [t for t in params.trackers]
     item.uploaded = int(params.total_uploaded or 0)
     item.downloaded = int(params.total_downloaded or 0)
@@ -234,4 +247,6 @@ def resume_for_hydra(item: QbitTorrent, paused: bool = False) -> bytes:
     if paused:
         clean[b'paused'] = 1
         clean[b'auto_managed'] = 0
+    else:
+        clean[b'paused'] = 0
     return lt.bencode(clean)

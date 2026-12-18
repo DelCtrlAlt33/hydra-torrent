@@ -74,3 +74,7 @@ image8(1).ico
 
 # A note about a local folder, not documentation
 DOCS.md
+
+# The Mac app: a recipe written by hand, and the menu bar pictures
+!mac/Hydra.spec
+!mac/*.png

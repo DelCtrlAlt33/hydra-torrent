@@ -53,12 +53,14 @@ Many private trackers only allow clients they have approved. Check your tracker'
 
 Hydra can take over a qBittorrent library: every torrent, with its trackers, seeding time and upload history, without downloading or checking anything again.
 
-1. **Close qBittorrent.** Seed each torrent from one client only: the same torrent seeding from two clients can look like cheating to a private tracker.
-2. In Hydra, open **Settings > Downloads > Import torrents**.
-3. Hydra looks for qBittorrent's saved torrents (its `BT_backup` folder) in the usual places. If it isn't found, type the folder's path.
-4. If the files are at a different path for Hydra than they were for qBittorrent (qBittorrent was in Docker, or on another PC), add a **path mapping**, for example `/downloads` to `/mnt/media`.
-5. **Scan.** The preview shows what can be imported, which torrents are complete, which files weren't found (with examples), and which torrents Hydra already has. Nothing changes until you import.
-6. **Import.** By default everything comes in **paused**, so nothing announces to a tracker until you have looked it over in the Seeding tab and resumed what you want.
+1. **Close qBittorrent.** It saves the latest state of its torrents then. If it is open on the same computer, Hydra waits for it.
+2. A new Hydra that finds qBittorrent's torrents offers to bring them over. Otherwise it is in **Settings > Downloads > Import torrents**.
+3. Hydra looks in the usual places and shows what it found: how many are finished, and any whose files are missing. Nothing changes yet.
+4. **Bring them over.** Torrents you had stopped stay paused. If some are from private trackers, everything comes in **paused** unless you untick it, so nothing announces until you have checked that the tracker allows Hydra.
+
+If qBittorrent kept its torrents somewhere else, or the files are at a different path for Hydra (they moved, or qBittorrent was in Docker or on another PC), click **Kept somewhere else, or moved the files?** There you can type the path of its `BT_backup` folder and say where the files are now, for example `/downloads` is `/mnt/media`.
+
+Keep each torrent in one client only: the same torrent seeding from two can look like cheating to a private tracker.
 
 What happens to each torrent:
 

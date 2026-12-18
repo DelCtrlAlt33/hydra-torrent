@@ -56,6 +56,12 @@
 
     body.frameless .titlebar { display: flex; }
     body.frameless header { display: none; }
+    /* The Mac app: the real close/minimize/zoom buttons sit on the left */
+    body.mac .titlebar { padding-left: 82px; }
+    body.mac.mac-full .titlebar { padding-left: 12px; }
+    body.mac .titlebar-controls { display: none; }
+    body.mac .titlebar-title { white-space: nowrap; }
+    @media (max-width: 960px) { body.mac .titlebar-title { display: none; } }
 
     /* One top bar: the tab row is moved into the titlebar (desktop app)
        or the <header> (browser) by mountTopBar(), so the window has a
@@ -572,7 +578,7 @@
     }
     .tx-stat.pct   { color: var(--text); width: 38px; }
     .tx-stat.speed { width: 78px; }
-    .tx-stat.eta   { width: 68px; }
+    .tx-stat.eta   { width: 82px; white-space: nowrap; }   /* "ETA 11m 16s" in one line */
     .tx-stat.peers { width: 58px; }
     .tx-stat.size  { width: 64px; }
 
@@ -1375,6 +1381,9 @@
     .acc-result { font-size: 11px; }
     .acc-result.ok { color: var(--accent); }
     .acc-result.err { color: #ff3333; }
+    .acc-actions.plex-signin { border-top: none; padding-top: 0; }
+    .plex-servers { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 8px; }
+    .plex-servers .hint { width: 100%; font-size: 11px; color: var(--muted); }
 
     /* .btn-pause's background is var(--bar-bg), which is the same color
        as var(--card) in several themes (e.g. Hacker Terminal: both
@@ -2073,21 +2082,24 @@
     .sd-note { border: 1px solid var(--border); background: #000; border-radius: 3px; padding: 8px 12px; color: var(--text);
                display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
     .sd-note[hidden] { display: none; }
+    /* One question at a time. */
+    #qbit-note:not([hidden]) ~ #startup-note { display: none; }
     .sd-note .sd-note-text { flex: 1 1 320px; }
     .sd-note .sd-note-btns { display: flex; gap: 8px; }
     .sd-tools { display: flex; justify-content: flex-end; margin-bottom: 8px; font: 12px Consolas, monospace; }
     .sd-tools a, .qi-panel a { color: var(--accent); text-decoration: underline; cursor: pointer; }
-    .qi-panel { margin-bottom: 14px; font: 12px/1.8 Consolas, 'Courier New', monospace; }
-    .qi-panel .qi-warn { display: inline-block; background: var(--accent); color: var(--bg); font-weight: 700; padding: 0 6px; margin: 8px 0; }
-    .qi-panel .qi-row { display: flex; gap: 8px; align-items: center; margin: 6px 0; flex-wrap: wrap; }
-    .qi-panel input, .qi-panel select { background: var(--input-bg); border: 1px solid var(--border); color: var(--text); padding: 6px 8px; font-size: 12px; min-width: 0; }
+    .qi-panel { margin-bottom: 14px; padding: 16px 18px; font-size: 13px; line-height: 1.6; font-family: inherit; }
+    .qi-panel .qi-head { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; font-size: 15px; font-weight: 600; margin-bottom: 8px; }
+    .qi-panel .qi-head a { font-size: 12px; font-weight: 400; color: var(--muted); }
+    .qi-panel .qi-big { font-size: 14px; margin-bottom: 2px; }
+    .qi-panel .qi-row { display: flex; gap: 8px; align-items: center; margin: 10px 0 0; flex-wrap: wrap; }
+    .qi-panel label { display: flex; gap: 8px; align-items: baseline; cursor: pointer; }
+    .qi-panel input, .qi-panel select { background: var(--input-bg); border: 1px solid var(--border); border-radius: 2px; color: var(--text); padding: 7px 10px; font-size: 13px; min-width: 0; }
     .qi-panel input.qi-path, .qi-panel select { flex: 1; min-width: 220px; }
-    .qi-panel button { background: transparent; border: 1px solid var(--border); color: var(--accent); padding: 5px 12px; font: 12px Consolas, monospace; cursor: pointer; }
-    .qi-panel button.go { background: var(--accent); color: var(--bg); border-color: var(--accent); font-weight: 700; }
-    .qi-panel button:disabled { opacity: .4; cursor: default; }
     .qi-panel .dim { color: var(--muted); }
-    .qi-panel .qi-res b { color: var(--accent); font-weight: 700; }
-    .qi-panel .qi-res .bad { background: var(--accent); color: var(--bg); font-weight: 700; padding: 0 4px; }
+    .qi-panel .warn { color: var(--st-warn); }
+    .qi-panel .bad { color: var(--st-bad); }
+    .qi-panel .qi-more { margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--border); }
     .qi-panel ul { margin: 2px 0 6px 18px; padding: 0; color: var(--muted); }
     .qi-panel li { overflow-wrap: anywhere; }
     @media (max-width: 768px) {
@@ -2205,8 +2217,15 @@
     <input type="file" id="torrent-file" accept=".torrent" onchange="uploadTorrent()" style="display:none">
   </div>
   <div class="ws-banner" id="ws-banner">⚡ Reconnecting to live feed...</div>
+  <div class="sd-note" id="qbit-note" hidden>
+    <span class="sd-note-text" id="qbit-note-text"></span>
+    <span class="sd-note-btns">
+      <button class="btn btn-sm btn-pause" onclick="answerQbitOffer(false)">No thanks</button>
+      <button class="btn btn-sm btn-primary" onclick="answerQbitOffer(true)">Show me</button>
+    </span>
+  </div>
   <div class="sd-note" id="startup-note" hidden>
-    <span class="sd-note-text">Start Hydra when Windows starts, so downloads and seeding carry on by themselves? You can change this in Settings.</span>
+    <span class="sd-note-text" id="startup-note-text">Start Hydra when Windows starts, so downloads and seeding carry on by themselves? You can change this in Settings.</span>
     <span class="sd-note-btns">
       <button class="btn btn-sm btn-pause" onclick="setStartup(false)">No thanks</button>
       <button class="btn btn-sm btn-primary" onclick="setStartup(true)">Yes</button>
@@ -2410,6 +2429,11 @@
       </div>
       <div class="acc-body">
         <div class="acc-body-inner">
+          <div class="acc-actions plex-signin">
+            <button class="btn btn-sm btn-primary" id="plex-signin-btn" onclick="plexSignIn()">Sign in with Plex</button>
+            <span class="acc-result" id="plex-signin-result">Fills in everything below for you.</span>
+          </div>
+          <div class="plex-servers" id="plex-servers" hidden></div>
           <div class="acc-field">
             <label>Plex URL</label>
             <input type="text" id="cfg-plex-url" placeholder="http://192.168.1.x:32400" onchange="saveSettings(true)">
@@ -2519,7 +2543,7 @@
       <div class="acc-head" onclick="toggleAcc(this)">
         <svg class="acc-chevron" viewBox="0 0 10 10"><path d="M2 1l5 4-5 4" fill="none" stroke="currentColor" stroke-width="1.6"/></svg>
         <span class="acc-icon">&#9635;</span>
-        <span class="acc-title">Windows</span>
+        <span class="acc-title" id="acc-title-windows">Windows</span>
         <span class="acc-summary" id="acc-summary-windows"></span>
       </div>
       <div class="acc-body">
@@ -2527,8 +2551,15 @@
           <div class="acc-toggle-row">
             <label class="switch"><input type="checkbox" id="cfg-startup" onchange="setStartup(this.checked)"><span class="track"></span></label>
             <div>
-              Start Hydra when Windows starts
+              <span id="startup-label">Start Hydra when Windows starts</span>
               <div class="hint">Downloads and seeding then carry on by themselves after a restart.</div>
+            </div>
+          </div>
+          <div class="acc-toggle-row" id="notes-row" hidden>
+            <button class="btn btn-sm btn-pause" id="notes-btn" onclick="pywebview.api.open_notification_settings()">Turn on</button>
+            <div>
+              <span id="notes-label">Notifications are off</span>
+              <div class="hint" id="notes-hint"></div>
             </div>
           </div>
         </div>
@@ -4658,14 +4689,37 @@ document.getElementById('magnet-input').addEventListener('keydown', e => {
 });
 
 // ═══════════════════════════════════════════════════════════════════════════
-// Start with Windows (the desktop app only)
+// Start with Windows, or at login on a Mac (the desktop app only)
 // ═══════════════════════════════════════════════════════════════════════════
+let _onMac = false;
 function showStartup(choice) {
+  if (choice.os === 'mac' && !_onMac) {
+    _onMac = true;
+    document.getElementById('startup-note-text').textContent =
+      'Start Hydra when you log in, so downloads and seeding carry on by themselves? You can change this in Settings.';
+    document.getElementById('acc-title-windows').textContent = 'Mac';
+    document.getElementById('startup-label').textContent = 'Start Hydra when you log in';
+    // The remote tray client is a Windows program.
+    document.querySelector('.acc-item[data-acc="remote"]').style.display = 'none';
+  }
   document.getElementById('startup-note').hidden = !choice.ask;
   document.getElementById('acc-windows').style.display = '';
   document.getElementById('cfg-startup').checked = choice.on;
-  setSummary('windows', choice.on ? 'Starts with Windows' : 'Starts when you open it');
+  const notesOff = choice.notifications === 'off';
+  if (choice.notifications) {
+    document.getElementById('notes-row').hidden = false;
+    document.getElementById('notes-label').textContent = notesOff ? 'Notifications are off' : 'Notifications are on';
+    document.getElementById('notes-btn').textContent = notesOff ? 'Turn on' : 'Change';
+    document.getElementById('notes-hint').textContent = notesOff
+      ? "macOS won't let Hydra tell you when a download finishes. Turn them on in System Settings, under Notifications, then Hydra Torrent."
+      : choice.notifications === 'on' ? 'Hydra tells you when a download finishes.'
+      : 'macOS asks the first time a download finishes. Choose Allow to hear about the next ones.';
+  }
+  setSummary('windows', (!choice.on ? 'Starts when you open it' : _onMac ? 'Starts when you log in' : 'Starts with Windows')
+    + (notesOff ? ' · notifications off' : ''));
 }
+// Coming back from System Settings: check again, so the note goes once they're on.
+window.addEventListener('focus', () => { if (_onMac) loadStartup(); });
 
 async function loadStartup() {
   const api = window.pywebview && pywebview.api;
@@ -4678,8 +4732,8 @@ async function setStartup(on) {
   try {
     const choice = await pywebview.api.set_startup(on);
     showStartup(choice);
-    if (choice.on !== on) toast('Windows did not let Hydra change that', 'err');
-    else toast(on ? 'Hydra will start with Windows' : 'Hydra will not start with Windows', 'ok');
+    if (choice.on !== on) toast((_onMac ? 'macOS' : 'Windows') + ' did not let Hydra change that', 'err');
+    else toast('Hydra will ' + (on ? '' : 'not ') + (_onMac ? 'start when you log in' : 'start with Windows'), 'ok');
   } catch (e) { toast('Could not save: ' + e.message, 'err'); }
 }
 
@@ -5637,6 +5691,86 @@ async function testConnection(service) {
   resultEl.className = 'acc-result ' + (badge.classList.contains('protected') ? 'ok' : 'err');
 }
 
+// Sign in with Plex: approve Hydra on plex.tv, pick a server if there is more
+// than one, and Hydra works out the address and token itself (plex_signin.py).
+// The library folders then fill in by themselves (autoFillLibraries).
+let _plexSigninRun = 0;
+async function plexSignIn() {
+  const run = ++_plexSigninRun;
+  const btn = document.getElementById('plex-signin-btn');
+  const out = document.getElementById('plex-signin-result');
+  const list = document.getElementById('plex-servers');
+  const say = (text, cls) => { out.textContent = text; out.className = 'acc-result' + (cls ? ' ' + cls : ''); };
+  list.hidden = true; list.innerHTML = '';
+  // A browser only allows a new tab straight from the click, so open it now
+  // and point it at Plex once the address is known. The desktop apps open
+  // links in the real browser by themselves.
+  const tab = window.pywebview ? null : window.open('', '_blank');
+  btn.disabled = true;
+  try {
+    say('Opening Plex...');
+    const r = await fetch(BASE + '/plex/signin', { method: 'POST', headers: HEADERS });
+    if (!r.ok) throw new Error((await r.json().catch(() => ({}))).detail || 'status ' + r.status);
+    const { id, auth_url } = await r.json();
+    const openPlex = () => {
+      const api = window.pywebview && pywebview.api;
+      if (api && api.open_plex_signin) api.open_plex_signin(auth_url);
+      else window.open(auth_url, '_blank', 'noopener');
+    };
+    if (tab) tab.location = auth_url; else openPlex();
+    say('Approve Hydra in the Plex page that just opened, then come back here.');
+    btn.disabled = false; btn.textContent = 'Open Plex again';
+    btn.onclick = openPlex;
+    let servers = null;
+    for (let i = 0; i < 300 && run === _plexSigninRun; i++) {      // 10 minutes
+      await new Promise(res => setTimeout(res, 2000));
+      const c = await fetch(`${BASE}/plex/signin/${encodeURIComponent(id)}`, { headers: HEADERS });
+      if (!c.ok) continue;                       // plex.tv hiccup: keep waiting
+      const d = await c.json();
+      if (d.status === 'expired') throw new Error('The sign-in timed out. Click Sign in with Plex to try again.');
+      if (d.status === 'done') { servers = d.servers; break; }
+    }
+    if (run !== _plexSigninRun) return;
+    if (!servers) throw new Error('The sign-in timed out. Click Sign in with Plex to try again.');
+    if (!servers.length) throw new Error("This Plex account has no Plex server yet. Set one up in Plex first.");
+    const pick = servers.length === 1 ? servers[0].id : await _pickPlexServer(servers, list, say);
+    if (run !== _plexSigninRun) return;
+    say('Connecting...');
+    const ch = await fetch(`${BASE}/plex/signin/${encodeURIComponent(id)}/choose`, {
+      method: 'POST', headers: { ...HEADERS, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ server_id: pick }) });
+    const done = await ch.json().catch(() => ({}));
+    if (!ch.ok) throw new Error(done.detail || 'status ' + ch.status);
+    list.hidden = true;
+    say('Connected to ' + done.name, 'ok');
+    toast('Connected to Plex: ' + done.name, 'ok');
+    await loadSettings();
+    await loadHealth();
+  } catch (e) {
+    if (tab && !tab.closed && tab.location.href === 'about:blank') tab.close();
+    say(e.message, 'err');
+  } finally {
+    if (run === _plexSigninRun) {
+      btn.disabled = false; btn.textContent = 'Sign in with Plex'; btn.onclick = plexSignIn;
+    }
+  }
+}
+
+function _pickPlexServer(servers, list, say) {
+  say('Which Plex server should Hydra send downloads to?');
+  return new Promise(resolve => {
+    list.innerHTML = '';
+    for (const s of servers) {
+      const b = document.createElement('button');
+      b.className = 'btn btn-sm ' + (s === servers[0] ? 'btn-primary' : 'btn-pause');
+      b.textContent = s.name + (s.here ? ' (this computer)' : s.owned ? '' : ' (shared with you)');
+      b.onclick = () => { list.querySelectorAll('button').forEach(x => x.disabled = true); resolve(s.id); };
+      list.appendChild(b);
+    }
+    list.hidden = false;
+  });
+}
+
 // ═══════════════════════════════════════════════════════════════════════════
 // Connection health: /health hits VPN + Jackett + Plex on demand (real
 // outbound requests with timeouts), so this runs when Settings opens or on
@@ -6144,7 +6278,8 @@ if (document.readyState !== 'loading') SeedingTab.init();
 // only ever read.
 // ═══════════════════════════════════════════════════════════════════════════
 const QbitImport = (() => {
-  const Q = { folders: [], path: '', rules: [], showMap: false, job: null, timer: null, paused: true };
+  // paused: null until a scan has shown whether any are from private trackers
+  const Q = { folders: [], path: '', rules: [], more: false, running: false, job: null, timer: null, paused: null };
   const $ = id => document.getElementById(id);
   async function api(method, path, body) {
     const r = await fetch(BASE + path, { method, headers: HEADERS, body: body ? JSON.stringify(body) : undefined });
@@ -6154,17 +6289,40 @@ const QbitImport = (() => {
   }
   const n = x => Number(x || 0).toLocaleString();
   const pl = (x, word, many) => `${n(x)} ${Number(x) === 1 ? word : (many || word + 's')}`;
-  const req = () => ({ path: Q.path, remap: Q.rules.filter(r => r[0].trim()), start_paused: Q.paused });
+  const req = () => ({ path: Q.path, remap: Q.rules.filter(r => r[0].trim()), start_paused: Q.paused !== false });
+
+  async function look() {
+    try {
+      const found = await api('GET', '/import/qbit/candidates');
+      Q.folders = found.folders.filter(f => f.torrents);
+      Q.running = !!found.running;
+    } catch (e) { Q.folders = []; Q.running = false; }
+    if (!Q.path && Q.folders.length) Q.path = Q.folders[0].path;
+  }
+
+  const busy = () => !!Q.job && ['scanning', 'importing'].includes(Q.job.phase);
 
   async function open() {
     const panel = $('qi-panel');
     panel.hidden = false;
-    try { Q.folders = (await api('GET', '/import/qbit/candidates')).folders; } catch (e) { Q.folders = []; }
-    if (!Q.path && Q.folders.length) Q.path = Q.folders[0].path;
+    await look();
     try { Q.job = await api('GET', '/import/qbit/job'); } catch (e) { Q.job = null; }
     render();
-    if (Q.job && ['scanning', 'importing'].includes(Q.job.phase)) poll();
+    if (busy()) poll();
+    else if (Q.running) waitForQbit();
+    else if (Q.path) scan();                // found by itself: no need to press anything
     panel.scrollIntoView({ block: 'nearest' });
+  }
+
+  // qBittorrent writes the latest state of its torrents when it closes.
+  function waitForQbit() {
+    clearTimeout(Q.timer);
+    Q.timer = setTimeout(async () => {
+      await look();
+      if (Q.running) waitForQbit();
+      else if (Q.path) scan();
+      else render();
+    }, 2000);
   }
 
   function close() {
@@ -6177,13 +6335,15 @@ const QbitImport = (() => {
     clearTimeout(Q.timer);
     Q.timer = setTimeout(async () => {
       try { Q.job = await api('GET', '/import/qbit/job'); } catch (e) { return; }
+      if (Q.job.phase === 'ready' && Q.paused === null) Q.paused = Q.job.summary.private > 0;
       render();
-      if (['scanning', 'importing'].includes(Q.job.phase)) poll();
+      if (busy()) poll();
       else if (Q.job.phase === 'done') SeedingTab.refresh();
     }, 800);
   }
 
   async function scan() {
+    Q.paused = null;
     try { Q.job = await api('POST', '/import/qbit/scan', req()); render(); poll(); }
     catch (e) { toast(e.message, 'err'); }
   }
@@ -6194,72 +6354,85 @@ const QbitImport = (() => {
   }
 
   function preview(s) {
-    const lines = [
-      `<b>${pl(s.torrents, 'torrent')}</b> found &middot; <b>${n(s.importable)}</b> can be imported ` +
-        `(${n(s.complete)} complete, ${n(s.incomplete)} not finished${s.no_metadata ? ', ' + n(s.no_metadata) + ' magnets without metadata' : ''}) &middot; ${fmtBytes(s.size)}`,
-    ];
-    if (s.files_missing) lines.push(`<span class="bad">${pl(s.files_missing, "complete torrent's files", "complete torrents' files")} aren't where they were saved</span> ` +
-      '&middot; they would come in under PROBLEMS. If the files are under other paths now, add a path mapping and scan again.');
-    if (s.duplicates) lines.push(`${n(s.duplicates)} ${s.duplicates === 1 ? 'is' : 'are'} already in Hydra and will be skipped`);
-    if (s.unreadable) lines.push(`${pl(s.unreadable, 'file')} couldn't be read and will be skipped`);
-    let html = '<div class="qi-res">' + lines.map(l => `<div>${l}</div>`).join('');
-    if (s.missing_examples && s.missing_examples.length)
-      html += '<div class="dim">not found, for example:</div><ul>' +
-        s.missing_examples.slice(0, 5).map(m => `<li>${escHtml(m.path)}</li>`).join('') + '</ul>';
-    if (s.save_paths && s.save_paths.length)
-      html += '<div class="dim">saved in:</div><ul>' +
-        s.save_paths.map(p => `<li>${escHtml(p.path)} (${n(p.torrents)})</li>`).join('') + '</ul>';
+    const parts = [];
+    if (s.complete) parts.push(`${n(s.complete)} finished`);
+    if (s.incomplete) parts.push(`${n(s.incomplete)} not finished`);
+    if (s.no_metadata) parts.push(`${n(s.no_metadata)} waiting for details`);
+    let html = s.importable
+      ? `<div class="qi-big">${pl(s.importable, 'torrent')} ready to bring over</div><div class="dim">${parts.join(' &middot; ')} &middot; ${fmtBytes(s.size)}</div>`
+      : `<div class="qi-big">${s.torrents ? 'Hydra already has all of them' : 'No torrents in there'}</div>`;
+    if (s.duplicates && s.importable) html += `<div class="dim">${n(s.duplicates)} more ${s.duplicates === 1 ? 'is' : 'are'} already in Hydra</div>`;
+    if (s.files_missing) {
+      html += `<div class="warn">The files of ${pl(s.files_missing, 'finished torrent')} aren't where they were saved. ` +
+        `${s.files_missing === 1 ? 'It comes' : 'They come'} over too, under PROBLEMS. If you moved the files, use the link below first.</div>`;
+      if (s.missing_examples && s.missing_examples.length)
+        html += '<ul>' + s.missing_examples.slice(0, 3).map(m => `<li>${escHtml(m.path)}</li>`).join('') + '</ul>';
+    }
+    if (s.unreadable) html += `<div class="warn">${pl(s.unreadable, 'torrent')} couldn't be read and will be left out</div>`;
+    return html;
+  }
+
+  // Only for a library that isn't in the usual place, or whose files moved.
+  function more(j) {
+    const off = busy() ? ' disabled' : '';
+    const options = Q.folders.map(f => `<option value="${escHtml(f.path)}"${f.path === Q.path ? ' selected' : ''}>${escHtml(f.path)} (${n(f.torrents)})</option>`).join('');
+    let html = '<div class="qi-more"><div class="dim">The folder where qBittorrent keeps its torrents, called BT_backup</div><div class="qi-row">' +
+      (Q.folders.length > 1 ? `<select data-qi-folder="1"${off}>${options}</select>` : '') +
+      `<input class="qi-path" data-qi-path="1" placeholder="path to the BT_backup folder" value="${escHtml(Q.path)}"${off}></div>`;
+    if (j.summary && j.summary.save_paths && j.summary.save_paths.length)
+      html += '<div class="dim" style="margin-top:10px">Where qBittorrent saved the files</div><ul>' +
+        j.summary.save_paths.map(p => `<li>${escHtml(p.path)} (${n(p.torrents)})</li>`).join('') + '</ul>';
+    html += '<div class="dim" style="margin-top:10px">If the files are somewhere else now (moved, Docker, another PC), say where</div>' +
+      Q.rules.map((r, i) => `<div class="qi-row"><input data-qi-from="${i}" placeholder="/downloads" value="${escHtml(r[0])}"> &rarr; ` +
+        `<input data-qi-to="${i}" placeholder="/mnt/media/downloads" value="${escHtml(r[1])}"><a data-qi-unmap="${i}">remove</a></div>`).join('') +
+      '<div class="qi-row"><a data-qi-map="1">add a folder</a></div>' +
+      `<div class="qi-row"><button class="btn btn-pause" data-qi-scan="1"${off || (!Q.path ? ' disabled' : '')}>Look again</button></div>`;
     return html + '</div>';
   }
 
   function render() {
     const j = Q.job || { phase: 'idle' };
-    const busy = ['scanning', 'importing'].includes(j.phase);
-    const options = Q.folders.map(f => `<option value="${escHtml(f.path)}"${f.path === Q.path ? ' selected' : ''}>${escHtml(f.path)} (${n(f.torrents)} torrent${f.torrents === 1 ? '' : 's'})</option>`).join('');
-    let html = `<div class="sd-head">HYDRA://IMPORT &middot; <b>torrents from another client</b><span class="r"><a data-qi-close="1">close</a></span></div>` +
-      `<div class="qi-warn">Close the other client first, and seed each torrent from one client only: private trackers can flag the same torrent seeding from two places.</div>` +
-      `<div class="dim">Reads qBittorrent's saved torrents (its BT_backup folder) and leaves them untouched. Nothing is downloaded or checked again.</div>` +
-      `<div class="qi-row">BT_backup folder ` +
-      (Q.folders.length ? `<select data-qi-folder="1"${busy ? ' disabled' : ''}>${options}<option value="">another folder...</option></select>` : '') +
-      `<input class="qi-path" data-qi-path="1" placeholder="path to the BT_backup folder" value="${escHtml(Q.path)}"${busy ? ' disabled' : ''}></div>`;
-    if (Q.showMap || Q.rules.length) {
-      html += '<div class="dim">path mapping: where the other client saw a folder &rarr; where Hydra sees it</div>' +
-        Q.rules.map((r, i) => `<div class="qi-row"><input data-qi-from="${i}" placeholder="/downloads" value="${escHtml(r[0])}"> &rarr; ` +
-          `<input data-qi-to="${i}" placeholder="/mnt/media/downloads" value="${escHtml(r[1])}"><a data-qi-unmap="${i}">remove</a></div>`).join('') +
-        '<div class="qi-row"><a data-qi-map="1">add a mapping</a></div>';
-    } else {
-      html += '<div class="qi-row"><a data-qi-map="1">files saved under other paths? (Docker, another PC)</a></div>';
-    }
-    if (j.phase === 'scanning') html += `<div>reading saved torrents ${n(j.done)} / ${n(j.total) || '...'}</div>`;
-    if (j.phase === 'importing') html += `<div>adding to Hydra ${n(j.done)} / ${n(j.total) || '...'}</div>`;
-    if (j.phase === 'error') html += `<div class="qi-res"><span class="bad">${escHtml(j.error || 'failed')}</span></div>`;
-    if (j.summary && (j.phase === 'ready' || j.phase === 'importing' || j.phase === 'done')) html += preview(j.summary);
-    if (j.phase === 'done' && j.result) {
+    const waiting = Q.running && !busy() && j.phase !== 'done';
+    let html = '<div class="qi-head"><span>Bring your torrents over from qBittorrent</span><a data-qi-close="1">close</a></div>';
+    if (waiting)
+      html += '<div class="qi-big">Quit qBittorrent first</div><div class="dim">It saves the latest state of your torrents when it closes. Hydra carries on by itself.</div>';
+    else if (j.phase === 'scanning') html += `<div class="qi-big">Looking at your torrents...</div><div class="dim">${n(j.done)}${j.total ? ' of ' + n(j.total) : ''}</div>`;
+    else if (j.phase === 'importing') html += `<div class="qi-big">Bringing them over...</div><div class="dim">${n(j.done)}${j.total ? ' of ' + n(j.total) : ''}</div>`;
+    else if (j.phase === 'error') html += `<div class="bad">${escHtml(j.error || 'That did not work')}</div>`;
+    else if (j.phase === 'done' && j.result) {
       const r = j.result;
-      html += `<div class="qi-res"><b>imported ${n(r.imported)}</b>: ${n(r.seeding)} seeding, ${n(r.downloading)} downloading, ${n(r.paused)} paused` +
-        (r.no_metadata ? `, ${n(r.no_metadata)} magnets waiting for metadata (paused)` : '') +
-        (r.files_missing ? ` &middot; <span class="bad">${pl(r.files_missing, 'torrent')} with files not found</span> <a data-sd-go="failed">show ${r.files_missing === 1 ? 'it' : 'them'}</a>` : '') + '</div>';
+      const parts = [];
+      if (r.seeding) parts.push(`${n(r.seeding)} seeding`);
+      if (r.downloading) parts.push(`${n(r.downloading)} downloading`);
+      if (r.paused) parts.push(`${n(r.paused)} paused`);
+      if (r.no_metadata) parts.push(`${n(r.no_metadata)} waiting for details (paused)`);
+      html += `<div class="qi-big">Done. ${pl(r.imported, 'torrent')} came over</div><div class="dim">${parts.join(' &middot; ')}</div>` +
+        (r.files_missing ? `<div class="warn">The files of ${pl(r.files_missing, 'torrent')} weren't found. <a data-sd-go="failed">Show ${r.files_missing === 1 ? 'it' : 'them'}</a></div>` : '') +
+        '<div class="dim">Keep each torrent in one app only: remove qBittorrent, or don\'t open it again with these in it.</div>';
+    } else if (j.phase === 'ready' && j.summary) html += preview(j.summary);
+    else if (!Q.path) html += '<div class="dim">Hydra didn\'t find qBittorrent on this computer.</div>';
+    if (j.phase === 'ready' && !waiting && j.summary && j.summary.importable)
+      html += '<div class="dim">Nothing is downloaded again, and qBittorrent\'s own list stays as it is.</div>' +
+        `<div class="qi-row"><label><input type="checkbox" data-qi-paused="1"${Q.paused !== false ? ' checked' : ''}><span>Bring them over paused` +
+        (j.summary.private ? ` <span class="dim">(${n(j.summary.private)} ${j.summary.private === 1 ? 'is' : 'are'} from a private tracker: check that it allows Hydra first)</span>` : '') +
+        '</span></label></div>' +
+        `<div class="qi-row"><button class="btn btn-primary" data-qi-start="1">Bring ${j.summary.importable === 1 ? 'it' : 'them'} over</button></div>`;
+    if (j.phase !== 'done' && !busy()) {
+      if (Q.more || !Q.path) html += more(j);
+      else html += '<div class="qi-row"><a data-qi-more="1">Kept somewhere else, or moved the files?</a></div>';
     }
-    if (j.phase === 'ready' && j.summary && j.summary.importable)
-      html += `<div class="qi-row"><label><input type="checkbox" data-qi-paused="1"${Q.paused ? ' checked' : ''}> ` +
-        'import everything paused: look it over in the Seeding tab first, then resume what you want seeding ' +
-        '<span class="dim">(nothing announces to a tracker until you do)</span></label></div>';
-    html += '<div class="qi-row">' +
-      `<button data-qi-scan="1"${busy || !Q.path ? ' disabled' : ''}>${j.phase === 'ready' || j.phase === 'done' ? 'scan again' : 'scan'}</button>` +
-      (j.phase === 'ready' && j.summary && j.summary.importable
-        ? `<button class="go" data-qi-start="1">import ${pl(j.summary.importable, 'torrent')}</button>` : '') +
-      '</div>';
     $('qi-panel').innerHTML = html;
   }
 
   function onClick(ev) {
-    const el = ev.target.closest('[data-qi-open],[data-qi-close],[data-qi-scan],[data-qi-start],[data-qi-map],[data-qi-unmap]');
+    const el = ev.target.closest('[data-qi-open],[data-qi-close],[data-qi-scan],[data-qi-start],[data-qi-map],[data-qi-unmap],[data-qi-more]');
     if (!el) return;
     if (el.dataset.qiOpen !== undefined) open();
     else if (el.dataset.qiClose !== undefined) close();
     else if (el.dataset.qiScan !== undefined) scan();
     else if (el.dataset.qiStart !== undefined) start();
-    else if (el.dataset.qiMap !== undefined) { Q.showMap = true; Q.rules.push(['', '']); render(); }
+    else if (el.dataset.qiMore !== undefined) { Q.more = true; render(); }
+    else if (el.dataset.qiMap !== undefined) { Q.rules.push(['', '']); render(); }
     else if (el.dataset.qiUnmap !== undefined) { Q.rules.splice(Number(el.dataset.qiUnmap), 1); render(); }
   }
 
@@ -6299,6 +6472,29 @@ function openImport() {
   if (tab) tab.style.display = '';
   tab?.click();
   QbitImport.open();
+}
+
+// Hydra is empty and qBittorrent isn't: offer to bring its torrents over.
+// Without this, someone switching would have to find it in Settings.
+async function offerQbitImport(tries = 10) {
+  try {
+    const r = await fetch(BASE + '/import/qbit/candidates', { headers: HEADERS });
+    if (!r.ok) return;
+    const { offer } = await r.json();
+    if (offer === null && tries > 0) { setTimeout(() => offerQbitImport(tries - 1), 2000); return; }
+    if (!offer) return;
+    document.getElementById('qbit-note-text').textContent =
+      `You have ${offer.toLocaleString()} torrent${offer === 1 ? '' : 's'} in qBittorrent. Bring ${offer === 1 ? 'it' : 'them'} into Hydra?`;
+    document.getElementById('qbit-note').hidden = false;
+  } catch (e) { /* only an offer */ }
+}
+document.addEventListener('DOMContentLoaded', () => offerQbitImport());
+
+function answerQbitOffer(yes) {
+  document.getElementById('qbit-note').hidden = true;
+  if (yes) openImport();
+  else fetch(BASE + '/import/qbit/no-thanks', { method: 'POST', headers: HEADERS })
+    .then(() => toast('It stays in Settings, under Downloads, if you change your mind', 'ok')).catch(() => {});
 }
 
 // ── Seeding time per tracker ──────────────────────────────────────────────

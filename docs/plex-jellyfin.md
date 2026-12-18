@@ -27,7 +27,8 @@ If you use Plex or Jellyfin, a **Movies folder** and a **TV folder** appear once
 
 In **Settings, Connections**, enter the address and the token or key. Hydra saves them and re-checks the connection as soon as you leave the box, and the badge in Connection Health shows the result. Clear a box and it goes back to "Not configured".
 
-- **Plex:** the **Plex URL** (e.g. `http://localhost:32400`) and **Plex token**. To find the token, open any media in Plex web, click "Get Info", click "View XML", and look for `X-Plex-Token=` in the URL ([Plex's guide](https://support.plex.tv/articles/204059436-finding-an-authentication-token-x-plex-token/)).
+- **Plex, the easy way:** press **Sign in with Plex** at the top of the Plex section and approve Hydra on the Plex page that opens. Hydra finds your server, saves the address and token, and fills in your Movies and TV folders. Hydra never sees your Plex password. If you have more than one server, it asks which one.
+- **Plex, by hand:** the **Plex URL** (e.g. `http://localhost:32400`) and **Plex token**. To find the token, open any media in Plex web, click "Get Info", click "View XML", and look for `X-Plex-Token=` in the URL ([Plex's guide](https://support.plex.tv/articles/204059436-finding-an-authentication-token-x-plex-token/)).
 - **Jellyfin:** the **Jellyfin URL** and an **API key** (Dashboard → API Keys).
 
 ## What Hydra does when a download finishes

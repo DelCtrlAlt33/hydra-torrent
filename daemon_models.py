@@ -47,6 +47,7 @@ class TransferState(BaseModel):
     plex_path: Optional[str] = None
     error: Optional[str] = None
     start_time: float = 0.0
+    completed_at: Optional[float] = None   # 0: long ago, unknown when
     ratio: float = 0.0            # upload / download size (all-time, survives restarts)
     total_uploaded: int = 0       # cumulative bytes uploaded (all sessions)
     stuck: Optional[int] = None   # files nobody has, while a download can't finish
@@ -315,3 +316,8 @@ class QbitImportRequest(BaseModel):
     # Import everything paused, to look it over before anything announces to
     # a tracker (e.g. a private tracker whose rules don't list Hydra yet).
     start_paused: bool = False
+
+
+class PlexChoice(BaseModel):
+    """Which of the signed-in account's Plex servers to use."""
+    server_id: str

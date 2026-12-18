@@ -279,6 +279,12 @@ def set_startup(on: bool) -> dict:
     return startup_choice()
 
 
+def _just_finished(completed_at, now: Optional[float] = None) -> bool:
+    """Finishing long ago isn't news: a library brought over from qBittorrent
+    sent one notification per torrent. None: an older daemon, which doesn't say."""
+    return completed_at is None or (now or time.time()) - completed_at < 600
+
+
 class HydraTray:
 
     def __init__(
@@ -349,7 +355,8 @@ class HydraTray:
             # signal the daemon guarantees is honest; a second, uncoordinated
             # heuristic on top of it isn't needed and was the actual bug.
             if t.get('status') in ('Seeding', 'Finished'):
-                self._fire_notification(name, t)
+                if _just_finished(t.get('completed_at')):
+                    self._fire_notification(name, t)
                 self._notified.add(name)
 
         self._notified.intersection_update(current_names)

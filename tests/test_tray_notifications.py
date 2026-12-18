@@ -67,3 +67,17 @@ def test_check_completions_fires_once_when_status_actually_transitions_to_seedin
     # Polling again with the same state must not re-fire.
     HydraTray._check_completions(fake, seeding)
     assert len(fake.fired) == 1
+
+
+def test_a_library_brought_over_is_not_announced():
+    """300 torrents from qBittorrent were 300 "Download finished" toasts."""
+    import time
+    fake = _FakeSelf()
+    HydraTray._check_completions(fake, [])
+    HydraTray._check_completions(fake, [
+        {"name": "old", "status": "Seeding", "completed_at": 1700000100.0},
+        {"name": "long ago", "status": "Seeding", "completed_at": 0.0},
+        {"name": "new", "status": "Seeding", "completed_at": time.time()},
+        {"name": "older daemon", "status": "Seeding"},
+    ])
+    assert [name for name, _ in fake.fired] == ["new", "older daemon"]

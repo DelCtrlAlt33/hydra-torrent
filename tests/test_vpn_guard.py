@@ -19,6 +19,14 @@ import pytest
 import vpn_guard
 
 
+@pytest.fixture(autouse=True)
+def _not_a_mac(monkeypatch):
+    """These tests fake the adapters, so they mean the same on every system.
+    The Mac has its own way (_detect_vpn_mac), tested below and on a real Mac
+    by tests/mac/vpn_lab.py."""
+    monkeypatch.setattr(vpn_guard, "_MAC", False)
+
+
 def _cmd_result(returncode=0, stdout="", stderr=""):
     return Mock(returncode=returncode, stdout=stdout, stderr=stderr)
 
@@ -347,3 +355,40 @@ def test_link_session_leaves_lan_host_unbound(monkeypatch):
     monkeypatch.setattr(socket, "getaddrinfo", lambda *a, **k: [(2, 1, 6, "", ("192.168.20.33", 0))])
     s = _link_session("http://192.168.20.33:9117/dl/x", "10.1.2.3", True)
     assert "source_address" not in s.get_adapter("http://192.168.20.33:9117/").poolmanager.connection_pool_kw
+
+
+# ---- macOS: what carries the internet traffic, not what it is called ----------
+
+_MAC_ADAPTERS = {
+    "lo0": [_addr("127.0.0.1")],
+    "en0": [_addr("192.168.1.20")],
+    "utun0": [Mock(family=socket.AF_INET6, address="fe80::1%utun0")],     # the system's own
+    "utun4": [_addr("10.5.0.2")],                                         # a VPN app
+    "utun5": [_addr("100.101.102.103")],                                  # Tailscale
+    "ppp0": [_addr("80.1.2.3")],                                          # broadband
+}
+
+
+@pytest.mark.parametrize("sources, expected", [
+    (("10.5.0.2", "10.5.0.2"), ("utun4", "10.5.0.2")),
+    (("192.168.1.20", "192.168.1.20"), (None, None)),         # VPN and Tailscale up, but not used
+    (("10.5.0.2", "192.168.1.20"), (None, None)),             # only half goes through the VPN
+    (("100.101.102.103", "100.101.102.103"), ("utun5", "100.101.102.103")),    # with an exit node
+    (("80.1.2.3", "80.1.2.3"), (None, None)),
+    ((None, None), (None, None)),                             # offline
+])
+def test_mac_goes_by_the_route_to_the_internet(monkeypatch, sources, expected):
+    answers = dict(zip(vpn_guard._MAC_PROBES, sources))
+    monkeypatch.setattr(vpn_guard, "_MAC", True)
+    monkeypatch.setattr(vpn_guard, "_mac_source_ip", answers.get)
+    monkeypatch.setattr(vpn_guard.psutil, "net_if_addrs", lambda: _MAC_ADAPTERS)
+    monkeypatch.setattr(vpn_guard.psutil, "net_if_stats", lambda: {n: _stats() for n in _MAC_ADAPTERS})
+    monkeypatch.setattr(vpn_guard, "_configured_ignores", lambda: [])
+    assert vpn_guard.detect_vpn_interface() == expected
+    monkeypatch.setattr(vpn_guard, "_configured_ignores", lambda: ["utun"])
+    assert vpn_guard.detect_vpn_interface() == (None, None)
+
+
+def test_mac_is_watched_closely(monkeypatch):
+    monkeypatch.setattr(vpn_guard, "_MAC", True)
+    assert vpn_guard.VPNGuard().check_interval == 2
