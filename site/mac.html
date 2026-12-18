@@ -1,0 +1,281 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Hydra Torrent for Mac: a torrent client with a VPN kill switch</title>
+<meta name="description" content="A free, open-source torrent client for Apple silicon Macs. Signed and checked by Apple, with a VPN kill switch, Plex and Jellyfin filing, and qBittorrent import.">
+<meta property="og:title" content="Hydra Torrent for Mac">
+<meta property="og:description" content="A free, open-source torrent client for Apple silicon Macs, with a VPN kill switch, Plex and Jellyfin filing, and qBittorrent import.">
+<meta property="og:image" content="https://hydratorrent.org/img/mac.png">
+<meta property="og:url" content="https://hydratorrent.org/mac.html">
+<meta property="og:site_name" content="Hydra Torrent">
+<meta property="og:type" content="website">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="canonical" href="https://hydratorrent.org/mac.html">
+<link rel="icon" href="/favicon.ico" sizes="48x48">
+<link rel="icon" href="/img/icon-192.png" type="image/png" sizes="192x192">
+<link rel="apple-touch-icon" href="/img/apple-touch-icon.png">
+<style>
+  @font-face { font-family:"JetBrains Mono"; font-weight:400; font-style:normal; font-display:swap; src:url(fonts/jetbrains-mono-latin-400-normal.woff2) format("woff2"); }
+  @font-face { font-family:"JetBrains Mono"; font-weight:600; font-style:normal; font-display:swap; src:url(fonts/jetbrains-mono-latin-600-normal.woff2) format("woff2"); }
+  @font-face { font-family:"JetBrains Mono"; font-weight:700; font-style:normal; font-display:swap; src:url(fonts/jetbrains-mono-latin-700-normal.woff2) format("woff2"); }
+  @font-face { font-family:"Inter"; font-weight:400; font-style:normal; font-display:swap; src:url(fonts/inter-latin-400-normal.woff2) format("woff2"); }
+  @font-face { font-family:"Inter"; font-weight:600; font-style:normal; font-display:swap; src:url(fonts/inter-latin-600-normal.woff2) format("woff2"); }
+  :root {
+    color-scheme: dark;
+    --bg:#0e110f; --panel:#141815; --panel-2:#181d19; --line:#242b26; --line-2:#323b34;
+    --accent:#3fb771; --accent-dim:#2f8f58; --text:#d9dfda; --muted:#8f9a92; --link:#6fcf97;
+    --mono: "JetBrains Mono", ui-monospace, "Cascadia Code", "SF Mono", Consolas, Menlo, "Liberation Mono", monospace;
+    --sans: "Inter", system-ui, -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+  }
+  * { box-sizing: border-box; }
+  html { scroll-behavior: smooth; }
+  body { margin:0; background:var(--bg); color:var(--text); font:16px/1.65 var(--sans);
+          }
+  a { color:var(--link); text-underline-offset:3px; } a:hover { color:#fff; }
+  :focus-visible { outline:2px solid var(--accent); outline-offset:3px; border-radius:3px; }
+  .wrap { max-width:62rem; margin:0 auto; padding:0 1.25rem; }
+  code, pre, .mono { font-family:var(--mono); }
+  h2 { font:700 1.5rem/1.2 var(--sans); letter-spacing:-.015em; color:#fff; margin:3.4rem 0 1.2rem; padding-top:.9rem; border-top:1px solid var(--line); position:relative; }
+  h2::before { content:""; position:absolute; left:0; top:-1px; width:2.6rem; height:2px; background:var(--accent); }
+  h3 { font:600 1.02rem var(--sans); color:#fff; margin:0 0 .35rem; }
+  p { margin:.6rem 0; }
+
+  /* hero */
+  .hero { display:grid; grid-template-columns:minmax(0,19.5rem) minmax(0,1fr); gap:1.8rem; padding:2.6rem 0 1rem; align-items:center; }
+  .art-col { min-width:0; }
+  pre#art { font-size:12px; line-height:1.3; letter-spacing:.03em; margin:0; color:#9fb0a4; cursor:pointer;
+            overflow:hidden; user-select:none;  }
+  pre#art i { font-style:normal; color:#ff3b3b; }
+  pre#log { font-size:12px; line-height:1.5; color:var(--muted); min-height:6.5em; margin:.7rem 0 0; overflow-x:auto; white-space:pre-wrap; }
+  pre#log small { color:var(--muted); }
+  h1 { font:700 2.6rem/1.08 var(--sans); letter-spacing:-.025em; color:#fff; margin:0 0 .55rem;
+        }
+  .kicker { font:600 1.1rem/1.4 var(--sans); color:var(--muted); margin:0 0 1.1rem; }
+  .promise { font:600 1.7rem/1.25 var(--sans); letter-spacing:-.01em; color:#fff; margin:0 0 1.1rem; }
+  .lead p { color:var(--text); max-width:42rem; }
+  .lead .instead { font:600 1.12rem/1.45 var(--sans); color:var(--link); margin:-.5rem 0 1.1rem; }
+
+  /* download */
+  .cta { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:.8rem; max-width:38rem; margin:1.5rem 0 .7rem; }
+  .btn { display:inline-flex; flex-direction:column; justify-content:center; gap:.12rem; padding:.8rem 1.1rem;
+         border-radius:6px; text-decoration:none; font-family:var(--sans); line-height:1.25; }
+  .btn .t { font-weight:600; font-size:1rem; }
+  .btn .s { white-space:nowrap; font-size:.78rem; font-weight:400; opacity:.85; }
+  .btn-primary { background:var(--accent); color:#06140b; }
+  .btn-primary .s { color:#0c3a1e; }
+  .btn-primary:hover { background:#52c682; color:#06140b; }
+  .btn-ghost { background:var(--panel); border:1px solid var(--line-2); color:var(--text); }
+  .btn-ghost .s { color:var(--muted); }
+  .btn-ghost:hover { border-color:var(--accent-dim); color:#fff; background:var(--panel-2); }
+  .smartscreen { font-size:.86rem; color:var(--muted); max-width:44rem; margin:.5rem 0 0; }
+  .sha { font:.78rem/1.5 var(--mono); color:var(--muted); margin:.5rem 0 0; display:none; align-items:center; gap:.5rem; flex-wrap:wrap; }
+  .sha.on { display:flex; }
+  .sha code { color:#9fcf9f; overflow-wrap:anywhere; }
+  .copy { font:.74rem var(--mono); color:var(--text); background:var(--panel-2); border:1px solid var(--line-2); border-radius:4px;
+          padding:.15rem .55rem; cursor:pointer; }
+  .copy:hover { border-color:var(--accent-dim); color:#fff; }
+  .rel { font:.88rem var(--sans); color:var(--muted); margin:.9rem 0 0; }
+
+  /* screenshot */
+  figure { margin:0; }
+  .shot { margin:1.6rem 0 0; border:1px solid var(--line-2); border-radius:8px; overflow:hidden; background:#000;
+           }
+  .shot img { display:block; width:100%; height:auto; }
+  .shot video { display:block; width:100%; height:auto; background:#000; }
+  .shot figcaption, .gal figcaption { font:.82rem var(--sans); color:var(--muted); padding:.5rem .8rem; border-top:1px solid var(--line); background:var(--panel); }
+
+  /* proof */
+  .proof { list-style:none; margin:1.6rem 0 0; padding:0; display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:1rem; }
+  .proof a { display:block; height:100%; padding:1rem 1.2rem 1.1rem; background:var(--panel); border:1px solid var(--line); border-top:2px solid var(--accent); border-radius:8px; text-decoration:none; color:var(--text); }
+  .proof a:hover { border-color:var(--accent); background:var(--panel-2); color:#fff; }
+  .proof b { display:block; font:700 1.9rem/1.15 var(--sans); letter-spacing:-.02em; color:#fff; margin-bottom:.35rem; }
+  .proof span { display:block; font-size:.92rem; line-height:1.5; }
+
+  /* how it works */
+  .steps { list-style:none; margin:0; padding:0; display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:1rem; counter-reset:s; }
+  .steps li { background:var(--panel); border:1px solid var(--line); border-radius:8px; padding:1.1rem 1.2rem 1.2rem; counter-increment:s; position:relative; }
+  .steps li::before { content:counter(s); font:600 .9rem/1 var(--sans); color:var(--accent); display:block; margin-bottom:.7rem; }
+  .steps li::after { content:"\2192"; position:absolute; right:-.85rem; top:1.6rem; color:var(--accent-dim); font:1.2rem var(--mono); }
+  .steps li:last-child::after { display:none; }
+  .steps p { margin:.2rem 0 0; color:var(--text); font-size:.96rem; }
+
+  /* features */
+  .grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:1rem; }
+  .card { background:var(--panel); border:1px solid var(--line); border-radius:8px; padding:1rem 1.15rem 1.1rem; min-width:0; }
+  .steps li, .gal figure { min-width:0; }
+  .card.wide { grid-column:1 / -1; border-color:var(--line-2); background:linear-gradient(180deg,var(--panel-2),var(--panel)); }
+  .card p { margin:.15rem 0 0; font-size:.96rem; }
+
+  .rows { display:grid; gap:2.6rem; }
+  .rows section { display:grid; grid-template-columns:minmax(0,5fr) minmax(0,8fr); gap:1.8rem; align-items:center; }
+  .rows section > * { min-width:0; }
+  .rows h3 { font-size:1.28rem; line-height:1.3; letter-spacing:-.01em; margin-bottom:.5rem; }
+  .rows .shot { margin:0; }
+  .also { margin:3rem 0 .9rem; font-size:1.1rem; }
+  .more { list-style:none; margin:0; padding:0; display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:.9rem 2rem; }
+  .more li { font-size:.95rem; line-height:1.55; padding-left:1rem; border-left:2px solid var(--line-2); }
+  .more b { color:#fff; }
+  .unraid { margin-top:1.4rem; }
+  #yours { align-items:start; }
+
+  /* gallery */
+  .gal { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:1rem; }
+  .gal figure { border:1px solid var(--line); border-radius:8px; overflow:hidden; background:#000; display:flex; flex-direction:column; }
+  .gal figure.wide { grid-column:1 / -1; }
+  .gal img { display:block; width:100%; height:auto; }
+  .gal figcaption { margin-top:auto; }
+
+  /* install */
+  .install { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:1rem; }
+  .install .card:first-child { grid-column:1 / -1; }
+  .card-head { display:flex; justify-content:space-between; align-items:center; gap:.8rem; margin-bottom:.5rem; }
+  .card-head h3 { margin:0; }
+  .code pre { margin:0; padding:.8rem .9rem; background:#050805; border:1px solid var(--line); border-radius:6px;
+              white-space:pre-wrap; overflow-wrap:anywhere; font-size:.8rem; line-height:1.6; color:#bfe3bf; }
+  .note { font-size:.9rem; color:var(--muted); }
+  .note code { overflow-wrap:anywhere; }
+
+  .before { background:var(--panel); border:1px solid var(--line); border-left:3px solid var(--accent-dim); border-radius:8px; padding:1.1rem 1.3rem; }
+  .before ul { margin:.6rem 0 0; padding-left:1.2rem; } .before li { margin:.45rem 0; }
+
+  .faq details { background:var(--panel); border:1px solid var(--line); border-radius:8px; margin:0 0 .6rem; }
+  .faq summary { cursor:pointer; padding:.8rem 1.1rem; font:600 1rem var(--sans); color:#fff; list-style:none; }
+  .faq summary::-webkit-details-marker { display:none; }
+  .faq summary::before { content:"+"; display:inline-block; width:1.1rem; color:var(--accent); font-family:var(--mono); }
+  .faq details[open] summary::before { content:"\2212"; }
+  .faq details p { margin:0; padding:0 1.1rem 1rem; font-size:.95rem; }
+  footer { margin:3.5rem 0 2.5rem; padding-top:1.3rem; border-top:1px solid var(--line); font-size:.85rem; color:var(--muted); }
+
+  @media (max-width:820px) {
+    .hero { grid-template-columns:1fr; gap:1.4rem; padding-top:1.6rem; }
+    .art-col { order:2; display:flex; flex-direction:column; align-items:center; }
+    pre#art { font-size:2.5vw; width:max-content; max-width:100%; }
+    pre#log { align-self:stretch; }
+    h1 { font-size:2rem; }
+    .steps { grid-template-columns:minmax(0,1fr); } .steps li::after { content:"\2193"; right:auto; left:1.2rem; top:auto; bottom:-1.05rem; }
+    .grid, .gal, .install, .proof, .more, .rows section { grid-template-columns:minmax(0,1fr); }
+    .rows section { gap:.9rem; } .proof a { padding:.85rem 1.1rem; }
+    .cta { grid-template-columns:minmax(0,1fr); max-width:none; } .btn { min-width:0; }
+  }
+  .back { font-size:.9rem; margin:1.4rem 0 0; }
+  .mac-hero { padding:1.8rem 0 0; }
+  .mac-hero .lead p { max-width:44rem; }
+  .rows section > figure { justify-self:center; width:100%; }
+  .rows .narrow { max-width:24rem; }
+  .plain { padding-left:1.2rem; max-width:46rem; } .plain li { margin:.5rem 0; }
+</style>
+<script type="application/ld+json">
+{"@context":"https://schema.org","@type":"SoftwareApplication","name":"Hydra Torrent","applicationCategory":"MultimediaApplication","operatingSystem":"macOS 14 or newer, Apple silicon","description":"A free, open-source torrent client for Mac with a VPN kill switch, Plex and Jellyfin filing, and qBittorrent import.","url":"https://hydratorrent.org/mac.html","downloadUrl":"https://github.com/DelCtrlAlt33/hydra-torrent/releases/latest/download/HydraTorrent-mac.dmg","license":"https://opensource.org/licenses/MIT","offers":{"@type":"Offer","price":"0","priceCurrency":"USD"}}
+</script>
+</head><body>
+<div class="wrap">
+<p class="back"><a href="./">&larr; Hydra Torrent</a></p>
+
+<header class="mac-hero">
+  <div class="lead">
+    <h1>Hydra Torrent for Mac</h1>
+    <p class="promise">A torrent client your Mac will actually open.</p>
+    <p>Free and open source, signed, and checked by Apple. It stops if your VPN drops, files your downloads into Plex or Jellyfin, and can bring your torrents over from qBittorrent.</p>
+    <div class="cta">
+      <a class="btn btn-primary" href="https://github.com/DelCtrlAlt33/hydra-torrent/releases/latest/download/HydraTorrent-mac.dmg">
+        <span class="t">Download for Mac</span>
+        <span class="s">HydraTorrent-mac.dmg &middot; 28 MB</span>
+      </a>
+      <a class="btn btn-ghost" href="#homebrew">
+        <span class="t">Homebrew</span>
+        <span class="s">install it with one command</span>
+      </a>
+    </div>
+    <p class="rel">Needs an Apple silicon Mac (M1 or newer) with macOS 14 or newer.</p>
+  </div>
+</header>
+
+<figure class="shot">
+  <img src="img/mac.png" width="1080" height="899" alt="Hydra Torrent on a Mac: three downloads through the PIA VPN, the Protected badge at the top, and lines on a world map to the peers they come from">
+  <figcaption>Hydra on a Mac, downloading through PIA. The VPN address is blurred.</figcaption>
+</figure>
+
+<h2 id="what">What you get</h2>
+<div class="rows">
+  <section>
+    <div><h3>It stops when your VPN does</h3><p>Hydra finds your VPN by itself and sends torrents only through it. If it drops, everything pauses, and it carries on when the VPN is back.</p><p>Tested on a Mac with the PIA app: I disconnected the VPN in the middle of a 35 MB/s download and recorded everything that left the machine. Hydra stopped in the same second, and not one of its packets went out on the normal connection. When the VPN came back, it was at full speed again in about a second. Putting the Mac to sleep and waking it with the VPN off leaked nothing either. <a href="kill-switch.html">How the first test was done, on Linux</a>.</p></div>
+    <figure class="shot"><img src="img/mac-vpn-down.png" loading="lazy" width="1080" height="899" alt="Hydra on a Mac right after the VPN was disconnected: the badge says VPN down and every download is paused"><figcaption>The PIA app disconnected mid-download, on a real Mac.</figcaption></figure>
+  </section>
+  <section>
+    <div><h3>It lives in your menu bar</h3><p>Close the window and your downloads keep going. The hydra head in the menu bar shows whether your VPN is on, and pauses everything in one click. It can start when you log in, if you want it to.</p></div>
+    <figure class="shot"><img src="img/mac-menu.png" loading="lazy" width="600" height="375" alt="The hydra head in the Mac menu bar, open, with the VPN state, Open Hydra, Pause All, Resume All, Start at Login and Quit Hydra"></figure>
+  </section>
+  <section>
+    <div><h3>Straight into Plex or Jellyfin</h3><p>Press <b>Sign in with Plex</b> and approve Hydra. It finds your server and your Movies and TV folders by itself, with nothing to copy or paste.</p><p>Films, shows and anime go into the right folders with their subtitles, and your media server is told to look. Hydra can also watch for new episodes of the shows you follow, and search through your own Jackett or Prowlarr.</p></div>
+    <figure class="shot"><img src="img/Plex.jpg" loading="lazy" width="1040" height="530" alt="Sintel in Plex, ready to play"><figcaption>Sintel &copy; Blender Foundation, CC BY 3.0.</figcaption></figure>
+  </section>
+</div>
+
+<h2 id="qbittorrent">Coming from qBittorrent?</h2>
+<div class="rows">
+  <section>
+    <div>
+      <p style="margin-top:0">qBittorrent's own website says its Mac version is <a href="https://www.qbittorrent.org/download">"barely supported"</a>, because the project has no active Mac developers. Homebrew <a href="https://formulae.brew.sh/cask/qbittorrent">switched off its qBittorrent install</a> on 1 September 2026, because the app doesn't pass Apple's check.</p>
+      <p>Hydra can take over where it left off:</p>
+      <ol class="plain">
+        <li>Quit qBittorrent.</li>
+        <li>Open Hydra. If it finds your torrents, it asks if you want them.</li>
+        <li>Press <b>Show me</b>, then <b>Bring them over</b>.</li>
+      </ol>
+      <p>Nothing is downloaded or checked again. Your seeding time and upload totals come too, and qBittorrent's own list stays as it was.</p>
+      <p class="note">Do you use private trackers? Many only allow clients they have approved, so check their rules first. If you have any, everything comes over paused, so nothing starts before you're ready.</p>
+    </div>
+    <figure class="shot narrow"><img src="img/mac-import.png" loading="lazy" width="700" height="563" alt="Hydra says 43 torrents are ready to bring over from qBittorrent, with a Bring them over button"></figure>
+  </section>
+</div>
+
+<h2 id="install">Install it</h2>
+<div class="rows">
+  <section>
+    <div>
+      <ol class="plain" style="margin-top:0">
+        <li>Open the download.</li>
+        <li>Drag Hydra into Applications.</li>
+        <li>Open Hydra from Applications.</li>
+      </ol>
+      <p>The first time, your Mac asks if you want to open an app from the internet. Press <b>Open</b>.</p>
+    </div>
+    <figure class="shot"><img src="img/mac-install.png" loading="lazy" width="720" height="510" alt="The opened download: the Hydra icon, an arrow, and the Applications folder"></figure>
+  </section>
+</div>
+<div class="card" id="homebrew" style="margin-top:1.6rem">
+  <div class="card-head"><h3>Or with Homebrew</h3><button class="copy" type="button">copy</button></div>
+  <div class="code"><pre id="c-brew">brew install --cask delctrlalt33/hydra/hydra-torrent</pre></div>
+</div>
+
+<h2 id="vpn">Tell me how your VPN does</h2>
+<div class="before">
+  <p style="margin-top:0">The kill switch was tested on a Mac with WireGuard and with the PIA app. Other VPN apps, like Mullvad and Proton VPN, work the same way underneath, but I haven't tried each one.</p>
+  <p>Before you rely on it, start a download, disconnect your VPN and check that Hydra pauses. Then <a href="https://github.com/DelCtrlAlt33/hydra-torrent/issues/new?template=mac-vpn.yml">tell me if your VPN works</a>. It takes a minute and helps everybody who uses the same one.</p>
+</div>
+
+<h2 id="faq">Questions</h2>
+<div class="faq">
+  <details><summary>Does it work on an Intel Mac?</summary><p>No, only on Apple silicon (M1 or newer). On an Intel Mac you can run Hydra <a href="./#install">in Docker</a> and use it in your browser.</p></details>
+  <details><summary>Why isn't it in the App Store?</summary><p>Apple has a long history of turning torrent apps away from its store. This download is still signed, and Apple has scanned it for malware.</p></details>
+  <details><summary>Is it really free?</summary><p>Yes. There are no accounts, ads or tracking, and <a href="https://github.com/DelCtrlAlt33/hydra-torrent">the source code is public</a>.</p></details>
+  <details><summary>How do I remove it?</summary><p>Quit Hydra, then drag it from Applications to the Trash. Your downloads stay. Its settings are in <code>~/Library/Application Support/HydraTorrent</code>, and you can delete that folder too.</p></details>
+  <details><summary>Where do I get help?</summary><p>On <a href="https://discord.gg/9rhFPTmRrJ">Discord</a> or the <a href="https://github.com/DelCtrlAlt33/hydra-torrent/issues">GitHub issue tracker</a>.</p></details>
+</div>
+
+<footer>
+  <p><a href="./">Hydra Torrent</a> &middot; MIT licence &middot; <a href="tested.html">Test results</a> &middot; <a href="privacy.html">Privacy</a> &middot; <a href="https://discord.gg/9rhFPTmRrJ">Discord</a> &middot; <a href="https://github.com/DelCtrlAlt33/hydra-torrent">Source</a></p>
+  <p>No cookies, no analytics. Only use Hydra for things you have the right to download.</p>
+</footer>
+</div>
+<script>
+document.querySelector("button.copy").addEventListener("click", function(){
+  var b = this;
+  if (navigator.clipboard) navigator.clipboard.writeText(document.getElementById("c-brew").textContent.trim()).then(function(){
+    b.textContent = "copied"; setTimeout(function(){ b.textContent = "copy"; }, 1400);
+  }).catch(function(){});
+});
+</script>
+</body></html>

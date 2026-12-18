@@ -1,4 +1,5 @@
 https://hydratorrent.org/
+https://hydratorrent.org/mac.html
 https://hydratorrent.org/kill-switch.html
 https://hydratorrent.org/tested.html
 https://hydratorrent.org/trackers.html

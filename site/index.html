@@ -132,7 +132,6 @@
 
   /* install */
   .install { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:1rem; }
-  .install .card:first-child { grid-column:1 / -1; }
   .card-head { display:flex; justify-content:space-between; align-items:center; gap:.8rem; margin-bottom:.5rem; }
   .card-head h3 { margin:0; }
   .code pre { margin:0; padding:.8rem .9rem; background:#050805; border:1px solid var(--line); border-radius:6px;
@@ -177,7 +176,7 @@
 {"@context":"https://schema.org","@type":"WebSite","name":"Hydra Torrent","alternateName":["HydraTorrent","hydratorrent.org"],"url":"https://hydratorrent.org/"}
 </script>
 <script type="application/ld+json">
-{"@context":"https://schema.org","@type":"SoftwareApplication","name":"Hydra Torrent","alternateName":"Hydra Torrent client","applicationCategory":"MultimediaApplication","operatingSystem":"Windows, Linux, Docker","description":"A free, open-source BitTorrent client for Plex and Jellyfin with automatic library filing, RSS rules, Jackett search and a VPN kill switch.","url":"https://hydratorrent.org/","downloadUrl":"https://github.com/DelCtrlAlt33/hydra-torrent/releases/latest","codeRepository":"https://github.com/DelCtrlAlt33/hydra-torrent","license":"https://opensource.org/licenses/MIT","offers":{"@type":"Offer","price":"0","priceCurrency":"USD"}}
+{"@context":"https://schema.org","@type":"SoftwareApplication","name":"Hydra Torrent","alternateName":"Hydra Torrent client","applicationCategory":"MultimediaApplication","operatingSystem":"Windows, macOS, Linux, Docker","description":"A free, open-source BitTorrent client for Plex and Jellyfin with automatic library filing, RSS rules, Jackett search and a VPN kill switch.","url":"https://hydratorrent.org/","downloadUrl":"https://github.com/DelCtrlAlt33/hydra-torrent/releases/latest","codeRepository":"https://github.com/DelCtrlAlt33/hydra-torrent","license":"https://opensource.org/licenses/MIT","offers":{"@type":"Offer","price":"0","priceCurrency":"USD"}}
 </script>
 <script type="application/ld+json">
 {"@context":"https://schema.org","@type":"VideoObject","name":"Hydra Torrent demo: search, download, and it's in Plex","description":"One minute: search for a film in Hydra Torrent, download it through the VPN, and it appears in Plex ready to play.","thumbnailUrl":"https://hydratorrent.org/img/demo-poster.jpg","uploadDate":"2026-12-08","duration":"PT1M7S","contentUrl":"https://hydratorrent.org/img/demo.mp4","embedUrl":"https://hydratorrent.org/#demo"}
@@ -207,7 +206,7 @@
       </a>
     </div>
     <p class="smartscreen">The Windows exe isn't code-signed yet, so SmartScreen may warn the first time you run it. Choose <b>More info</b>, then <b>Run anyway</b>.</p>
-    <p class="rel"><span id="ver">Open source &middot; MIT licensed &middot; Windows, Linux and Docker</span> &middot; <a href="https://github.com/DelCtrlAlt33/hydra-torrent">Source code</a></p>
+    <p class="rel"><span id="ver">Open source &middot; MIT licensed &middot; Windows, Mac, Linux and Docker</span> &middot; <a href="https://github.com/DelCtrlAlt33/hydra-torrent">Source code</a></p>
   </div>
 </header>
 
@@ -261,7 +260,7 @@
   <li><b>Finishes stalled downloads.</b> When a torrent has no seeders, only a web server, Hydra finds the server and fetches the missing pieces itself. If it truly can't finish, it tells you why.</li>
   <li><b>Moves in from qBittorrent.</b> Bring your library with you, with nothing to download or check again.</li>
   <li><b>Looks after your ratio.</b> Set how long each tracker needs you to seed. <a href="trackers.html">For tracker staff</a>.</li>
-  <li><b>Runs anywhere.</b> Windows, Linux or Docker, and you can use it from any browser on your network.</li>
+  <li><b>Runs anywhere.</b> Windows, Mac, Linux or Docker, and you can use it from any browser on your network.</li>
   <li><b>Built on libtorrent,</b> the same library qBittorrent and Deluge use.</li>
   <li><b>A live map of your swarm,</b> and a passport of every country you've traded with.</li>
 </ul>
@@ -291,6 +290,10 @@
     <h3>Windows</h3>
     <p class="note">Download <b>HydraTorrent.exe</b> from the latest release and run it. It installs itself (shortcut, Start Menu, tray icon). Hydra opens in its own window; to use a browser instead, open <code>http://localhost:8765/ui</code>.</p>
     <p class="sha" id="sha-row"><span>SHA256</span> <code id="sha-val"></code> <button class="copy" type="button" data-copy-from="sha-val">copy</button></p>
+  </div>
+  <div class="card">
+    <h3>Mac</h3>
+    <p class="note">Download <b>HydraTorrent-mac.dmg</b>, open it and drag Hydra into Applications. It is signed and checked by Apple, so it opens like any other app. Needs an Apple silicon Mac (M1 or newer) with macOS 14 or newer. <a href="mac.html">More about Hydra on a Mac</a>.</p>
   </div>
   <div class="card">
     <div class="card-head"><h3>Docker</h3><button class="copy" type="button" data-copy-from="c-docker">copy</button></div>
@@ -323,7 +326,7 @@ sudo bash install.sh</pre></div>
 </div>
 
 <footer>
-  <p>Hydra Torrent &middot; MIT licence &middot; <a href="tested.html">Test results</a> &middot; <a href="trackers.html">For tracker staff</a> &middot; <a href="privacy.html">Privacy</a> &middot; <a href="https://discord.gg/9rhFPTmRrJ">Discord</a> &middot; <a href="https://github.com/DelCtrlAlt33/hydra-torrent/issues">Report a bug</a> &middot; <a href="https://github.com/DelCtrlAlt33/hydra-torrent/blob/main/CHANGELOG.md">Changelog</a> &middot; <a href="https://github.com/DelCtrlAlt33/hydra-torrent">Source</a></p>
+  <p>Hydra Torrent &middot; MIT licence &middot; <a href="mac.html">Mac</a> &middot; <a href="tested.html">Test results</a> &middot; <a href="trackers.html">For tracker staff</a> &middot; <a href="privacy.html">Privacy</a> &middot; <a href="https://discord.gg/9rhFPTmRrJ">Discord</a> &middot; <a href="https://github.com/DelCtrlAlt33/hydra-torrent/issues">Report a bug</a> &middot; <a href="https://github.com/DelCtrlAlt33/hydra-torrent/blob/main/CHANGELOG.md">Changelog</a> &middot; <a href="https://github.com/DelCtrlAlt33/hydra-torrent">Source</a></p>
   <p>No cookies, no analytics. The page only asks GitHub for the latest version number. Only use Hydra for things you have the right to download.</p>
 </footer>
 
@@ -334,8 +337,16 @@ sudo bash install.sh</pre></div>
 // Everything works without it (static fallbacks above); nothing else depends on it.
 (function(){
   var isWin = /Windows/i.test(navigator.userAgent);
+  // An iPad also says Macintosh; it has a touch screen, a Mac doesn't.
+  var isMac = /Macintosh/i.test(navigator.userAgent) && !(navigator.maxTouchPoints > 1);
   var win = document.getElementById("dl-win"), lin = document.getElementById("dl-linux");
-  if (!isWin && win && lin) {                      // Linux / Mac visitors: lead with the install commands
+  if (isMac && win) {                              // Mac visitors: the Mac page, with the download on it
+    win.href = "mac.html"; win.id = "dl-mac";
+    win.querySelector(".t").textContent = "Download for Mac";
+    win.querySelector(".s").textContent = "signed and checked by Apple";
+    var ss = document.querySelector(".smartscreen"); if (ss) ss.style.display = "none";
+    win = null;                                    // the release below is about the exe
+  } else if (!isWin && win && lin) {                      // Linux / Mac visitors: lead with the install commands
     win.className = "btn btn-ghost"; lin.className = "btn btn-primary";
     lin.querySelector(".s").textContent = "see the install steps";
     win.querySelector(".t").textContent = "Windows exe";
@@ -345,6 +356,8 @@ sudo bash install.sh</pre></div>
     .then(function(r){ return r.ok ? r.json() : null; })
     .then(function(rel){
       if (!rel || !rel.tag_name) return;
+      document.getElementById("ver").textContent = "Latest release " + rel.tag_name + " · Open source · MIT licensed · Windows, Mac, Linux and Docker";
+      if (!win) return;
       var asset = (rel.assets || []).filter(function(a){ return /\.exe$/i.test(a.name); })[0];
       var mb = asset ? Math.round(asset.size / 1048576) + " MB" : "";
       var sub = document.getElementById("dl-win-sub");
@@ -352,7 +365,7 @@ sudo bash install.sh</pre></div>
       if (sub) sub.textContent = (asset ? asset.name : "HydraTorrent.exe") + " · " + rel.tag_name + (mb ? " · " + mb : "");
       var d = rel.published_at ? new Date(rel.published_at) : null;
       var when = d && !isNaN(d) ? " (" + d.toLocaleDateString(undefined, {year:"numeric", month:"short", day:"numeric"}) + ")" : "";
-      document.getElementById("ver").textContent = "Latest release " + rel.tag_name + when + " · Open source · MIT licensed · Windows, Linux and Docker";
+      document.getElementById("ver").textContent = "Latest release " + rel.tag_name + when + " · Open source · MIT licensed · Windows, Mac, Linux and Docker";
       var m = /SHA256:\**\s*`([0-9a-f]{64})`/i.exec(rel.body || "");
       if (m) { document.getElementById("sha-val").textContent = m[1]; document.getElementById("sha-row").className = "sha on"; }
     })

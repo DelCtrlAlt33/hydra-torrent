@@ -1,7 +1,7 @@
 # Hydra Torrent
 
 [![release](https://img.shields.io/github/v/release/DelCtrlAlt33/hydra-torrent?label=release&color=brightgreen)](https://github.com/DelCtrlAlt33/hydra-torrent/releases)
-[![platform](https://img.shields.io/static/v1?label=platform&message=Windows%20%7C%20Linux%20%7C%20Docker%20%7C%20Browser&color=lightgrey)](#install)
+[![platform](https://img.shields.io/static/v1?label=platform&message=Windows%20%7C%20Mac%20%7C%20Linux%20%7C%20Docker%20%7C%20Browser&color=lightgrey)](#install)
 [![license: MIT](https://img.shields.io/static/v1?label=license&message=MIT&color=blue)](LICENSE)
 [![last commit](https://img.shields.io/github/last-commit/DelCtrlAlt33/hydra-torrent?label=last%20commit)](https://github.com/DelCtrlAlt33/hydra-torrent/commits/main)
 
@@ -28,6 +28,12 @@ Pick one. Everything works out of the box. Plex, search and VPN are all optional
 **[Download HydraTorrent.exe](https://github.com/DelCtrlAlt33/hydra-torrent/releases/latest)** and double-click it. It installs itself (desktop shortcut, Start Menu entry, tray icon). No Python, no terminal.
 
 Windows may show a SmartScreen warning because the exe is not code-signed. Click **More info**, then **Run anyway**. From 1.5.3 on, the exe is built by GitHub from the public code, and you can check that: `gh attestation verify HydraTorrent.exe --repo DelCtrlAlt33/hydra-torrent`.
+
+### Mac
+
+**[Download HydraTorrent-mac.dmg](https://github.com/DelCtrlAlt33/hydra-torrent/releases/latest/download/HydraTorrent-mac.dmg)**, open it and drag Hydra into Applications. It is signed and approved by Apple, so it opens like any other app, and it lives in your menu bar. Needs an Apple silicon Mac (M1 or newer) with macOS 14 or newer. More at [hydratorrent.org/mac.html](https://hydratorrent.org/mac.html).
+
+The dmg is built by GitHub from the public code: `gh attestation verify HydraTorrent-mac.dmg --repo DelCtrlAlt33/hydra-torrent`.
 
 ### Docker
 
@@ -114,7 +120,8 @@ Your browser will show a certificate warning the first time. That is expected: H
 - RSS rules that grab new episodes as they drop
 - Auto-sort to Plex and/or Jellyfin with a library scan on completion
 - HTTPS (self-signed certificate), rate limiting, and an optional web UI password with brute-force lockout
-- Windows system tray app with toast notifications
+- Windows system tray app and a Mac menu bar app, both with notifications
+- Sign in with Plex: finds your server and library folders without copying a token
 - 27 themes, from quiet to fluoro (Kill Switch, Hot Pink Riot, Acid Rave, Glitch...), each repainting the map too
 
 ![Hydra Torrent - Downloads](screenshots/Downloads.png)
@@ -175,7 +182,7 @@ An assistant can't know your Plex token, Jackett key, VPN credentials or your re
 
 ## Status
 
-Works. Runs on Docker, bare-metal Linux, and Windows. Battle-tested on my homelab, shipping it for yours. Issues and pull requests are welcome on [GitHub](https://github.com/DelCtrlAlt33/hydra-torrent/issues), and there's a [Discord](https://discord.gg/9rhFPTmRrJ) for questions, ideas and showing off your setup.
+Works. Runs on Docker, bare-metal Linux, Windows and Mac. Battle-tested on my homelab, shipping it for yours. Issues and pull requests are welcome on [GitHub](https://github.com/DelCtrlAlt33/hydra-torrent/issues), and there's a [Discord](https://discord.gg/9rhFPTmRrJ) for questions, ideas and showing off your setup.
 
 ## Privacy
 
