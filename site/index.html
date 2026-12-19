@@ -61,7 +61,8 @@
   .lead .instead { font:600 1.12rem/1.45 var(--sans); color:var(--link); margin:-.5rem 0 1.1rem; }
 
   /* download */
-  .cta { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:.8rem; max-width:38rem; margin:1.5rem 0 .7rem; }
+  .cta { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:.7rem; max-width:40rem; margin:1.5rem 0 .7rem; }
+  .cta .btn { padding:.8rem .95rem; }
   .btn { display:inline-flex; flex-direction:column; justify-content:center; gap:.12rem; padding:.8rem 1.1rem;
          border-radius:6px; text-decoration:none; font-family:var(--sans); line-height:1.25; }
   .btn .t { font-weight:600; font-size:1rem; }
@@ -197,12 +198,16 @@
 
     <div class="cta">
       <a class="btn btn-primary" id="dl-win" href="https://github.com/DelCtrlAlt33/hydra-torrent/releases/latest">
-        <span class="t">Download for Windows</span>
-        <span class="s" id="dl-win-sub">HydraTorrent.exe &middot; latest release</span>
+        <span class="t">Windows</span>
+        <span class="s" id="dl-win-sub">HydraTorrent.exe</span>
+      </a>
+      <a class="btn btn-ghost" id="dl-mac" href="mac.html">
+        <span class="t">Mac</span>
+        <span class="s">signed by Apple</span>
       </a>
       <a class="btn btn-ghost" id="dl-linux" href="#install">
-        <span class="t">Docker, Unraid &amp; Linux</span>
-        <span class="s">see the install steps</span>
+        <span class="t">Docker &amp; Linux</span>
+        <span class="s">Unraid too</span>
       </a>
     </div>
     <p class="smartscreen">The Windows exe isn't code-signed yet, so SmartScreen may warn the first time you run it. Choose <b>More info</b>, then <b>Run anyway</b>.</p>
@@ -339,18 +344,11 @@ sudo bash install.sh</pre></div>
   var isWin = /Windows/i.test(navigator.userAgent);
   // An iPad also says Macintosh; it has a touch screen, a Mac doesn't.
   var isMac = /Macintosh/i.test(navigator.userAgent) && !(navigator.maxTouchPoints > 1);
-  var win = document.getElementById("dl-win"), lin = document.getElementById("dl-linux");
-  if (isMac && win) {                              // Mac visitors: the Mac page, with the download on it
-    win.href = "mac.html"; win.id = "dl-mac";
-    win.querySelector(".t").textContent = "Download for Mac";
-    win.querySelector(".s").textContent = "signed and checked by Apple";
-    var ss = document.querySelector(".smartscreen"); if (ss) ss.style.display = "none";
-    win = null;                                    // the release below is about the exe
-  } else if (!isWin && win && lin) {                      // Linux / Mac visitors: lead with the install commands
-    win.className = "btn btn-ghost"; lin.className = "btn btn-primary";
-    lin.querySelector(".s").textContent = "see the install steps";
-    win.querySelector(".t").textContent = "Windows exe";
-  }
+  var win = document.getElementById("dl-win"), mac = document.getElementById("dl-mac"), lin = document.getElementById("dl-linux");
+  // All three are always there; the visitor's own system is the bright one.
+  var mine = isWin ? win : isMac ? mac : lin;
+  [win, mac, lin].forEach(function(b){ if (b) b.className = "btn " + (b === mine ? "btn-primary" : "btn-ghost"); });
+  if (isMac) { var ss = document.querySelector(".smartscreen"); if (ss) ss.style.display = "none"; }
   if (!window.fetch) return;
   fetch("https://api.github.com/repos/DelCtrlAlt33/hydra-torrent/releases/latest")
     .then(function(r){ return r.ok ? r.json() : null; })
@@ -362,7 +360,7 @@ sudo bash install.sh</pre></div>
       var mb = asset ? Math.round(asset.size / 1048576) + " MB" : "";
       var sub = document.getElementById("dl-win-sub");
       if (asset) { win.href = asset.browser_download_url; }
-      if (sub) sub.textContent = (asset ? asset.name : "HydraTorrent.exe") + " · " + rel.tag_name + (mb ? " · " + mb : "");
+      if (sub) sub.textContent = (asset ? asset.name : "HydraTorrent.exe") + (mb ? " · " + mb : "");
       var d = rel.published_at ? new Date(rel.published_at) : null;
       var when = d && !isNaN(d) ? " (" + d.toLocaleDateString(undefined, {year:"numeric", month:"short", day:"numeric"}) + ")" : "";
       document.getElementById("ver").textContent = "Latest release " + rel.tag_name + when + " · Open source · MIT licensed · Windows, Mac, Linux and Docker";
