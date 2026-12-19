@@ -176,6 +176,12 @@
       stroke-width: 1.5;
     }
 
+    .edit-menu { position: fixed; z-index: 10000; min-width: 140px; padding: 4px; background: var(--card);
+                 border: 1px solid var(--border); border-radius: 8px; box-shadow: 0 8px 24px rgba(0,0,0,.45);
+                 display: flex; flex-direction: column; }
+    .edit-menu button { all: unset; padding: 6px 12px; border-radius: 5px; font-size: 13px; color: var(--text); cursor: default; }
+    .edit-menu button:hover:not(:disabled) { background: var(--accent); color: var(--btn-text); }
+    .edit-menu button:disabled { color: var(--muted); opacity: .55; }
     :root {
       /* Matches the "matrix" entry in THEMES below; this is the fallback
          painted before any JS runs, so it must already be the real default
@@ -2602,6 +2608,10 @@
       </div>
       <div class="acc-body">
         <div class="acc-body-inner">
+          <div class="acc-actions plex-signin" id="indexer-local" hidden>
+            <button class="btn btn-sm btn-primary" id="indexer-local-btn" onclick="useLocalIndexer()">Use Jackett on this computer</button>
+            <span class="acc-result" id="indexer-local-result"></span>
+          </div>
           <div class="acc-field">
             <label>Indexer URL</label>
             <input type="text" id="cfg-indexer-url" placeholder="http://192.168.1.x:9117" onchange="saveSettings(true)">
@@ -2686,7 +2696,7 @@
           </div>
           <div class="acc-field">
             <label>Seed ratio</label>
-            <input type="text" id="cfg-seed-ratio" placeholder="0 = seed forever  (e.g. 2.0)" style="max-width:220px;">
+            <input type="text" id="cfg-seed-ratio" inputmode="decimal" placeholder="0 = seed forever  (e.g. 2.0)" style="max-width:220px;" onchange="saveSettings(true)">
           </div>
           <div class="acc-field">
             <label>Seeding time per tracker</label>
@@ -5598,6 +5608,8 @@ async function loadSettings() {
         : hint.dataset.normal;
     }
     _settingsLoaded = true;
+    _rememberSettings();
+    checkLocalIndexer(cfg.indexing_server || '');
     if (typeof _renderUiPassword === 'function') _renderUiPassword(cfg.ui_password_source || '');
     updateLibraryFolders();
     // Check the saved Movies/TV folders right away, not only while typing: a
@@ -6543,7 +6555,14 @@ function collectTrackerRules() {
   return { rules };
 }
 
-async function saveSettings(silent = false) {
+// What the Settings boxes hold, as the server would store it. Used twice: when
+// the page has loaded the saved settings (what the boxes started as), and when
+// saving (what they are now). Only the differences are sent, so a box nobody
+// touched never overwrites a value changed elsewhere since the page opened:
+// Sign in with Plex, the VPN's port script, another tab. Sending every box
+// once wiped a Plex server set up minutes earlier. Returns {error} instead
+// when a box holds something that can't be saved.
+function collectSettings() {
   const body = {
     plex_url:         document.getElementById('cfg-plex-url').value.trim(),
     plex_token:       document.getElementById('cfg-plex-token').value.trim(),
@@ -6569,7 +6588,7 @@ async function saveSettings(silent = false) {
   // not while a row is half filled in.
   if (_settingsLoaded) {
     const tr = collectTrackerRules();
-    if (tr.error) { toast(tr.error, 'err'); return; }
+    if (tr.error) return { error: tr.error };
     if (!tr.incomplete) body.tracker_rules = tr.rules;
   }
   // Listening port: blank means "default" (0), but only once the saved value
@@ -6582,8 +6601,7 @@ async function saveSettings(silent = false) {
     } else {
       const port = parseInt(portRaw, 10);
       if (isNaN(port) || port < 1024 || port > 65535) {
-        toast('Listening port must be a number from 1024 to 65535', 'err');
-        return;
+        return { error: 'Listening port must be a number from 1024 to 65535' };
       }
       body.peer_port = port;
     }
@@ -6601,6 +6619,27 @@ async function saveSettings(silent = false) {
       delete body[k];
     }
   }
+  return { body };
+}
+
+let _settingsBase = null;     // collectSettings() as the page last loaded or saved it
+
+function _rememberSettings() {
+  const c = collectSettings();
+  if (c.body) _settingsBase = JSON.parse(JSON.stringify(c.body));
+}
+
+async function saveSettings(silent = false) {
+  const c = collectSettings();
+  if (c.error) { toast(c.error, 'err'); return; }
+  const body = {};
+  for (const k in c.body) {
+    if (!_settingsBase || JSON.stringify(c.body[k]) !== JSON.stringify(_settingsBase[k])) body[k] = c.body[k];
+  }
+  if (!Object.keys(body).length) {
+    if (!silent) toast('Saved: no changes', 'ok');
+    return;
+  }
   try {
     const r = await fetch(BASE + '/config', {
       method: 'PATCH',
@@ -6609,6 +6648,7 @@ async function saveSettings(silent = false) {
     });
     if (r.ok) {
       const d = await r.json();
+      _settingsBase = Object.assign(_settingsBase || {}, JSON.parse(JSON.stringify(body)));
       if (!silent) toast('Saved: ' + (d.saved.length ? d.saved.join(', ') : 'no changes'), 'ok');
       updateLibraryFolders();   // connecting Plex/Jellyfin reveals the library folders
       updateAccordionSummaries();
@@ -7415,6 +7455,119 @@ async function checkForUpdate() {
     // Offline / GitHub unreachable: say nothing, don't nag.
   }
 }
+
+
+// --- Jackett / Prowlarr on this computer, in one click ----------------------
+// See indexer_finder.py. Shown only when it helps: one runs here and isn't the
+// one set up, or one is installed here but not running.
+let _localIndexer = null;
+async function checkLocalIndexer(current) {
+  const row = document.getElementById('indexer-local');
+  if (!row) return;
+  let found = [];
+  try {
+    const r = await fetch(BASE + '/indexer/local', { headers: HEADERS });
+    if (r.ok) found = (await r.json()).found || [];
+  } catch (e) { return; }
+  const name = k => k === 'prowlarr' ? 'Prowlarr' : 'Jackett';
+  const norm = u => (u || '').replace(/\/+$/, '').replace('://localhost', '://127.0.0.1');
+  const running = found.find(f => f.running);
+  const btn = document.getElementById('indexer-local-btn');
+  const out = document.getElementById('indexer-local-result');
+  if (running && norm(running.url) !== norm(current)) {
+    out.className = 'acc-result';
+    _localIndexer = running.kind;
+    btn.hidden = false;
+    btn.textContent = 'Use ' + name(running.kind) + ' on this computer';
+    out.textContent = current ? 'Found one running here. Replaces the address below.' : 'Found one running here. Fills in everything below for you.';
+    row.hidden = false;
+  } else if (!running && found.length && !current) {
+    out.className = 'acc-result';
+    btn.hidden = true;
+    out.textContent = name(found[0].kind) + ' is installed on this computer but not running. Start it, then come back here.';
+    row.hidden = false;
+  } else if (!out.classList.contains('ok')) {     // keep "Search is set up" on screen
+    row.hidden = true;
+  }
+}
+
+async function useLocalIndexer() {
+  const btn = document.getElementById('indexer-local-btn');
+  const out = document.getElementById('indexer-local-result');
+  btn.disabled = true;
+  try {
+    const r = await fetch(BASE + '/indexer/local/use', { method: 'POST', headers: HEADERS,
+                                                         body: JSON.stringify({ kind: _localIndexer }) });
+    const d = await r.json().catch(() => ({}));
+    if (!r.ok) throw new Error(d.detail || 'status ' + r.status);
+    out.textContent = 'Search is set up. Connected to ' + (d.kind === 'prowlarr' ? 'Prowlarr' : 'Jackett') + '.';
+    out.className = 'acc-result ok';
+    btn.hidden = true;
+    await loadSettings();
+    loadHealth();
+  } catch (e) {
+    out.textContent = 'Could not set it up: ' + e.message;
+    out.className = 'acc-result err';
+  } finally {
+    btn.disabled = false;
+  }
+}
+
+// --- Right-click menu for text boxes, in the desktop apps ------------------
+// pywebview empties the Mac's right-click menu and turns WebView2's off, so in
+// the app a right-click in a text box gave nothing (Mac: an odd leftover item),
+// not even Paste: seen pasting a Jackett key on the Mac. This puts Cut, Copy,
+// Paste and Select All back, for text boxes only. The clipboard goes through
+// the app (no "allow clipboard?" prompt). In a normal browser the browser's
+// own menu is left alone.
+(function () {
+  let menu = null, target = null;
+  const editable = el => el && (el.tagName === 'TEXTAREA' ||
+    (el.tagName === 'INPUT' && /^(text|password|search|url|email|number|tel|)$/i.test(el.type || '')));
+  const api = () => window.pywebview && pywebview.api;
+  function close() { if (menu) { menu.remove(); menu = null; } }
+  function selected(el) { return el.value.substring(el.selectionStart || 0, el.selectionEnd || 0); }
+  function insert(el, text) {
+    el.focus();
+    if (!document.execCommand('insertText', false, text)) {        // keeps Undo working
+      const a = el.selectionStart || 0, b = el.selectionEnd || 0;
+      el.setRangeText(text, a, b, 'end');
+      el.dispatchEvent(new Event('input', { bubbles: true }));
+    }
+  }
+  const actions = {
+    cut:   async el => { const t = selected(el); if (t) { await api().write_clipboard(t); insert(el, ''); } },
+    copy:  async el => { const t = selected(el); if (t) await api().write_clipboard(t); },
+    paste: async el => { const t = await api().read_clipboard(); if (t) insert(el, t); },
+    all:   async el => { el.focus(); el.select(); },
+  };
+  document.addEventListener('contextmenu', e => {
+    const el = e.target;
+    if (!editable(el) || !api() || !api().read_clipboard) return;
+    e.preventDefault();
+    close();
+    target = el;
+    const ro = el.readOnly || el.disabled, has = selected(el).length > 0;
+    menu = document.createElement('div');
+    menu.className = 'edit-menu';
+    for (const [id, label, off] of [['cut', 'Cut', ro || !has], ['copy', 'Copy', !has],
+                                    ['paste', 'Paste', ro], ['all', 'Select All', !el.value]]) {
+      const b = document.createElement('button');
+      b.textContent = label; b.disabled = off;
+      b.addEventListener('mousedown', ev => ev.preventDefault());   // keep the selection
+      b.addEventListener('click', async () => { const t = target; close(); try { await actions[id](t); } catch (err) {} });
+      menu.appendChild(b);
+    }
+    document.body.appendChild(menu);
+    const w = menu.offsetWidth, h = menu.offsetHeight;
+    menu.style.left = Math.min(e.clientX, innerWidth - w - 4) + 'px';
+    menu.style.top = Math.min(e.clientY, innerHeight - h - 4) + 'px';
+  });
+  for (const ev of ['mousedown', 'scroll', 'blur', 'resize']) window.addEventListener(ev, e => {
+    if (menu && !(e.target instanceof Node && menu.contains(e.target))) close();
+  }, true);
+  document.addEventListener('keydown', e => { if (e.key === 'Escape') close(); });
+})();
 </script>
 </body>
 </html>

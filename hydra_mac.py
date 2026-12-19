@@ -345,6 +345,17 @@ class MacAPI:
     def open_notification_settings(self):
         open_notification_settings()
 
+    def read_clipboard(self):
+        """Text on the clipboard, for the page's own right-click menu:
+        pywebview empties the Mac's, Paste included."""
+        text = AppKit.NSPasteboard.generalPasteboard().stringForType_(AppKit.NSPasteboardTypeString)
+        return str(text) if text is not None else ''
+
+    def write_clipboard(self, text):
+        board = AppKit.NSPasteboard.generalPasteboard()
+        board.clearContents()
+        return bool(board.setString_forType_(str(text or ''), AppKit.NSPasteboardTypeString))
+
     def open_plex_signin(self, url):
         """The page can't open a browser itself in the app, so open Plex's
         approval page in the real one. Only that page, nothing else."""

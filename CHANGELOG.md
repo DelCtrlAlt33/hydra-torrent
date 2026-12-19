@@ -13,6 +13,41 @@ where knowing *why* it broke matters as much as knowing that it's fixed now.
 
 ---
 
+## 2026-12-20 - Settings that stay put, Paste, and Jackett in one click (v1.6.2)
+
+**Saving one setting could undo a change made somewhere else.** The Settings
+page sent every box each time anything was saved, including boxes nobody
+touched. So if a setting changed after the page opened (Sign in with Plex, the
+VPN's port script, another tab), the next save wrote the page's old value back
+over it. That is how a Plex server set up on the Mac vanished minutes later.
+The page now remembers what each box held when it loaded and sends only what
+changed. A box cleared on purpose is still saved as cleared. Found on the way:
+the seed ratio box had no save trigger at all, so a new ratio only stuck if
+another setting was changed afterwards.
+
+**No Paste on right-click inside the apps.** pywebview empties the right-click
+menu on the Mac and turns it off on Windows, so nobody can "Reload" or
+"Inspect" the app, and that took Cut, Copy and Paste with it (seen pasting a
+Jackett key on the Mac, where the menu showed one odd leftover item). Text
+boxes now get Hydra's own small menu: Cut, Copy, Paste, Select All, with the
+clipboard going through the app, so there's no browser prompt. Undo still works.
+In a normal browser, the browser's own menu is left alone.
+
+**A brand-new Hydra announced itself before it had anything to do.** DHT
+started with the session, so a fresh install with no torrents pinged DHT nodes
+from the home IP. Suricata on the home network flagged it on the test Mac, five
+minutes before its VPN app was even installed. It revealed no content, only
+"a torrent client runs here". DHT now comes on with the first torrent, whichever
+way it's added (tests/test_dht_waits.py).
+
+**Search needed an API key copied out of Jackett.** When Jackett or Prowlarr
+runs on the same computer as Hydra, Settings > Indexer now offers "Use Jackett
+on this computer". Hydra reads the address and key from Jackett's own settings
+file, checks that Jackett really answers with that key, and saves both. The key
+never goes to the page. Installed but not running? Settings says so. Tested
+against a real Jackett on a Mac: same key as pasted by hand, 47 results for
+"sintel".
+
 ## 2026-12-19 - Ports set by the container (v1.6.1)
 
 **The listening port could be set in two places that didn't know about each

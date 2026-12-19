@@ -231,6 +231,76 @@ _RESIZE_JS = """
 
 # ── WebViewAPI ───────────────────────────────────────────────────────────────
 
+# --- clipboard (Win32), for the page's right-click menu ---------------------
+_CF_UNICODETEXT = 13
+_GMEM_MOVEABLE = 0x0002
+
+
+def _clipboard_api():
+    user32 = ctypes.WinDLL('user32', use_last_error=True)
+    kernel32 = ctypes.WinDLL('kernel32', use_last_error=True)
+    user32.OpenClipboard.argtypes = [ctypes.wintypes.HWND]
+    user32.GetClipboardData.restype = ctypes.c_void_p
+    user32.GetClipboardData.argtypes = [ctypes.wintypes.UINT]
+    user32.SetClipboardData.restype = ctypes.c_void_p
+    user32.SetClipboardData.argtypes = [ctypes.wintypes.UINT, ctypes.c_void_p]
+    kernel32.GlobalLock.restype = ctypes.c_void_p
+    kernel32.GlobalLock.argtypes = [ctypes.c_void_p]
+    kernel32.GlobalUnlock.argtypes = [ctypes.c_void_p]
+    kernel32.GlobalAlloc.restype = ctypes.c_void_p
+    kernel32.GlobalAlloc.argtypes = [ctypes.wintypes.UINT, ctypes.c_size_t]
+    kernel32.GlobalFree.argtypes = [ctypes.c_void_p]
+    return user32, kernel32
+
+
+def _open_clipboard(user32) -> bool:
+    for _ in range(10):                 # another program may hold it a moment
+        if user32.OpenClipboard(None):
+            return True
+        time.sleep(0.02)
+    return False
+
+
+def clipboard_text() -> str:
+    user32, kernel32 = _clipboard_api()
+    if not _open_clipboard(user32):
+        return ''
+    try:
+        handle = user32.GetClipboardData(_CF_UNICODETEXT)
+        if not handle:
+            return ''
+        ptr = kernel32.GlobalLock(handle)
+        try:
+            return ctypes.wstring_at(ptr) if ptr else ''
+        finally:
+            kernel32.GlobalUnlock(handle)
+    finally:
+        user32.CloseClipboard()
+
+
+def set_clipboard_text(text: str) -> bool:
+    user32, kernel32 = _clipboard_api()
+    data = ctypes.create_unicode_buffer(text)
+    size = ctypes.sizeof(data)
+    mem = kernel32.GlobalAlloc(_GMEM_MOVEABLE, size)
+    if not mem:
+        return False
+    ptr = kernel32.GlobalLock(mem)
+    ctypes.memmove(ptr, data, size)
+    kernel32.GlobalUnlock(mem)
+    if not _open_clipboard(user32):
+        kernel32.GlobalFree(mem)
+        return False
+    try:
+        user32.EmptyClipboard()
+        if user32.SetClipboardData(_CF_UNICODETEXT, mem):
+            return True             # the clipboard owns the memory now
+        kernel32.GlobalFree(mem)
+        return False
+    finally:
+        user32.CloseClipboard()
+
+
 class WebViewAPI:
     """JS-callable API for pywebview window controls (min/max/close)."""
 
@@ -351,6 +421,14 @@ class WebViewAPI:
     def set_startup(self, on):
         import hydra_tray
         return hydra_tray.set_startup(bool(on))
+
+    def read_clipboard(self):
+        """Text on the clipboard, for the page's own right-click menu:
+        pywebview turns WebView2's off, Paste included."""
+        return clipboard_text()
+
+    def write_clipboard(self, text):
+        return set_clipboard_text(str(text or ''))
 
     def open_plex_signin(self, url):
         """The page can't open a browser itself in the app, so open Plex's

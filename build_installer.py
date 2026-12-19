@@ -83,6 +83,7 @@ pyinstaller_cmd = [
     "--add-data=ui_auth.py;.",
     "--add-data=qbit_import.py;.",
     "--add-data=plex_signin.py;.",
+    "--add-data=indexer_finder.py;.",
     # Hidden imports - pywebview + GUI
     "--hidden-import=webview",
     "--hidden-import=pystray",

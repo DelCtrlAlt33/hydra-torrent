@@ -4,7 +4,7 @@ No imports from other hydra modules - keeps this file importable in any context.
 """
 
 from enum import Enum
-from typing import Any, List, Optional, Dict
+from typing import Any, List, Literal, Optional, Dict
 from pydantic import BaseModel, Field
 
 
@@ -317,6 +317,11 @@ class QbitImportRequest(BaseModel):
     # Import everything paused, to look it over before anything announces to
     # a tracker (e.g. a private tracker whose rules don't list Hydra yet).
     start_paused: bool = False
+
+
+class IndexerChoice(BaseModel):
+    """Which indexer found on this computer to use (see indexer_finder)."""
+    kind: Literal['jackett', 'prowlarr']
 
 
 class PlexChoice(BaseModel):

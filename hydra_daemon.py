@@ -92,6 +92,7 @@ from health import check_indexer, check_plex, check_jellyfin
 from updater import check_for_update
 from rss_poller import RssPoller
 from daemon_models import (
+    IndexerChoice,
     PlexChoice,
     AddMagnetRequest,
     AddTorrentUrlRequest,
@@ -1238,6 +1239,7 @@ class TorrentEngine:
         # session. Until then known_hashes() doesn't know all of them, so the
         # qBittorrent import waits (it would add duplicates).
         self.restored = threading.Event()
+        self._dht_on = False                 # see _add_torrent
         self._seeding_tab_decided = False    # see _monitor_seeding          # tracker answers whose torrent isn't known yet
         self._stopping = threading.Event()
         self._seeders: dict = {}
@@ -1346,6 +1348,15 @@ class TorrentEngine:
 
     # ── Session ───────────────────────────────────────────────────────────────
 
+    def _add_torrent(self, params):
+        """Every torrent goes into the session through here, so DHT comes on
+        just before the first one (see enable_dht in _create_session)."""
+        if not self._dht_on:
+            self._dht_on = True
+            self.ses.apply_settings({'enable_dht': True})
+            logger.info("DHT on: the first torrent is being added")
+        return self.ses.add_torrent(params)
+
     def _create_session(self, listen_ip: str) -> None:
         warnings.filterwarnings("ignore", category=DeprecationWarning, module="libtorrent")
         cfg = load_config()
@@ -1356,7 +1367,12 @@ class TorrentEngine:
             # fail (0 peers, nothing downloads) on an install with no VPN. Empty
             # string = "no restriction", same as the VPN-drop rebind below.
             'outgoing_interfaces': '' if listen_ip == '0.0.0.0' else listen_ip,
-            'enable_dht': True,
+            # Off until there is a torrent (_add_torrent). A fresh install
+            # with nothing to download pinged DHT nodes from the home IP:
+            # seen by Suricata on a new Mac before its VPN app was even set
+            # up. It reveals no content, only "a torrent client runs here",
+            # but an app that has been asked for nothing should say nothing.
+            'enable_dht': self._dht_on,
             'enable_lsd': False,       # No LAN broadcast
             'enable_upnp': False,      # Disabled - useless behind VPN, leaks real IP to router
             'enable_natpmp': False,    # Disabled - same reason
@@ -1840,7 +1856,7 @@ class TorrentEngine:
         params = _magnet_params(magnet_uri)
         params.save_path = save_path
         params.storage_mode = lt.storage_mode_t(2)
-        handle = self.ses.add_torrent(params)
+        handle = self._add_torrent(params)
 
         # Extract display name from magnet URI for immediate display
         import urllib.parse
@@ -1956,7 +1972,7 @@ class TorrentEngine:
         params = lt.add_torrent_params()
         params.ti = ti
         params.save_path = DOWNLOAD_DIR_INCOMPLETE
-        handle = self.ses.add_torrent(params)
+        handle = self._add_torrent(params)
 
         for tracker in _extra_trackers_for(ti):
             handle.add_tracker({'url': tracker})
@@ -2162,7 +2178,7 @@ class TorrentEngine:
         # list exists for. _magnet_params() puts it on params before
         # add_torrent(), so the initial announce already includes it (except
         # for a magnet that looks private).
-        handle = self.ses.add_torrent(params)
+        handle = self._add_torrent(params)
 
         import urllib.parse
         parsed = urllib.parse.parse_qs(urllib.parse.urlparse(magnet_uri).query)
@@ -2241,7 +2257,7 @@ class TorrentEngine:
         # from downloading during preview.
         params.flags = (lt.torrent_flags.default_flags
                          | lt.torrent_flags.default_dont_download) & ~lt.torrent_flags.paused
-        handle = self.ses.add_torrent(params)
+        handle = self._add_torrent(params)
 
         real_name = self._unique_store_name(ti.name() or "unnamed_torrent")
         self.store.add(real_name, None, ti.total_size(), handle)
@@ -3989,7 +4005,7 @@ class TorrentEngine:
                     params.trackers = _trackers()
                     if finished:
                         params.flags = _seed_only_flags(params.flags)
-                    handle = self.ses.add_torrent(params)
+                    handle = self._add_torrent(params)
                 except Exception as e:
                     # A corrupt/incompatible resume blob (e.g. a libtorrent
                     # version bump changed the format) shouldn't sink the
@@ -4042,7 +4058,7 @@ class TorrentEngine:
                         params.file_priorities = chosen
                     if finished:
                         params.flags = _seed_only_flags(params.flags)
-                    handle = self.ses.add_torrent(params)
+                    handle = self._add_torrent(params)
                 # 3. Nothing saved but the magnet link.
                 elif handle is None and t.get('magnet'):
                     # Same rules as a new magnet; _monitor_download settles the
@@ -4055,7 +4071,7 @@ class TorrentEngine:
                     params.storage_mode = lt.storage_mode_t(2)
                     if finished:
                         params.flags = _seed_only_flags(params.flags)
-                    handle = self.ses.add_torrent(params)
+                    handle = self._add_torrent(params)
                     waiting_for_layout = moved
                 elif handle is None:
                     raise RuntimeError("no magnet link and no saved metadata to restore it from")
@@ -4684,6 +4700,27 @@ def _local_plex_identity():
         return r.json().get('MediaContainer', {}).get('machineIdentifier')
     except Exception:
         return None
+
+
+@app.get("/indexer/local", dependencies=[Depends(_require_api_key)])
+def indexer_local() -> dict:
+    """A Jackett or Prowlarr on this same computer, for the one-click button
+    in Settings. Says what was found and whether it answers; never the key."""
+    import indexer_finder
+    return {"found": indexer_finder.found()}
+
+
+@app.post("/indexer/local/use", dependencies=[Depends(_require_api_key)])
+def indexer_local_use(req: IndexerChoice) -> dict:
+    """Save the address and key of the Jackett/Prowlarr found on this computer."""
+    import indexer_finder
+    hit = indexer_finder.use(req.kind)
+    if not hit:
+        raise HTTPException(status_code=404, detail=f"No {req.kind.capitalize()} answering on this computer")
+    url, key = hit
+    save_config_values({'indexing_server': url, 'jackett_api_key': key})
+    logger.info(f"Search set up with the {req.kind.capitalize()} on this computer at {url}")
+    return {"kind": req.kind, "url": url}
 
 
 @app.post("/plex/signin", dependencies=[Depends(_require_api_key)])
