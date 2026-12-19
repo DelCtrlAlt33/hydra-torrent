@@ -177,6 +177,7 @@ class ConfigResponse(BaseModel):
     download_rate_limit: int = 0      # bytes/sec; 0 = unlimited
     upload_rate_limit: int = 0        # bytes/sec; 0 = unlimited
     peer_port: int = 0                # BitTorrent listening port; 0 = default (6001)
+    peer_port_fixed: bool = False     # set by the container (HYDRA_PEER_PORT); not editable
     seeding_tab: bool = False         # finished torrents move to the Seeding tab (now)
     seeding_tab_choice: Optional[bool] = None   # the user's choice; None = never chosen (off)
     daemon_api_key: str = ""          # read-only; displayed for tray config copy

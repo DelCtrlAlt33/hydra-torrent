@@ -13,6 +13,19 @@ where knowing *why* it broke matters as much as knowing that it's fixed now.
 
 ---
 
+## 2026-12-19 - Ports set by the container (v1.6.1)
+
+**The listening port could be set in two places that didn't know about each
+other.** Asked for in the TrueNAS app review (truenas/apps PR 6948): an app
+store publishes the BitTorrent port itself, and the user then had to type the
+same number into Hydra's own settings. If the two ever differed, Hydra listened
+on one port while TrueNAS forwarded the other, and nobody could connect in.
+Hydra now reads `HYDRA_PEER_PORT` and `HYDRA_WEB_PORT` when the container sets
+them. They win over the saved settings, the Listening port box in Settings is
+locked and says where to change it, and a port sent from the page is not saved.
+A value that isn't a port stops Hydra at startup with the reason
+(tests/test_env_ports.py).
+
 ## 2026-12-19 - Hydra on the Mac, and Sign in with Plex (v1.6.0)
 
 **Hydra is now a Mac app.** A real one, with a window, a menu bar item, start

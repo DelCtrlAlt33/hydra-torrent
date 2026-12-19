@@ -70,6 +70,7 @@ from config import (
     MEDIA_DIR_TV,
     PEER_PORT,
     PRIVKEY_PATH,
+    port_from_env,
     VERSION,
     load_config,
     restrict_to_owner,
@@ -479,7 +480,11 @@ def _peer_port() -> int:
     """The BitTorrent listening port: peer_port from the config if set (a VPN
     that forwards a port to you, such as PIA, assigns its own), else the
     default PEER_PORT. Read on every (re)bind, so a change applies at the
-    next bind and apply_peer_port() can apply it at once."""
+    next bind and apply_peer_port() can apply it at once. HYDRA_PEER_PORT,
+    when the container sets it, wins over both."""
+    fixed = port_from_env('HYDRA_PEER_PORT')
+    if fixed:
+        return fixed
     try:
         port = int(load_config().get('peer_port') or 0)
     except (TypeError, ValueError):
@@ -5578,7 +5583,8 @@ def get_config() -> ConfigResponse:
         tracker_rules=_normalize_tracker_rules(cfg.get('tracker_rules')),
         download_rate_limit=int(cfg.get('download_rate_limit', 0) or 0),
         upload_rate_limit=int(cfg.get('upload_rate_limit', 0) or 0),
-        peer_port=int(cfg.get('peer_port', 0) or 0),
+        peer_port=port_from_env('HYDRA_PEER_PORT') or int(cfg.get('peer_port', 0) or 0),
+        peer_port_fixed=port_from_env('HYDRA_PEER_PORT') is not None,
         seeding_tab=bool(DaemonStore.split),
         seeding_tab_choice=cfg.get('seeding_tab'),
         daemon_api_key=API_KEY,
@@ -5654,6 +5660,10 @@ def update_config(req: ConfigUpdate) -> dict:
     cfg = load_config()
     updates = {k: v for k, v in req.model_dump(exclude_none=True).items()
                if k in _EDITABLE_CONFIG_KEYS}
+    if 'peer_port' in updates and port_from_env('HYDRA_PEER_PORT') is not None:
+        # The container sets the port, and publishes that one: a second value
+        # saved here would never be used, only confuse the next person to look.
+        updates.pop('peer_port')
     if not updates:
         return {"saved": []}
     if 'peer_port' in updates and updates['peer_port'] and not 1024 <= updates['peer_port'] <= 65535:
@@ -5779,7 +5789,8 @@ def do_search(req: SearchRequest) -> List[SearchResult]:
 if __name__ == "__main__":
     cfg = load_config()
     host = cfg.get('daemon_host', '0.0.0.0')
-    port = int(cfg.get('daemon_port', 8765))
+    port_from_env('HYDRA_PEER_PORT')          # a bad value stops here, not mid-download
+    port = port_from_env('HYDRA_WEB_PORT') or int(cfg.get('daemon_port', 8765))
     use_ssl = cfg.get('daemon_use_ssl', True)
 
     ssl_kwargs: dict = {}

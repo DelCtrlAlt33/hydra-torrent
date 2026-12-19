@@ -2507,7 +2507,7 @@
           <div class="acc-field">
             <label>Listening port</label>
             <input type="text" id="cfg-peer-port" inputmode="numeric" placeholder="6001 (default)" style="max-width:160px;" onchange="saveSettings(true)">
-            <div class="hint">If your VPN forwards a port to you (PIA, ProtonVPN, AirVPN), enter that port so other peers can connect in. Seeding barely works without one. Leave blank for 6001.</div>
+            <div class="hint" id="peer-port-hint" data-normal="If your VPN forwards a port to you (PIA, ProtonVPN, AirVPN), enter that port so other peers can connect in. Seeding barely works without one. Leave blank for 6001.">If your VPN forwards a port to you (PIA, ProtonVPN, AirVPN), enter that port so other peers can connect in. Seeding barely works without one. Leave blank for 6001.</div>
           </div>
         </div>
       </div>
@@ -5588,7 +5588,15 @@ async function loadSettings() {
     document.getElementById('cfg-api-key').value        = cfg.daemon_api_key   || '';
     document.getElementById('cfg-vpn-required').checked = cfg.vpn_required === true;
     const portEl = document.getElementById('cfg-peer-port');
-    if (portEl) portEl.value = cfg.peer_port > 0 ? cfg.peer_port : '';
+    if (portEl) {
+      portEl.value = cfg.peer_port > 0 ? cfg.peer_port : '';
+      // Set where the container is set up (TrueNAS, HYDRA_PEER_PORT): change it there.
+      portEl.disabled = !!cfg.peer_port_fixed;
+      const hint = document.getElementById('peer-port-hint');
+      if (hint) hint.textContent = cfg.peer_port_fixed
+        ? 'Set by your container setup (HYDRA_PEER_PORT). Change it there, and Hydra uses the new port when it restarts.'
+        : hint.dataset.normal;
+    }
     _settingsLoaded = true;
     if (typeof _renderUiPassword === 'function') _renderUiPassword(cfg.ui_password_source || '');
     updateLibraryFolders();
@@ -6567,7 +6575,7 @@ async function saveSettings(silent = false) {
   // Listening port: blank means "default" (0), but only once the saved value
   // has been loaded into the box - an empty box before that means "not loaded".
   const portEl = document.getElementById('cfg-peer-port');
-  if (portEl) {
+  if (portEl && !portEl.disabled) {
     const portRaw = portEl.value.trim();
     if (portRaw === '') {
       if (_settingsLoaded) body.peer_port = 0;

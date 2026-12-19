@@ -43,7 +43,7 @@ BASE_DIR = get_base_dir()
 # whatever a stray print statement elsewhere might claim. Bump this as
 # part of cutting each release, alongside the git tag.
 # ----------------------------------------------------------------------
-VERSION = "1.6.0"
+VERSION = "1.6.1"
 REPO_SLUG = "DelCtrlAlt33/hydra-torrent"   # owner/name on GitHub (see updater.py)
 
 # ----------------------------------------------------------------------
@@ -189,6 +189,24 @@ def load_config():
     every setting.
     """
     return _env_overrides(_load_config_file())
+
+
+def port_from_env(name: str):
+    """A port the container sets (HYDRA_PEER_PORT, HYDRA_WEB_PORT), or None.
+
+    An app store such as TrueNAS publishes the ports itself, so the port it
+    publishes has to be the one Hydra listens on: set there once, never again
+    in Hydra's own settings, where the two could disagree."""
+    raw = (os.environ.get(name) or '').strip()
+    if not raw:
+        return None
+    try:
+        port = int(raw)
+    except ValueError:
+        port = 0
+    if not 1 <= port <= 65535:
+        raise SystemExit(f"{name}={raw!r} is not a port number (1 to 65535)")
+    return port
 
 
 def _env_overrides(data: dict) -> dict:
