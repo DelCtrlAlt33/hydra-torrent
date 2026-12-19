@@ -449,8 +449,8 @@ def serve(path):
         protocol_version = 'HTTP/1.1'
 
         def do_GET(self):
-            a, b = self.headers['Range'].split('=')[1].split('-')
-            part = data[int(a):int(b) + 1]
+            a, b = (int(x) for x in self.headers['Range'].split('=')[1].split('-'))
+            part = data[a:b + 1]
             self.send_response(206)
             self.send_header('Content-Range', f'bytes {a}-{b}/{len(data)}')
             self.send_header('Content-Length', str(len(part)))
