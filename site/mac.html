@@ -159,7 +159,14 @@
     .rows section { gap:.9rem; } .proof a { padding:.85rem 1.1rem; }
     .cta { grid-template-columns:minmax(0,1fr); max-width:none; } .btn { min-width:0; }
   }
-  .back { font-size:.9rem; margin:1.4rem 0 0; }
+  .topbar { display:flex; align-items:center; justify-content:space-between; gap:1rem; padding:.9rem 0; margin-bottom:.4rem; border-bottom:1px solid var(--line); }
+  .topbar .home { display:inline-flex; align-items:center; gap:.55rem; text-decoration:none; color:var(--text); font:700 1rem/1 var(--sans); letter-spacing:-.01em; }
+  .topbar .home img { width:28px; height:28px; border-radius:50%; display:block; }
+  .topbar .home:hover { color:#fff; }
+  .topbar nav { display:flex; gap:1.3rem; }
+  .topbar nav a { color:var(--muted); text-decoration:none; font:500 .9rem/1 var(--sans); }
+  .topbar nav a:hover, .topbar nav a[aria-current] { color:var(--accent); }
+  @media (max-width:520px) { .topbar nav { gap:.9rem; } .topbar .home span { display:none; } }
   .mac-hero { padding:1.8rem 0 0; }
   .mac-hero .lead p { max-width:44rem; }
   .rows section > figure { justify-self:center; width:100%; }
@@ -171,7 +178,7 @@
 </script>
 </head><body>
 <div class="wrap">
-<p class="back"><a href="./">&larr; Hydra Torrent</a></p>
+<header class="topbar"><a class="home" href="./"><img src="img/icon-192.png" alt="" width="28" height="28"><span>Hydra Torrent</span></a><nav><a href="./#install">Download</a><a href="mac.html" aria-current="page">Mac</a><a href="https://github.com/DelCtrlAlt33/hydra-torrent">GitHub</a></nav></header>
 
 <header class="mac-hero">
   <div class="lead">
