@@ -143,6 +143,13 @@ def check_plex(url: str, token: str, timeout: float = 5.0) -> dict:
         return _result(True, False, str(e))
 
 
+def jellyfin_headers(api_key: str) -> dict:
+    """How Jellyfin wants the API key. The older X-Emby-Token header is off by
+    default since Jellyfin 12, which answers it with 401 as if the key were
+    wrong. This form works on 10.10 and 12 alike."""
+    return {"Authorization": f'MediaBrowser Token="{api_key}"'}
+
+
 def check_jellyfin(url: str, api_key: str, timeout: float = 5.0) -> dict:
     """
     Hit Jellyfin's /System/Info - read-only, requires a valid API key, same
@@ -156,7 +163,7 @@ def check_jellyfin(url: str, api_key: str, timeout: float = 5.0) -> dict:
     try:
         resp = requests.get(
             f"{url.rstrip('/')}/System/Info",
-            headers={"X-Emby-Token": api_key},
+            headers=jellyfin_headers(api_key),
             timeout=timeout,
         )
         if resp.status_code == 200:

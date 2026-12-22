@@ -13,6 +13,23 @@ where knowing *why* it broke matters as much as knowing that it's fixed now.
 
 ---
 
+## 2026-12-22 - Jellyfin 12 turned Hydra away (v1.6.3)
+
+**Hydra said "invalid API key" to a key that was fine.** Jellyfin 12.0
+(September 2026) switched off its old sign-in methods, on upgraded servers
+too. Hydra sent the key in one of them, the `X-Emby-Token` header, in all
+three places it talks to Jellyfin. So on Jellyfin 12 the connection badge was
+red, the library folders were never found, and Jellyfin was never told to scan
+after a download. Films were still filed if the folders had been set by hand.
+Now the key goes in the `Authorization: MediaBrowser Token="..."` header.
+Checked against real servers: 10.10.7 and 12.4.0 accept it for all three calls
+and refuse a wrong key, and on 12.4.0 three downloads went from a .torrent to
+showing in the library.
+
+**Why it went unnoticed for three months:** the tests checked that Hydra sent
+`X-Emby-Token`, not that Jellyfin accepts it, and only Plex had been tried on
+a real server. It turned up while taking a screenshot for the website.
+
 ## 2026-12-20 - Settings that stay put, Paste, and Jackett in one click (v1.6.2)
 
 **Saving one setting could undo a change made somewhere else.** The Settings

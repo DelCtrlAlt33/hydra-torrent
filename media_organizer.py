@@ -11,6 +11,7 @@ from config import (
     logger,
     load_config
 )
+from health import jellyfin_headers
 
 
 class MediaOrganizer:
@@ -496,7 +497,7 @@ class MediaOrganizer:
             scan_url = f"{jellyfin_url.rstrip('/')}/Library/Refresh"
             logger.info(f"Triggering Jellyfin scan at: {jellyfin_url}")
 
-            response = requests.post(scan_url, headers={"X-Emby-Token": jellyfin_key}, timeout=10)
+            response = requests.post(scan_url, headers=jellyfin_headers(jellyfin_key), timeout=10)
 
             if response.status_code in (200, 204):
                 logger.info("✓ Jellyfin library scan triggered successfully")

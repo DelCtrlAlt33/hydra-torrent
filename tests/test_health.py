@@ -197,4 +197,5 @@ def test_jellyfin_check_hits_system_info_readonly_with_token_header():
 
     args, kwargs = mock_get.call_args
     assert args[0].endswith("/System/Info")
-    assert kwargs["headers"]["X-Emby-Token"] == "mykey"
+    # Jellyfin 12 turns X-Emby-Token away with a 401
+    assert kwargs["headers"] == {"Authorization": 'MediaBrowser Token="mykey"'}

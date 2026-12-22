@@ -88,7 +88,7 @@ from media_organizer import (
 )
 from search import search_indexer, search_index_server, JackettHTTPError, known_indexer_kind
 import requests as _requests_lib
-from health import check_indexer, check_plex, check_jellyfin
+from health import check_indexer, check_plex, check_jellyfin, jellyfin_headers
 from updater import check_for_update
 from rss_poller import RssPoller
 from daemon_models import (
@@ -4822,7 +4822,7 @@ def jellyfin_libraries() -> dict:
     try:
         resp = _requests.get(
             f"{url}/Library/VirtualFolders",
-            headers={"X-Emby-Token": api_key},
+            headers=jellyfin_headers(api_key),
             timeout=10,
         )
         resp.raise_for_status()

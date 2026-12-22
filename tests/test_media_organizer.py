@@ -638,3 +638,20 @@ def test_movie_with_a_three_digit_number_in_its_title_is_a_movie(organizer, file
 @pytest.mark.parametrize("filename", ["Show.Name.107.720p.mkv", "Show Name 359 [1080p].mkv"])
 def test_three_digit_episode_without_a_year_is_still_tv(organizer, filename):
     assert organizer.detect_media_type(filename) == 'tv'
+
+
+def test_jellyfin_scan_sends_the_key_the_way_jellyfin_12_accepts(monkeypatch):
+    # X-Emby-Token is answered with 401 since Jellyfin 12: films were filed
+    # but Jellyfin was never told to look.
+    sent = {}
+
+    def fake_post(url, headers=None, timeout=None):
+        sent.update(url=url, headers=headers)
+        return type("R", (), {"status_code": 204})()
+
+    monkeypatch.setattr("media_organizer.requests.post", fake_post)
+    organizer = MediaOrganizer()
+    organizer.config = {"jellyfin_url": "http://jf:8096/", "jellyfin_api_key": "k"}
+    organizer.notify_jellyfin()
+    assert sent["url"] == "http://jf:8096/Library/Refresh"
+    assert sent["headers"] == {"Authorization": 'MediaBrowser Token="k"'}
