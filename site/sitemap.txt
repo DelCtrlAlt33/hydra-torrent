@@ -1,5 +1,10 @@
 https://hydratorrent.org/
 https://hydratorrent.org/mac.html
+https://hydratorrent.org/torrent-stuck.html
+https://hydratorrent.org/torrent-vpn-test.html
+https://hydratorrent.org/jellyfin.html
+https://hydratorrent.org/plex.html
+https://hydratorrent.org/qbittorrent-mac.html
 https://hydratorrent.org/kill-switch.html
 https://hydratorrent.org/tested.html
 https://hydratorrent.org/trackers.html

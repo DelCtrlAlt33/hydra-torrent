@@ -1,0 +1,306 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>A torrent client for Plex that files your downloads</title>
+<meta name="description" content="Hydra is a free torrent client that puts finished films and shows into your Plex library, tells Plex to scan, and keeps seeding. No Sonarr or Radarr needed.">
+<meta property="og:title" content="A torrent client for Plex that files your downloads">
+<meta property="og:description" content="Hydra is a free torrent client that puts finished films and shows into your Plex library, tells Plex to scan, and keeps seeding. No Sonarr or Radarr needed.">
+<meta property="og:image" content="https://hydratorrent.org/img/Plex.jpg">
+<meta property="og:url" content="https://hydratorrent.org/plex.html">
+<meta property="og:site_name" content="Hydra Torrent">
+<meta property="og:type" content="website">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="canonical" href="https://hydratorrent.org/plex.html">
+<link rel="icon" href="/favicon.ico" sizes="48x48">
+<link rel="icon" href="/img/icon-192.png" type="image/png" sizes="192x192">
+<link rel="apple-touch-icon" href="/img/apple-touch-icon.png">
+<style>
+  @font-face { font-family:"JetBrains Mono"; font-weight:400; font-style:normal; font-display:swap; src:url(fonts/jetbrains-mono-latin-400-normal.woff2) format("woff2"); }
+  @font-face { font-family:"JetBrains Mono"; font-weight:600; font-style:normal; font-display:swap; src:url(fonts/jetbrains-mono-latin-600-normal.woff2) format("woff2"); }
+  @font-face { font-family:"JetBrains Mono"; font-weight:700; font-style:normal; font-display:swap; src:url(fonts/jetbrains-mono-latin-700-normal.woff2) format("woff2"); }
+  @font-face { font-family:"Inter"; font-weight:400; font-style:normal; font-display:swap; src:url(fonts/inter-latin-400-normal.woff2) format("woff2"); }
+  @font-face { font-family:"Inter"; font-weight:600; font-style:normal; font-display:swap; src:url(fonts/inter-latin-600-normal.woff2) format("woff2"); }
+  :root {
+    color-scheme: dark;
+    --bg:#0e110f; --panel:#141815; --panel-2:#181d19; --line:#242b26; --line-2:#323b34;
+    --accent:#3fb771; --accent-dim:#2f8f58; --text:#d9dfda; --muted:#8f9a92; --link:#6fcf97;
+    --mono: "JetBrains Mono", ui-monospace, "Cascadia Code", "SF Mono", Consolas, Menlo, "Liberation Mono", monospace;
+    --sans: "Inter", system-ui, -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+  }
+  * { box-sizing: border-box; }
+  html { scroll-behavior: smooth; }
+  body { margin:0; background:var(--bg); color:var(--text); font:16px/1.65 var(--sans);
+          }
+  a { color:var(--link); text-underline-offset:3px; } a:hover { color:#fff; }
+  :focus-visible { outline:2px solid var(--accent); outline-offset:3px; border-radius:3px; }
+  .wrap { max-width:62rem; margin:0 auto; padding:0 1.25rem; }
+  code, pre, .mono { font-family:var(--mono); }
+  h2 { font:700 1.5rem/1.2 var(--sans); letter-spacing:-.015em; color:#fff; margin:3.4rem 0 1.2rem; padding-top:.9rem; border-top:1px solid var(--line); position:relative; }
+  h2::before { content:""; position:absolute; left:0; top:-1px; width:2.6rem; height:2px; background:var(--accent); }
+  h3 { font:600 1.02rem var(--sans); color:#fff; margin:0 0 .35rem; }
+  p { margin:.6rem 0; }
+
+  /* hero */
+  .hero { display:grid; grid-template-columns:minmax(0,19.5rem) minmax(0,1fr); gap:1.8rem; padding:2.6rem 0 1rem; align-items:center; }
+  .art-col { min-width:0; }
+  pre#art { font-size:12px; line-height:1.3; letter-spacing:.03em; margin:0; color:#9fb0a4; cursor:pointer;
+            overflow:hidden; user-select:none;  }
+  pre#art i { font-style:normal; color:#ff3b3b; }
+  pre#log { font-size:12px; line-height:1.5; color:var(--muted); min-height:6.5em; margin:.7rem 0 0; overflow-x:auto; white-space:pre-wrap; }
+  pre#log small { color:var(--muted); }
+  h1 { font:700 2.6rem/1.08 var(--sans); letter-spacing:-.025em; color:#fff; margin:0 0 .55rem;
+        }
+  .kicker { font:600 1.1rem/1.4 var(--sans); color:var(--muted); margin:0 0 1.1rem; }
+  .promise { font:600 1.7rem/1.25 var(--sans); letter-spacing:-.01em; color:#fff; margin:0 0 1.1rem; }
+  .lead p { color:var(--text); max-width:42rem; }
+  .lead .instead { font:600 1.12rem/1.45 var(--sans); color:var(--link); margin:-.5rem 0 1.1rem; }
+
+  /* download */
+  .cta { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:.8rem; max-width:38rem; margin:1.5rem 0 .7rem; }
+  .btn { display:inline-flex; flex-direction:column; justify-content:center; gap:.12rem; padding:.8rem 1.1rem;
+         border-radius:6px; text-decoration:none; font-family:var(--sans); line-height:1.25; }
+  .btn .t { font-weight:600; font-size:1rem; }
+  .btn .s { white-space:nowrap; font-size:.78rem; font-weight:400; opacity:.85; }
+  .btn-primary { background:var(--accent); color:#06140b; }
+  .btn-primary .s { color:#0c3a1e; }
+  .btn-primary:hover { background:#52c682; color:#06140b; }
+  .btn-ghost { background:var(--panel); border:1px solid var(--line-2); color:var(--text); }
+  .btn-ghost .s { color:var(--muted); }
+  .btn-ghost:hover { border-color:var(--accent-dim); color:#fff; background:var(--panel-2); }
+  .smartscreen { font-size:.86rem; color:var(--muted); max-width:44rem; margin:.5rem 0 0; }
+  .sha { font:.78rem/1.5 var(--mono); color:var(--muted); margin:.5rem 0 0; display:none; align-items:center; gap:.5rem; flex-wrap:wrap; }
+  .sha.on { display:flex; }
+  .sha code { color:#9fcf9f; overflow-wrap:anywhere; }
+  .copy { font:.74rem var(--mono); color:var(--text); background:var(--panel-2); border:1px solid var(--line-2); border-radius:4px;
+          padding:.15rem .55rem; cursor:pointer; }
+  .copy:hover { border-color:var(--accent-dim); color:#fff; }
+  .rel { font:.88rem var(--sans); color:var(--muted); margin:.9rem 0 0; }
+
+  /* screenshot */
+  figure { margin:0; }
+  .shot { margin:1.6rem 0 0; border:1px solid var(--line-2); border-radius:8px; overflow:hidden; background:#000;
+           }
+  .shot img { display:block; width:100%; height:auto; }
+  .shot video { display:block; width:100%; height:auto; background:#000; }
+  .shot figcaption, .gal figcaption { font:.82rem var(--sans); color:var(--muted); padding:.5rem .8rem; border-top:1px solid var(--line); background:var(--panel); }
+
+  /* proof */
+  .proof { list-style:none; margin:1.6rem 0 0; padding:0; display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:1rem; }
+  .proof a { display:block; height:100%; padding:1rem 1.2rem 1.1rem; background:var(--panel); border:1px solid var(--line); border-top:2px solid var(--accent); border-radius:8px; text-decoration:none; color:var(--text); }
+  .proof a:hover { border-color:var(--accent); background:var(--panel-2); color:#fff; }
+  .proof b { display:block; font:700 1.9rem/1.15 var(--sans); letter-spacing:-.02em; color:#fff; margin-bottom:.35rem; }
+  .proof span { display:block; font-size:.92rem; line-height:1.5; }
+
+  /* how it works */
+  .steps { list-style:none; margin:0; padding:0; display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:1rem; counter-reset:s; }
+  .steps li { background:var(--panel); border:1px solid var(--line); border-radius:8px; padding:1.1rem 1.2rem 1.2rem; counter-increment:s; position:relative; }
+  .steps li::before { content:counter(s); font:600 .9rem/1 var(--sans); color:var(--accent); display:block; margin-bottom:.7rem; }
+  .steps li::after { content:"\2192"; position:absolute; right:-.85rem; top:1.6rem; color:var(--accent-dim); font:1.2rem var(--mono); }
+  .steps li:last-child::after { display:none; }
+  .steps p { margin:.2rem 0 0; color:var(--text); font-size:.96rem; }
+
+  /* features */
+  .grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:1rem; }
+  .card { background:var(--panel); border:1px solid var(--line); border-radius:8px; padding:1rem 1.15rem 1.1rem; min-width:0; }
+  .steps li, .gal figure { min-width:0; }
+  .card.wide { grid-column:1 / -1; border-color:var(--line-2); background:linear-gradient(180deg,var(--panel-2),var(--panel)); }
+  .card p { margin:.15rem 0 0; font-size:.96rem; }
+
+  .rows { display:grid; gap:2.6rem; }
+  .rows section { display:grid; grid-template-columns:minmax(0,5fr) minmax(0,8fr); gap:1.8rem; align-items:center; }
+  .rows section > * { min-width:0; }
+  .rows h3 { font-size:1.28rem; line-height:1.3; letter-spacing:-.01em; margin-bottom:.5rem; }
+  .rows .shot { margin:0; }
+  .also { margin:3rem 0 .9rem; font-size:1.1rem; }
+  .more { list-style:none; margin:0; padding:0; display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:.9rem 2rem; }
+  .more li { font-size:.95rem; line-height:1.55; padding-left:1rem; border-left:2px solid var(--line-2); }
+  .more b { color:#fff; }
+  .unraid { margin-top:1.4rem; }
+  #yours { align-items:start; }
+
+  /* gallery */
+  .gal { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:1rem; }
+  .gal figure { border:1px solid var(--line); border-radius:8px; overflow:hidden; background:#000; display:flex; flex-direction:column; }
+  .gal figure.wide { grid-column:1 / -1; }
+  .gal img { display:block; width:100%; height:auto; }
+  .gal figcaption { margin-top:auto; }
+
+  /* install */
+  .install { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:1rem; }
+  .install .card:first-child { grid-column:1 / -1; }
+  .card-head { display:flex; justify-content:space-between; align-items:center; gap:.8rem; margin-bottom:.5rem; }
+  .card-head h3 { margin:0; }
+  .code pre { margin:0; padding:.8rem .9rem; background:#050805; border:1px solid var(--line); border-radius:6px;
+              white-space:pre-wrap; overflow-wrap:anywhere; font-size:.8rem; line-height:1.6; color:#bfe3bf; }
+  .note { font-size:.9rem; color:var(--muted); }
+  .note code { overflow-wrap:anywhere; }
+
+  .before { background:var(--panel); border:1px solid var(--line); border-left:3px solid var(--accent-dim); border-radius:8px; padding:1.1rem 1.3rem; }
+  .before ul { margin:.6rem 0 0; padding-left:1.2rem; } .before li { margin:.45rem 0; }
+
+  .faq details { background:var(--panel); border:1px solid var(--line); border-radius:8px; margin:0 0 .6rem; }
+  .faq summary { cursor:pointer; padding:.8rem 1.1rem; font:600 1rem var(--sans); color:#fff; list-style:none; }
+  .faq summary::-webkit-details-marker { display:none; }
+  .faq summary::before { content:"+"; display:inline-block; width:1.1rem; color:var(--accent); font-family:var(--mono); }
+  .faq details[open] summary::before { content:"\2212"; }
+  .faq details p { margin:0; padding:0 1.1rem 1rem; font-size:.95rem; }
+  footer { margin:3.5rem 0 2.5rem; padding-top:1.3rem; border-top:1px solid var(--line); font-size:.85rem; color:var(--muted); }
+
+  @media (max-width:820px) {
+    .hero { grid-template-columns:1fr; gap:1.4rem; padding-top:1.6rem; }
+    .art-col { order:2; display:flex; flex-direction:column; align-items:center; }
+    pre#art { font-size:2.5vw; width:max-content; max-width:100%; }
+    pre#log { align-self:stretch; }
+    h1 { font-size:2rem; }
+    .steps { grid-template-columns:minmax(0,1fr); } .steps li::after { content:"\2193"; right:auto; left:1.2rem; top:auto; bottom:-1.05rem; }
+    .grid, .gal, .install, .proof, .more, .rows section { grid-template-columns:minmax(0,1fr); }
+    .rows section { gap:.9rem; } .proof a { padding:.85rem 1.1rem; }
+    .cta { grid-template-columns:minmax(0,1fr); max-width:none; } .btn { min-width:0; }
+  }
+  .topbar { display:flex; align-items:center; justify-content:space-between; gap:1rem; padding:.9rem 0; margin-bottom:.4rem; border-bottom:1px solid var(--line); }
+  .topbar .home { display:inline-flex; align-items:center; gap:.55rem; text-decoration:none; color:var(--text); font:700 1rem/1 var(--sans); letter-spacing:-.01em; }
+  .topbar .home img { width:28px; height:28px; border-radius:50%; display:block; }
+  .topbar .home:hover { color:#fff; }
+  .topbar nav { display:flex; gap:1.3rem; }
+  .topbar nav a { color:var(--muted); text-decoration:none; font:500 .9rem/1 var(--sans); }
+  .topbar nav a:hover, .topbar nav a[aria-current] { color:var(--accent); }
+  @media (max-width:520px) { .topbar nav { gap:.9rem; } .topbar .home span { display:none; } }
+  .mac-hero { padding:1.8rem 0 0; }
+  .mac-hero .lead p { max-width:44rem; }
+  .rows section > figure { justify-self:center; width:100%; }
+  .rows .narrow { max-width:24rem; }
+  .plain { padding-left:1.2rem; max-width:46rem; } .plain li { margin:.5rem 0; }
+  table.cmp { width:100%; border-collapse:collapse; font-size:.95rem; }
+  .cmp th, .cmp td { text-align:left; vertical-align:top; padding:.65rem .8rem .65rem 0; border-bottom:1px solid var(--line); }
+  .cmp thead th { color:#fff; font-weight:600; border-bottom-color:var(--line-2); }
+  .cmp tbody th { font-weight:400; color:var(--muted); width:34%; }
+  .cmp td:nth-child(2) { color:#fff; }
+  .scroll { overflow-x:auto; }
+  .tree pre { margin:0; padding:1rem 1.1rem; background:#050805; border:1px solid var(--line); border-radius:8px; font-size:.82rem; line-height:1.6; color:#bfe3bf; overflow-x:auto; }
+  .rows + p, .rows + .cmp { margin-top:1.6rem; }
+  .rows section.wide { grid-template-columns:minmax(0,1fr); gap:1.1rem; } .rows section.wide > div { max-width:46rem; }
+  .rows .close { max-width:25rem; }
+  .pitch { display:flex; align-items:center; justify-content:space-between; gap:1.2rem 2rem; flex-wrap:wrap; margin:1.8rem 0 0; padding:1.1rem 1.3rem; background:var(--panel); border:1px solid var(--line-2); border-left:3px solid var(--accent); border-radius:8px; }
+  .pitch p { margin:0; flex:1 1 22rem; } .pitch b { color:#fff; }
+  .get { margin:3.4rem 0 0; padding:1.6rem 1.6rem 1.4rem; background:var(--panel); border:1px solid var(--line-2); border-radius:10px; }
+  .get h2 { margin:0 0 .3rem; padding:0; border:0; } .get h2::before { display:none; }
+  .get .cta { grid-template-columns:repeat(3,minmax(0,1fr)); max-width:none; margin:1.1rem 0 .6rem; }
+  @media (max-width:820px) { .get .cta { grid-template-columns:minmax(0,1fr); } }
+</style>
+</head><body>
+<div class="wrap">
+<header class="topbar"><a class="home" href="./"><img src="img/icon-192.png" alt="" width="28" height="28"><span>Hydra Torrent</span></a><nav><a href="./#install">Download</a><a href="mac.html">Mac</a><a href="https://github.com/DelCtrlAlt33/hydra-torrent">GitHub</a></nav></header>
+
+<header class="mac-hero">
+  <div class="lead">
+    <h1>A torrent client for Plex</h1>
+    <p class="promise">It finishes downloading. It's in Plex.</p>
+    <p>Hydra downloads your films and shows, puts them in the right library folders and tells Plex to look. It does the work of a torrent client, Sonarr and Radarr in one free app, with a VPN kill switch built in.</p>
+    <div class="cta">
+      <a class="btn btn-primary" href="#get">
+        <span class="t">Get Hydra</span>
+        <span class="s">Windows, Mac, Linux, Docker</span>
+      </a>
+      <a class="btn btn-ghost" href="#setup">
+        <span class="t">How to set it up</span>
+        <span class="s">sign in with Plex, that's it</span>
+      </a>
+    </div>
+    <p class="rel">Free and open source. No account, no ads.</p>
+  </div>
+</header>
+
+<figure class="shot">
+  <video controls muted playsinline preload="metadata" poster="img/demo-poster.jpg" width="1440" height="900" aria-label="Demo: searching for Sintel in Hydra, downloading it, and playing it in Plex">
+    <source src="img/demo.mp4" type="video/mp4">
+  </video>
+  <figcaption>One minute, start to finish: search, download, and it's playing in Plex. Sintel &copy; Blender Foundation, CC BY 3.0.</figcaption>
+</figure>
+
+<h2 id="setup">Set it up</h2>
+<ol class="steps">
+  <li><h3>Install Hydra</h3><p>On the computer that runs Plex, or on any other that can open your library folders.</p></li>
+  <li><h3>Sign in with Plex</h3><p>Press the button and approve Hydra on Plex's own page. Hydra never sees your password, and there is no token to hunt for.</p></li>
+  <li><h3>Check the folders</h3><p>Hydra finds your server and fills in your Movies and TV folders when it can open them. If it can't, pick them yourself.</p></li>
+</ol>
+
+<h2 id="does">What it does for your library</h2>
+<div class="rows">
+  <section>
+    <div><h3>Everything lands in the right place</h3><p>Hydra works out whether a download is a film, a show or anime, and files it in the folder layout Plex expects. Subtitles go with their video. Samples stay out of your library.</p><p>Plex never sees a half-finished file, because nothing moves until the download is done.</p></div>
+    <div class="tree"><pre>Movies/
+  Sintel (2010)/
+    Sintel.2010.1080p.mkv
+    Sintel.2010.1080p.en.srt
+
+TV/
+  Pioneer One/
+    Season 01/
+      Pioneer.One.S01E01.mkv
+      Pioneer.One.S01E02.mkv</pre></div>
+  </section>
+  <section>
+    <div><h3>It keeps seeding, with one copy</h3><p>After a film moves into your library, Hydra seeds it from there. You don't need a second copy, hard links, or matching folder tricks to look after your ratio.</p><p>Hydra can stop at the ratio you choose, and hold a torrent for as long as its tracker asks.</p></div>
+    <figure class="shot"><img src="img/Plex.jpg" loading="lazy" width="1040" height="530" alt="Sintel in Plex, ready to play"><figcaption>Sintel &copy; Blender Foundation, CC BY 3.0.</figcaption></figure>
+  </section>
+  <section class="wide">
+    <div><h3>New episodes turn up by themselves</h3><p>Tell Hydra which show you follow and what quality you want. It watches for new episodes through your own Jackett or Prowlarr, downloads them, and Plex has them when you sit down.</p></div>
+    <figure class="shot"><img src="img/AutoDL.png" loading="lazy" width="1280" height="425" alt="The Auto-DL tab watching Pioneer One, Big Buck Bunny and Tears of Steel, with six episodes of Pioneer One being added"></figure>
+  </section>
+  <section>
+    <div><h3>It stops when your VPN does</h3><p>Hydra finds your VPN by itself and sends torrents only through it. If the VPN drops, everything pauses. When it's back, everything carries on. There is nothing to set up.</p><p>I tested it by cutting a real VPN in the middle of a download and watching every connection. <a href="kill-switch.html">See how, and the leak it found</a>.</p></div>
+    <figure class="shot close"><img src="img/VPN-close.gif" loading="lazy" width="760" height="967" alt="The VPN drops mid-download: the badge turns to VPN down, every transfer pauses, and both resume when the VPN returns"><figcaption>Recorded on a real VPN drop.</figcaption></figure>
+  </section>
+</div>
+
+<h2 id="arr">Hydra, or Sonarr and Radarr?</h2>
+<div class="scroll"><table class="cmp">
+  <thead><tr><th></th><th>Hydra</th><th>qBittorrent, Sonarr and Radarr</th></tr></thead>
+  <tbody>
+  <tr><th>Apps to install and connect</th><td>1</td><td>3 or more</td></tr>
+  <tr><th>Files into Plex and starts a scan</th><td>Yes</td><td>Yes</td></tr>
+  <tr><th>Grabs new episodes</th><td>Yes, by name, season and quality</td><td>Yes, with detailed quality profiles</td></tr>
+  <tr><th>VPN kill switch</th><td>Built in, turns itself on</td><td>Usually set up separately</td></tr>
+  <tr><th>Swaps a file for a better one later</th><td>No</td><td>Yes</td></tr>
+  <tr><th>Calendar and missing episodes</th><td>No</td><td>Yes</td></tr>
+  </tbody>
+</table></div>
+<p>If you fine-tune the quality of a huge library, keep Sonarr and Radarr. If you want to pick something and have it show up in Plex, you can skip the whole stack.</p>
+
+<h2 id="faq">Questions</h2>
+<div class="faq">
+  <details><summary>Does it work with Plex in Docker, or on a NAS?</summary><p>Yes. Hydra needs to be able to open the same library folders, through a network share or a shared Docker folder. <a href="https://github.com/DelCtrlAlt33/hydra-torrent/blob/main/docs/plex-jellyfin.md#docker-path-mapping-read-this-if-plexjellyfin-runs-in-docker">The guide covers each setup</a>, and Hydra warns you if it can't open a folder.</p></details>
+  <details><summary>Do I need Plex Pass?</summary><p>No. Hydra only asks Plex to scan your library, which any Plex server can do.</p></details>
+  <details><summary>Does Hydra rename my files?</summary><p>No. It makes the folders and keeps each file's own name, so the torrent can go on seeding.</p></details>
+  <details><summary>What happens to things that aren't films or shows?</summary><p>They stay in your downloads folder.</p></details>
+  <details><summary>Can I use Jellyfin as well?</summary><p>Yes, either one or both. <a href="jellyfin.html">More about Hydra and Jellyfin</a>.</p></details>
+</div>
+
+<section class="get" id="get">
+  <h2>Get your next film into Plex with Hydra</h2>
+  <p>Free and open source, with no account. Install it, sign in with Plex, and try one download.</p>
+  <div class="cta">
+      <a class="btn btn-primary" href="https://github.com/DelCtrlAlt33/hydra-torrent/releases/latest/download/HydraTorrent.exe">
+        <span class="t">Windows</span>
+        <span class="s">HydraTorrent.exe</span>
+      </a>
+      <a class="btn btn-primary" href="https://github.com/DelCtrlAlt33/hydra-torrent/releases/latest/download/HydraTorrent-mac.dmg">
+        <span class="t">Mac</span>
+        <span class="s">signed, M1 or newer</span>
+      </a>
+      <a class="btn btn-primary" href="./#install">
+        <span class="t">Docker &amp; Linux</span>
+        <span class="s">Unraid and TrueNAS too</span>
+      </a>
+  </div>
+  <p class="smartscreen">Windows may warn you the first time, because the exe isn't code-signed yet. Choose <b>More info</b>, then <b>Run anyway</b>. GitHub builds it from the <a href="https://github.com/DelCtrlAlt33/hydra-torrent">public source code</a>.</p>
+</section>
+
+<footer>
+  <p><a href="./">Hydra Torrent</a> &middot; MIT licence &middot; <a href="plex.html">Plex</a> &middot; <a href="jellyfin.html">Jellyfin</a> &middot; <a href="mac.html">Mac</a> &middot; <a href="torrent-vpn-test.html">Test your VPN</a> &middot; <a href="torrent-stuck.html">Stuck torrents</a> &middot; <a href="tested.html">Test results</a> &middot; <a href="privacy.html">Privacy</a> &middot; <a href="https://discord.gg/9rhFPTmRrJ">Discord</a> &middot; <a href="https://github.com/DelCtrlAlt33/hydra-torrent">Source</a></p>
+  <p>No cookies, no analytics. Only use Hydra for things you have the right to download.</p>
+</footer>
+</div>
+</body></html>

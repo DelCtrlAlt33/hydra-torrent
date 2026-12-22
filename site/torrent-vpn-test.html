@@ -1,0 +1,305 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>How to test if your VPN leaks when torrenting</title>
+<meta name="description" content="Four quick tests that show if your torrent client uses your real IP address, even when your VPN drops. They work with any client and any VPN, and they're free.">
+<meta property="og:title" content="How to test if your VPN leaks when torrenting">
+<meta property="og:description" content="Four quick tests that show if your torrent client uses your real IP address, even when your VPN drops. They work with any client and any VPN, and they're free.">
+<meta property="og:image" content="https://hydratorrent.org/img/VPN.gif">
+<meta property="og:url" content="https://hydratorrent.org/torrent-vpn-test.html">
+<meta property="og:site_name" content="Hydra Torrent">
+<meta property="og:type" content="website">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="canonical" href="https://hydratorrent.org/torrent-vpn-test.html">
+<link rel="icon" href="/favicon.ico" sizes="48x48">
+<link rel="icon" href="/img/icon-192.png" type="image/png" sizes="192x192">
+<link rel="apple-touch-icon" href="/img/apple-touch-icon.png">
+<style>
+  @font-face { font-family:"JetBrains Mono"; font-weight:400; font-style:normal; font-display:swap; src:url(fonts/jetbrains-mono-latin-400-normal.woff2) format("woff2"); }
+  @font-face { font-family:"JetBrains Mono"; font-weight:600; font-style:normal; font-display:swap; src:url(fonts/jetbrains-mono-latin-600-normal.woff2) format("woff2"); }
+  @font-face { font-family:"JetBrains Mono"; font-weight:700; font-style:normal; font-display:swap; src:url(fonts/jetbrains-mono-latin-700-normal.woff2) format("woff2"); }
+  @font-face { font-family:"Inter"; font-weight:400; font-style:normal; font-display:swap; src:url(fonts/inter-latin-400-normal.woff2) format("woff2"); }
+  @font-face { font-family:"Inter"; font-weight:600; font-style:normal; font-display:swap; src:url(fonts/inter-latin-600-normal.woff2) format("woff2"); }
+  :root {
+    color-scheme: dark;
+    --bg:#0e110f; --panel:#141815; --panel-2:#181d19; --line:#242b26; --line-2:#323b34;
+    --accent:#3fb771; --accent-dim:#2f8f58; --text:#d9dfda; --muted:#8f9a92; --link:#6fcf97;
+    --mono: "JetBrains Mono", ui-monospace, "Cascadia Code", "SF Mono", Consolas, Menlo, "Liberation Mono", monospace;
+    --sans: "Inter", system-ui, -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+  }
+  * { box-sizing: border-box; }
+  html { scroll-behavior: smooth; }
+  body { margin:0; background:var(--bg); color:var(--text); font:16px/1.65 var(--sans);
+          }
+  a { color:var(--link); text-underline-offset:3px; } a:hover { color:#fff; }
+  :focus-visible { outline:2px solid var(--accent); outline-offset:3px; border-radius:3px; }
+  .wrap { max-width:62rem; margin:0 auto; padding:0 1.25rem; }
+  code, pre, .mono { font-family:var(--mono); }
+  h2 { font:700 1.5rem/1.2 var(--sans); letter-spacing:-.015em; color:#fff; margin:3.4rem 0 1.2rem; padding-top:.9rem; border-top:1px solid var(--line); position:relative; }
+  h2::before { content:""; position:absolute; left:0; top:-1px; width:2.6rem; height:2px; background:var(--accent); }
+  h3 { font:600 1.02rem var(--sans); color:#fff; margin:0 0 .35rem; }
+  p { margin:.6rem 0; }
+
+  /* hero */
+  .hero { display:grid; grid-template-columns:minmax(0,19.5rem) minmax(0,1fr); gap:1.8rem; padding:2.6rem 0 1rem; align-items:center; }
+  .art-col { min-width:0; }
+  pre#art { font-size:12px; line-height:1.3; letter-spacing:.03em; margin:0; color:#9fb0a4; cursor:pointer;
+            overflow:hidden; user-select:none;  }
+  pre#art i { font-style:normal; color:#ff3b3b; }
+  pre#log { font-size:12px; line-height:1.5; color:var(--muted); min-height:6.5em; margin:.7rem 0 0; overflow-x:auto; white-space:pre-wrap; }
+  pre#log small { color:var(--muted); }
+  h1 { font:700 2.6rem/1.08 var(--sans); letter-spacing:-.025em; color:#fff; margin:0 0 .55rem;
+        }
+  .kicker { font:600 1.1rem/1.4 var(--sans); color:var(--muted); margin:0 0 1.1rem; }
+  .promise { font:600 1.7rem/1.25 var(--sans); letter-spacing:-.01em; color:#fff; margin:0 0 1.1rem; }
+  .lead p { color:var(--text); max-width:42rem; }
+  .lead .instead { font:600 1.12rem/1.45 var(--sans); color:var(--link); margin:-.5rem 0 1.1rem; }
+
+  /* download */
+  .cta { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:.8rem; max-width:38rem; margin:1.5rem 0 .7rem; }
+  .btn { display:inline-flex; flex-direction:column; justify-content:center; gap:.12rem; padding:.8rem 1.1rem;
+         border-radius:6px; text-decoration:none; font-family:var(--sans); line-height:1.25; }
+  .btn .t { font-weight:600; font-size:1rem; }
+  .btn .s { white-space:nowrap; font-size:.78rem; font-weight:400; opacity:.85; }
+  .btn-primary { background:var(--accent); color:#06140b; }
+  .btn-primary .s { color:#0c3a1e; }
+  .btn-primary:hover { background:#52c682; color:#06140b; }
+  .btn-ghost { background:var(--panel); border:1px solid var(--line-2); color:var(--text); }
+  .btn-ghost .s { color:var(--muted); }
+  .btn-ghost:hover { border-color:var(--accent-dim); color:#fff; background:var(--panel-2); }
+  .smartscreen { font-size:.86rem; color:var(--muted); max-width:44rem; margin:.5rem 0 0; }
+  .sha { font:.78rem/1.5 var(--mono); color:var(--muted); margin:.5rem 0 0; display:none; align-items:center; gap:.5rem; flex-wrap:wrap; }
+  .sha.on { display:flex; }
+  .sha code { color:#9fcf9f; overflow-wrap:anywhere; }
+  .copy { font:.74rem var(--mono); color:var(--text); background:var(--panel-2); border:1px solid var(--line-2); border-radius:4px;
+          padding:.15rem .55rem; cursor:pointer; }
+  .copy:hover { border-color:var(--accent-dim); color:#fff; }
+  .rel { font:.88rem var(--sans); color:var(--muted); margin:.9rem 0 0; }
+
+  /* screenshot */
+  figure { margin:0; }
+  .shot { margin:1.6rem 0 0; border:1px solid var(--line-2); border-radius:8px; overflow:hidden; background:#000;
+           }
+  .shot img { display:block; width:100%; height:auto; }
+  .shot video { display:block; width:100%; height:auto; background:#000; }
+  .shot figcaption, .gal figcaption { font:.82rem var(--sans); color:var(--muted); padding:.5rem .8rem; border-top:1px solid var(--line); background:var(--panel); }
+
+  /* proof */
+  .proof { list-style:none; margin:1.6rem 0 0; padding:0; display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:1rem; }
+  .proof a { display:block; height:100%; padding:1rem 1.2rem 1.1rem; background:var(--panel); border:1px solid var(--line); border-top:2px solid var(--accent); border-radius:8px; text-decoration:none; color:var(--text); }
+  .proof a:hover { border-color:var(--accent); background:var(--panel-2); color:#fff; }
+  .proof b { display:block; font:700 1.9rem/1.15 var(--sans); letter-spacing:-.02em; color:#fff; margin-bottom:.35rem; }
+  .proof span { display:block; font-size:.92rem; line-height:1.5; }
+
+  /* how it works */
+  .steps { list-style:none; margin:0; padding:0; display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:1rem; counter-reset:s; }
+  .steps li { background:var(--panel); border:1px solid var(--line); border-radius:8px; padding:1.1rem 1.2rem 1.2rem; counter-increment:s; position:relative; }
+  .steps li::before { content:counter(s); font:600 .9rem/1 var(--sans); color:var(--accent); display:block; margin-bottom:.7rem; }
+  .steps li::after { content:"\2192"; position:absolute; right:-.85rem; top:1.6rem; color:var(--accent-dim); font:1.2rem var(--mono); }
+  .steps li:last-child::after { display:none; }
+  .steps p { margin:.2rem 0 0; color:var(--text); font-size:.96rem; }
+
+  /* features */
+  .grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:1rem; }
+  .card { background:var(--panel); border:1px solid var(--line); border-radius:8px; padding:1rem 1.15rem 1.1rem; min-width:0; }
+  .steps li, .gal figure { min-width:0; }
+  .card.wide { grid-column:1 / -1; border-color:var(--line-2); background:linear-gradient(180deg,var(--panel-2),var(--panel)); }
+  .card p { margin:.15rem 0 0; font-size:.96rem; }
+
+  .rows { display:grid; gap:2.6rem; }
+  .rows section { display:grid; grid-template-columns:minmax(0,5fr) minmax(0,8fr); gap:1.8rem; align-items:center; }
+  .rows section > * { min-width:0; }
+  .rows h3 { font-size:1.28rem; line-height:1.3; letter-spacing:-.01em; margin-bottom:.5rem; }
+  .rows .shot { margin:0; }
+  .also { margin:3rem 0 .9rem; font-size:1.1rem; }
+  .more { list-style:none; margin:0; padding:0; display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:.9rem 2rem; }
+  .more li { font-size:.95rem; line-height:1.55; padding-left:1rem; border-left:2px solid var(--line-2); }
+  .more b { color:#fff; }
+  .unraid { margin-top:1.4rem; }
+  #yours { align-items:start; }
+
+  /* gallery */
+  .gal { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:1rem; }
+  .gal figure { border:1px solid var(--line); border-radius:8px; overflow:hidden; background:#000; display:flex; flex-direction:column; }
+  .gal figure.wide { grid-column:1 / -1; }
+  .gal img { display:block; width:100%; height:auto; }
+  .gal figcaption { margin-top:auto; }
+
+  /* install */
+  .install { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:1rem; }
+  .install .card:first-child { grid-column:1 / -1; }
+  .card-head { display:flex; justify-content:space-between; align-items:center; gap:.8rem; margin-bottom:.5rem; }
+  .card-head h3 { margin:0; }
+  .code pre { margin:0; padding:.8rem .9rem; background:#050805; border:1px solid var(--line); border-radius:6px;
+              white-space:pre-wrap; overflow-wrap:anywhere; font-size:.8rem; line-height:1.6; color:#bfe3bf; }
+  .note { font-size:.9rem; color:var(--muted); }
+  .note code { overflow-wrap:anywhere; }
+
+  .before { background:var(--panel); border:1px solid var(--line); border-left:3px solid var(--accent-dim); border-radius:8px; padding:1.1rem 1.3rem; }
+  .before ul { margin:.6rem 0 0; padding-left:1.2rem; } .before li { margin:.45rem 0; }
+
+  .faq details { background:var(--panel); border:1px solid var(--line); border-radius:8px; margin:0 0 .6rem; }
+  .faq summary { cursor:pointer; padding:.8rem 1.1rem; font:600 1rem var(--sans); color:#fff; list-style:none; }
+  .faq summary::-webkit-details-marker { display:none; }
+  .faq summary::before { content:"+"; display:inline-block; width:1.1rem; color:var(--accent); font-family:var(--mono); }
+  .faq details[open] summary::before { content:"\2212"; }
+  .faq details p { margin:0; padding:0 1.1rem 1rem; font-size:.95rem; }
+  footer { margin:3.5rem 0 2.5rem; padding-top:1.3rem; border-top:1px solid var(--line); font-size:.85rem; color:var(--muted); }
+
+  @media (max-width:820px) {
+    .hero { grid-template-columns:1fr; gap:1.4rem; padding-top:1.6rem; }
+    .art-col { order:2; display:flex; flex-direction:column; align-items:center; }
+    pre#art { font-size:2.5vw; width:max-content; max-width:100%; }
+    pre#log { align-self:stretch; }
+    h1 { font-size:2rem; }
+    .steps { grid-template-columns:minmax(0,1fr); } .steps li::after { content:"\2193"; right:auto; left:1.2rem; top:auto; bottom:-1.05rem; }
+    .grid, .gal, .install, .proof, .more, .rows section { grid-template-columns:minmax(0,1fr); }
+    .rows section { gap:.9rem; } .proof a { padding:.85rem 1.1rem; }
+    .cta { grid-template-columns:minmax(0,1fr); max-width:none; } .btn { min-width:0; }
+  }
+  .topbar { display:flex; align-items:center; justify-content:space-between; gap:1rem; padding:.9rem 0; margin-bottom:.4rem; border-bottom:1px solid var(--line); }
+  .topbar .home { display:inline-flex; align-items:center; gap:.55rem; text-decoration:none; color:var(--text); font:700 1rem/1 var(--sans); letter-spacing:-.01em; }
+  .topbar .home img { width:28px; height:28px; border-radius:50%; display:block; }
+  .topbar .home:hover { color:#fff; }
+  .topbar nav { display:flex; gap:1.3rem; }
+  .topbar nav a { color:var(--muted); text-decoration:none; font:500 .9rem/1 var(--sans); }
+  .topbar nav a:hover, .topbar nav a[aria-current] { color:var(--accent); }
+  @media (max-width:520px) { .topbar nav { gap:.9rem; } .topbar .home span { display:none; } }
+  .mac-hero { padding:1.8rem 0 0; }
+  .mac-hero .lead p { max-width:44rem; }
+  .rows section > figure { justify-self:center; width:100%; }
+  .rows .narrow { max-width:24rem; }
+  .plain { padding-left:1.2rem; max-width:46rem; } .plain li { margin:.5rem 0; }
+  table.cmp { width:100%; border-collapse:collapse; font-size:.95rem; }
+  .cmp th, .cmp td { text-align:left; vertical-align:top; padding:.65rem .8rem .65rem 0; border-bottom:1px solid var(--line); }
+  .cmp thead th { color:#fff; font-weight:600; border-bottom-color:var(--line-2); }
+  .cmp tbody th { font-weight:400; color:var(--muted); width:34%; }
+  .cmp td:nth-child(2) { color:#fff; }
+  .scroll { overflow-x:auto; }
+  .tree pre { margin:0; padding:1rem 1.1rem; background:#050805; border:1px solid var(--line); border-radius:8px; font-size:.82rem; line-height:1.6; color:#bfe3bf; overflow-x:auto; }
+  .rows + p, .rows + .cmp { margin-top:1.6rem; }
+  .rows section.wide { grid-template-columns:minmax(0,1fr); gap:1.1rem; } .rows section.wide > div { max-width:46rem; }
+  .rows .close { max-width:25rem; }
+  .pitch { display:flex; align-items:center; justify-content:space-between; gap:1.2rem 2rem; flex-wrap:wrap; margin:1.8rem 0 0; padding:1.1rem 1.3rem; background:var(--panel); border:1px solid var(--line-2); border-left:3px solid var(--accent); border-radius:8px; }
+  .pitch p { margin:0; flex:1 1 22rem; } .pitch b { color:#fff; }
+  .get { margin:3.4rem 0 0; padding:1.6rem 1.6rem 1.4rem; background:var(--panel); border:1px solid var(--line-2); border-radius:10px; }
+  .get h2 { margin:0 0 .3rem; padding:0; border:0; } .get h2::before { display:none; }
+  .get .cta { grid-template-columns:repeat(3,minmax(0,1fr)); max-width:none; margin:1.1rem 0 .6rem; }
+  @media (max-width:820px) { .get .cta { grid-template-columns:minmax(0,1fr); } }
+</style>
+</head><body>
+<div class="wrap">
+<header class="topbar"><a class="home" href="./"><img src="img/icon-192.png" alt="" width="28" height="28"><span>Hydra Torrent</span></a><nav><a href="./#install">Download</a><a href="mac.html">Mac</a><a href="https://github.com/DelCtrlAlt33/hydra-torrent">GitHub</a></nav></header>
+
+<header class="mac-hero">
+  <div class="lead">
+    <h1>Is your VPN leaking your IP when you torrent?</h1>
+    <p class="promise">Find out in five minutes, with any torrent client.</p>
+    <p>A website that says your VPN is working only checked your browser. Your torrent client makes its own connections, and those can go out on your real address while your browser looks fine. These four tests check the client itself. The last two catch what most people never test.</p>
+    <div class="cta">
+      <a class="btn btn-primary" href="#test1">
+        <span class="t">Start the tests</span>
+        <span class="s">any client, any VPN</span>
+      </a>
+      <a class="btn btn-ghost" href="#fix">
+        <span class="t">I found a leak</span>
+        <span class="s">how to fix it</span>
+      </a>
+    </div>
+    <p class="rel">Use a torrent you're happy to share, like a Linux ISO. If your VPN does leak, your real address will be visible to that torrent's peers during the test.</p>
+  </div>
+</header>
+
+<h2 id="test1">Test 1: which address do other people see?</h2>
+<ol class="plain">
+  <li>Connect your VPN.</li>
+  <li>Go to <a href="https://ipleak.net/">ipleak.net</a> and find <b>Torrent Address detection</b>. It gives you a magnet link to a file that doesn't exist.</li>
+  <li>Add that magnet link to your torrent client and wait a minute.</li>
+</ol>
+<p>The page shows the address your torrent client used. It should be your VPN's. <b>If it's your home address, you have a leak right now.</b> Look for a second, longer address too: that's IPv6, and some VPNs let it slip past.</p>
+
+<h2 id="test2">Test 2: what happens when the VPN drops?</h2>
+<ol class="plain">
+  <li>Start downloading a Linux ISO and let it get up to speed.</li>
+  <li>Disconnect your VPN in its app.</li>
+  <li>Watch the download for a full minute.</li>
+</ol>
+<p>The speed should fall to zero and stay there. <b>If it dips and then picks up again, your client has moved to your real connection.</b> Many people have this and don't know, because it only happens when the VPN has a bad moment.</p>
+<p class="note">Some VPN apps cut your whole internet when you're connected to them and they fail, but not when you press Disconnect yourself. So also try it the rough way: end the VPN app in Task Manager or Activity Monitor.</p>
+
+<div class="pitch"><p><b>Failed one of these?</b> Hydra is a torrent client that finds your VPN and uses nothing else. If the VPN drops, it stops. There is nothing to set up.</p><a class="btn btn-primary" href="#get"><span class="t">Get Hydra</span><span class="s">free, open source</span></a></div>
+
+<h2 id="test3">Test 3: restart with the VPN off</h2>
+<ol class="plain">
+  <li>Close your torrent client completely, and leave the VPN off.</li>
+  <li>Open the client again.</li>
+</ol>
+<p>Nothing should move. This is what happens after a power cut or an update, when your computer starts the torrent client before the VPN.</p>
+
+<h2 id="test4">Test 4: add a torrent while the VPN is off</h2>
+<p>Still disconnected, add another ISO, once as a magnet link and once by pasting the web address of a .torrent file. Neither should start.</p>
+<p>I included this one because it caught my own app. When I tested Hydra like this, no torrent traffic leaked, but fetching the .torrent file itself went out on my real connection. I fixed it and <a href="kill-switch.html">wrote down the whole thing</a>.</p>
+
+<h2 id="sure">Want to be certain?</h2>
+<p>Look at the connections themselves while the VPN is off. Every address on your computer's side should be your VPN's or 127.0.0.1, never your home network's. Put your own client's name in place of <code>qbittorrent</code>.</p>
+<div class="tree"><pre># Linux
+sudo ss -tunp | grep -i qbittorrent
+
+# Mac
+sudo lsof -nP -i | grep -i qbittorrent</pre></div>
+<p>On Windows, open <b>Resource Monitor</b>, go to <b>Network</b>, tick your torrent client and look at <b>TCP Connections</b>.</p>
+
+<h2 id="fix">If you found a leak</h2>
+<p>The fix is called <b>binding</b>: telling the torrent client to use your VPN's connection and nothing else. When the VPN goes away, the client has nowhere to send anything. It's stronger than a kill switch that has to notice the problem first and then react.</p>
+<ul class="plain">
+  <li><b>qBittorrent:</b> open Tools, Options, Advanced. Set <b>Network interface</b> to your VPN's, then restart qBittorrent. If you change VPN or protocol, check it again, because the name can change.</li>
+  <li><b>Your VPN app:</b> turn on its kill switch as well. It protects everything else on your computer.</li>
+  <li><b>Hydra:</b> there's nothing to set. It finds your VPN and binds to it by itself.</li>
+</ul>
+<p>Then run the tests again. Don't trust the setting, trust the test.</p>
+
+<h2 id="hydra">Or use a client that does it for you</h2>
+<div class="rows">
+  <section>
+    <div><h3>It stops when your VPN does</h3><p>Hydra finds your VPN by itself and sends torrents only through it. If the VPN drops, everything pauses. When it's back, everything carries on. There is nothing to set up.</p><p>I tested it by cutting a real VPN in the middle of a download and watching every connection. <a href="kill-switch.html">See how, and the leak it found</a>.</p></div>
+    <figure class="shot close"><img src="img/VPN-close.gif" loading="lazy" width="760" height="967" alt="The VPN drops mid-download: the badge turns to VPN down, every transfer pauses, and both resume when the VPN returns"><figcaption>Recorded on a real VPN drop.</figcaption></figure>
+  </section>
+</div>
+<p>Hydra is a free, open-source torrent client for Windows, Mac, Linux and Docker. Its kill switch turns itself on the first time it sees your VPN.</p>
+
+<h2 id="faq">Questions</h2>
+<div class="faq">
+  <details><summary>My VPN has a kill switch. Isn't that enough?</summary><p>Often, but test it. Some only work when the app loses its connection, not when it crashes, is closed, or hasn't started yet. Binding the torrent client covers those.</p></details>
+  <details><summary>What does IPv6 have to do with it?</summary><p>Many home connections have two addresses, an ordinary one and an IPv6 one. A VPN that only carries the first can leave the second in the open. Test 1 shows both if your client uses both.</p></details>
+  <details><summary>Does passing mean I can't be identified?</summary><p>It means torrent peers and trackers see your VPN's address and not yours. Your VPN company still knows who you are, and a VPN doesn't change what's legal.</p></details>
+  <details><summary>How did you test Hydra?</summary><p>By cutting a real VPN in the middle of a download, and listing every connection twice a second. <a href="kill-switch.html">The method and the results</a>.</p></details>
+</div>
+
+<section class="get" id="get">
+  <h2>Get a torrent client that passes</h2>
+  <p>Hydra is free and open source. Install it, then run these four tests on it too.</p>
+  <div class="cta">
+      <a class="btn btn-primary" href="https://github.com/DelCtrlAlt33/hydra-torrent/releases/latest/download/HydraTorrent.exe">
+        <span class="t">Windows</span>
+        <span class="s">HydraTorrent.exe</span>
+      </a>
+      <a class="btn btn-primary" href="https://github.com/DelCtrlAlt33/hydra-torrent/releases/latest/download/HydraTorrent-mac.dmg">
+        <span class="t">Mac</span>
+        <span class="s">signed, M1 or newer</span>
+      </a>
+      <a class="btn btn-primary" href="./#install">
+        <span class="t">Docker &amp; Linux</span>
+        <span class="s">Unraid and TrueNAS too</span>
+      </a>
+  </div>
+  <p class="smartscreen">Windows may warn you the first time, because the exe isn't code-signed yet. Choose <b>More info</b>, then <b>Run anyway</b>. GitHub builds it from the <a href="https://github.com/DelCtrlAlt33/hydra-torrent">public source code</a>.</p>
+</section>
+
+<footer>
+  <p><a href="./">Hydra Torrent</a> &middot; MIT licence &middot; <a href="plex.html">Plex</a> &middot; <a href="jellyfin.html">Jellyfin</a> &middot; <a href="mac.html">Mac</a> &middot; <a href="torrent-vpn-test.html">Test your VPN</a> &middot; <a href="torrent-stuck.html">Stuck torrents</a> &middot; <a href="tested.html">Test results</a> &middot; <a href="privacy.html">Privacy</a> &middot; <a href="https://discord.gg/9rhFPTmRrJ">Discord</a> &middot; <a href="https://github.com/DelCtrlAlt33/hydra-torrent">Source</a></p>
+  <p>No cookies, no analytics. Only use Hydra for things you have the right to download.</p>
+</footer>
+</div>
+</body></html>

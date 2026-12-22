@@ -251,19 +251,19 @@
     <figure class="shot"><img src="img/SearchResults.png" loading="lazy" width="1280" height="382" alt="Search results for Sintel with quality, size and seed count"><figcaption>Searching for Sintel, a free film.</figcaption></figure>
   </section>
   <section>
-    <div><h3>Straight into Plex or Jellyfin</h3><p>Movies, TV and anime go into the right folders, subtitles included. Then the server is told to scan, so it's there when you sit down.</p></div>
+    <div><h3>Straight into Plex or Jellyfin</h3><p>Movies, TV and anime go into the right folders, subtitles included. Then the server is told to scan, so it's there when you sit down.</p><p>More about Hydra with <a href="plex.html">Plex</a> and with <a href="jellyfin.html">Jellyfin</a>.</p></div>
     <figure class="shot"><img src="img/Plex.jpg" loading="lazy" width="1040" height="530" alt="Sintel in Plex, ready to play"><figcaption>The same film, ready to play. Sintel &copy; Blender Foundation, CC BY 3.0.</figcaption></figure>
   </section>
   <section>
-    <div><h3>A kill switch that was tested for real</h3><p>If the VPN drops, every transfer pauses and nothing stays open on your real connection. It all resumes when the VPN is back. <a href="kill-switch.html">How it was tested</a>, including the leak the test found.</p><p>On Docker and Unraid, Hydra can also <a href="https://github.com/DelCtrlAlt33/hydra-torrent/blob/main/docs/vpn.md#docker-and-unraid-built-in-wireguard">run the VPN itself</a> from your provider's WireGuard file, with no second container.</p></div>
+    <div><h3>A kill switch that was tested for real</h3><p>If the VPN drops, every transfer pauses and nothing stays open on your real connection. It all resumes when the VPN is back. <a href="kill-switch.html">How it was tested</a>, including the leak the test found. You can <a href="torrent-vpn-test.html">run the same kind of test on your own setup</a>.</p><p>On Docker and Unraid, Hydra can also <a href="https://github.com/DelCtrlAlt33/hydra-torrent/blob/main/docs/vpn.md#docker-and-unraid-built-in-wireguard">run the VPN itself</a> from your provider's WireGuard file, with no second container.</p></div>
     <figure class="shot"><img src="img/VPN.gif" loading="lazy" width="1100" height="700" alt="The VPN tunnel drops mid-download: the badge turns to VPN down, downloads paused, every transfer pauses, and both resume when the tunnel returns"><figcaption>Recorded on a real VPN drop.</figcaption></figure>
   </section>
 </div>
 
 <h3 class="also">Also in there</h3>
 <ul class="more">
-  <li><b>Finishes stalled downloads.</b> When a torrent has no seeders, only a web server, Hydra finds the server and fetches the missing pieces itself. If it truly can't finish, it tells you why.</li>
-  <li><b>Moves in from qBittorrent.</b> Bring your library with you, with nothing to download or check again.</li>
+  <li><b>Finishes stalled downloads.</b> When a torrent has no seeders, only a web server, Hydra finds the server and fetches the missing pieces itself. If it truly can't finish, it tells you why. <a href="torrent-stuck.html">Torrent stuck at 99%?</a></li>
+  <li><b>Moves in from qBittorrent.</b> Bring your library with you, with nothing to download or check again. <a href="qbittorrent-mac.html">On a Mac?</a></li>
   <li><b>Looks after your ratio.</b> Set how long each tracker needs you to seed. <a href="trackers.html">For tracker staff</a>.</li>
   <li><b>Runs anywhere.</b> Windows, Mac, Linux or Docker, and you can use it from any browser on your network.</li>
   <li><b>Built on libtorrent,</b> the same library qBittorrent and Deluge use.</li>
@@ -331,7 +331,7 @@ sudo bash install.sh</pre></div>
 </div>
 
 <footer>
-  <p>Hydra Torrent &middot; MIT licence &middot; <a href="mac.html">Mac</a> &middot; <a href="tested.html">Test results</a> &middot; <a href="trackers.html">For tracker staff</a> &middot; <a href="privacy.html">Privacy</a> &middot; <a href="https://discord.gg/9rhFPTmRrJ">Discord</a> &middot; <a href="https://github.com/DelCtrlAlt33/hydra-torrent/issues">Report a bug</a> &middot; <a href="https://github.com/DelCtrlAlt33/hydra-torrent/blob/main/CHANGELOG.md">Changelog</a> &middot; <a href="https://github.com/DelCtrlAlt33/hydra-torrent">Source</a></p>
+  <p>Hydra Torrent &middot; MIT licence &middot; <a href="plex.html">Plex</a> &middot; <a href="jellyfin.html">Jellyfin</a> &middot; <a href="mac.html">Mac</a> &middot; <a href="tested.html">Test results</a> &middot; <a href="trackers.html">For tracker staff</a> &middot; <a href="privacy.html">Privacy</a> &middot; <a href="https://discord.gg/9rhFPTmRrJ">Discord</a> &middot; <a href="https://github.com/DelCtrlAlt33/hydra-torrent/issues">Report a bug</a> &middot; <a href="https://github.com/DelCtrlAlt33/hydra-torrent/blob/main/CHANGELOG.md">Changelog</a> &middot; <a href="https://github.com/DelCtrlAlt33/hydra-torrent">Source</a></p>
   <p>No cookies, no analytics. The page only asks GitHub for the latest version number. Only use Hydra for things you have the right to download.</p>
 </footer>
 
