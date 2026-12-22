@@ -7,7 +7,7 @@
 <meta name="description" content="Hydra is a free, open-source torrent client that sorts finished films and shows into your Jellyfin library and starts a scan. Docker, Unraid, Linux, Windows, Mac.">
 <meta property="og:title" content="A torrent client for Jellyfin, open source like Jellyfin">
 <meta property="og:description" content="Hydra is a free, open-source torrent client that sorts finished films and shows into your Jellyfin library and starts a scan. Docker, Unraid, Linux, Windows, Mac.">
-<meta property="og:image" content="https://hydratorrent.org/img/Downloads.png">
+<meta property="og:image" content="https://hydratorrent.org/img/Jellyfin.jpg">
 <meta property="og:url" content="https://hydratorrent.org/jellyfin.html">
 <meta property="og:site_name" content="Hydra Torrent">
 <meta property="og:type" content="website">
@@ -213,8 +213,8 @@
 </header>
 
 <figure class="shot">
-  <img src="img/map-close.png" width="1328" height="752" alt="Part of Hydra's window: the download speed, the green Protected badge, and a live map with lines to peers around the world">
-  <figcaption>Hydra in a browser. It works from any device on your network, your phone included.</figcaption>
+  <img src="img/Jellyfin.jpg" width="1560" height="998" alt="Jellyfin's home page with Sintel, Cosmos Laundromat and Big Buck Bunny under Recently Added">
+  <figcaption>Jellyfin 12, right after Hydra downloaded and filed three free films. Films &copy; Blender Foundation, CC BY.</figcaption>
 </figure>
 
 <h2 id="setup">Connect it to Jellyfin</h2>
@@ -269,6 +269,7 @@ Movies/
 <h2 id="faq">Questions</h2>
 <div class="faq">
   <details><summary>Does Hydra need to run on the same machine as Jellyfin?</summary><p>No. It needs to be able to open your library folders, for example through a network share. <a href="https://github.com/DelCtrlAlt33/hydra-torrent/blob/main/docs/nas-storage.md">Setting that up on a NAS</a>.</p></details>
+  <details><summary>Which Jellyfin versions work?</summary><p>I tested it on Jellyfin 12.4, and the same kind of key works on 10.10. For Jellyfin 12 you need Hydra 1.6.3 or newer, because Jellyfin changed how apps sign in.</p></details>
   <details><summary>Does it send my data anywhere?</summary><p>No accounts, no analytics, no tracking. <a href="privacy.html">Everything Hydra connects to, and why</a>.</p></details>
   <details><summary>Does Hydra rename my files?</summary><p>No. It makes the folders and keeps each file's own name, so the torrent can go on seeding.</p></details>
   <details><summary>Can I leave the search and RSS parts alone?</summary><p>Yes. Paste a magnet link or open a .torrent file, and the finished download is still filed into Jellyfin.</p></details>
