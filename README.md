@@ -9,6 +9,10 @@
 
 Hydra is a BitTorrent client, built for your media server. Search through your own Jackett or Prowlarr, pick up new episodes with RSS rules, and have finished downloads filed into Plex or Jellyfin automatically, with a VPN kill switch built in. Free and open source. **[hydratorrent.org](https://hydratorrent.org/)** · **[Discord](https://discord.gg/9rhFPTmRrJ)**
 
+![Three Ubuntu downloads start in Hydra: lines fly in from peers around a neon world map, countries light up as they join, and the map changes through several themes](screenshots/Map.gif)
+
+*Watch your torrents arrive from around the world. Real Ubuntu downloads, sped up about four times.*
+
 ![Search for a film in Hydra, it downloads through the VPN, and it shows up in Plex ready to play](screenshots/Demo.gif)
 
 *Search, download, and it's in Plex: the [one-minute demo](https://hydratorrent.org/#demo) at normal speed. Sintel &copy; Blender Foundation, CC BY 3.0.*

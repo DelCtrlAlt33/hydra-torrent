@@ -216,8 +216,10 @@
 </header>
 
 <figure class="shot">
-  <img src="img/Downloads.png" width="1576" height="1000" alt="Hydra Torrent showing the live world map of peers, three Linux ISO downloads, a VPN-protected badge, and the peer list with a country flag for each peer">
-  <figcaption>Three downloads running through the VPN, the live map of where your peers are, and the peer list with a flag for every peer.</figcaption>
+  <video id="mapclip" autoplay muted loop controls playsinline preload="metadata" poster="img/map-poster.jpg" width="1600" height="900" aria-label="Three Ubuntu downloads start in Hydra. Lines fly in from peers around a neon world map, countries light up as they join, and the map changes through several colour themes.">
+    <source src="img/map.mp4" type="video/mp4">
+  </video>
+  <figcaption>Watch your torrents arrive from around the world. Every country you trade with lights up on your map. Real Ubuntu downloads, sped up about four times.</figcaption>
 </figure>
 
 <ul class="proof">
@@ -411,6 +413,8 @@ sudo bash install.sh</pre></div>
   ];
   var HEAD_ROWS = 13;
   var reduce = window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches;
+  var clip = document.getElementById("mapclip");
+  if (reduce && clip) { clip.autoplay = false; clip.pause(); }
   var pre = document.getElementById("art"), logEl = document.getElementById("log");
   var W = 0; ART.forEach(function(l){ if (l.length > W) W = l.length; });
   var NOISE = "#%@+*01/|=:;^~";
