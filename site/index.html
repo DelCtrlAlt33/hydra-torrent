@@ -4,10 +4,10 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="google-site-verification" content="pTngbIvVK368qL7jYJimyZ6EyaRECfpSOlKRPOQ7FDg" />
-<title>Hydra Torrent: a BitTorrent client for Plex and Jellyfin</title>
-<meta name="description" content="Hydra Torrent is a free, open-source BitTorrent client for Plex and Jellyfin. Automatic library filing, RSS rules, Jackett search and a VPN kill switch.">
-<meta property="og:title" content="Hydra Torrent: a BitTorrent client for Plex and Jellyfin">
-<meta property="og:description" content="A free, open-source BitTorrent client for Plex and Jellyfin: automatic library filing, RSS rules, Jackett search and a VPN kill switch.">
+<title>Hydra Torrent: a free torrent client with a VPN kill switch</title>
+<meta name="description" content="A free, open-source torrent client with a live world map and a VPN kill switch. No ads, no account. Files downloads into Plex or Jellyfin if you use them.">
+<meta property="og:title" content="Hydra Torrent: a free torrent client with a VPN kill switch">
+<meta property="og:description" content="A free, open-source torrent client with a live world map and a VPN kill switch. No ads, no account. Files downloads into Plex or Jellyfin if you use them.">
 <meta property="og:image" content="https://hydratorrent.org/img/Downloads.png">
 <meta property="og:url" content="https://hydratorrent.org/">
 <meta property="og:site_name" content="Hydra Torrent">
@@ -58,7 +58,7 @@
   .kicker { font:600 1.1rem/1.4 var(--sans); color:var(--muted); margin:0 0 1.1rem; }
   .promise { font:600 1.7rem/1.25 var(--sans); letter-spacing:-.01em; color:#fff; margin:0 0 1.1rem; }
   .lead p { color:var(--text); max-width:42rem; }
-  .lead .instead { font:600 1.12rem/1.45 var(--sans); color:var(--link); margin:-.5rem 0 1.1rem; }
+  .lead .instead { font:600 1.12rem/1.45 var(--sans); color:var(--link); margin:1rem 0 1.1rem; }
 
   /* download */
   .cta { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:.7rem; max-width:40rem; margin:1.5rem 0 .7rem; }
@@ -89,6 +89,11 @@
   .shot img { display:block; width:100%; height:auto; }
   .shot video { display:block; width:100%; height:auto; background:#000; }
   .shot figcaption, .gal figcaption { font:.82rem var(--sans); color:var(--muted); padding:.5rem .8rem; border-top:1px solid var(--line); background:var(--panel); }
+
+  /* review */
+  .review { margin:1.6rem 0 0; padding:.2rem 0 .2rem 1.2rem; border-left:3px solid var(--accent); }
+  .review blockquote { margin:0; font:600 1.2rem/1.45 var(--sans); color:#fff; }
+  .review figcaption { margin-top:.35rem; font-size:.9rem; color:var(--muted); }
 
   /* proof */
   .proof { list-style:none; margin:1.6rem 0 0; padding:0; display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:1rem; }
@@ -177,7 +182,7 @@
 {"@context":"https://schema.org","@type":"WebSite","name":"Hydra Torrent","alternateName":["HydraTorrent","hydratorrent.org"],"url":"https://hydratorrent.org/"}
 </script>
 <script type="application/ld+json">
-{"@context":"https://schema.org","@type":"SoftwareApplication","name":"Hydra Torrent","alternateName":"Hydra Torrent client","applicationCategory":"MultimediaApplication","operatingSystem":"Windows, macOS, Linux, Docker","description":"A free, open-source BitTorrent client for Plex and Jellyfin with automatic library filing, RSS rules, Jackett search and a VPN kill switch.","url":"https://hydratorrent.org/","downloadUrl":"https://github.com/DelCtrlAlt33/hydra-torrent/releases/latest","codeRepository":"https://github.com/DelCtrlAlt33/hydra-torrent","license":"https://opensource.org/licenses/MIT","offers":{"@type":"Offer","price":"0","priceCurrency":"USD"}}
+{"@context":"https://schema.org","@type":"SoftwareApplication","name":"Hydra Torrent","alternateName":"Hydra Torrent client","applicationCategory":"MultimediaApplication","operatingSystem":"Windows, macOS, Linux, Docker","description":"A free, open-source torrent client with a live world map and a VPN kill switch. No ads, no account. Files downloads into Plex or Jellyfin if you use them.","url":"https://hydratorrent.org/","downloadUrl":"https://github.com/DelCtrlAlt33/hydra-torrent/releases/latest","codeRepository":"https://github.com/DelCtrlAlt33/hydra-torrent","license":"https://opensource.org/licenses/MIT","offers":{"@type":"Offer","price":"0","priceCurrency":"USD"}}
 </script>
 <script type="application/ld+json">
 {"@context":"https://schema.org","@type":"VideoObject","name":"Hydra Torrent demo: search, download, and it's in Plex","description":"One minute: search for a film in Hydra Torrent, download it through the VPN, and it appears in Plex ready to play.","thumbnailUrl":"https://hydratorrent.org/img/demo-poster.jpg","uploadDate":"2026-12-08","duration":"PT1M7S","contentUrl":"https://hydratorrent.org/img/demo.mp4","embedUrl":"https://hydratorrent.org/#demo"}
@@ -192,9 +197,10 @@
   </div>
   <div class="lead">
     <h1>Hydra Torrent</h1>
-    <p class="promise">Your shows, downloaded and filed while you sleep.</p>
+    <p class="promise">See where every download comes from.</p>
+    <p>Hydra Torrent is a free, open-source torrent client with a live world map and a VPN kill switch built in. Paste a magnet link and go. No ads, no account.</p>
+    <p>Got Plex or Jellyfin? Hydra also picks up new episodes, sorts finished downloads into your library and tells the server to scan.</p>
     <p class="instead">One app instead of qBittorrent, Sonarr, Radarr and a VPN container.</p>
-    <p>Hydra Torrent is a free, open-source BitTorrent client, built for your media server. It searches through your own Jackett, picks up new episodes with RSS rules, sorts finished downloads into your Plex or Jellyfin library, and tells the server to take a look. You just open Plex or Jellyfin and press play.</p>
 
     <div class="cta">
       <a class="btn btn-primary" id="dl-win" href="https://github.com/DelCtrlAlt33/hydra-torrent/releases/latest">
@@ -219,7 +225,12 @@
   <video id="mapclip" autoplay muted loop controls playsinline preload="metadata" poster="img/map-poster.jpg" width="1600" height="900" aria-label="Three Ubuntu downloads start in Hydra. Lines fly in from peers around a neon world map, countries light up as they join, and the map changes through several colour themes.">
     <source src="img/map.mp4" type="video/mp4">
   </video>
-  <figcaption>Watch your torrents arrive from around the world. Every country you trade with lights up on your map. Real Ubuntu downloads, sped up about four times.</figcaption>
+  <figcaption>Every country you trade with lights up on your map. Real Ubuntu downloads, sped up about four times.</figcaption>
+</figure>
+
+<figure class="review">
+  <blockquote>&ldquo;I used it as a regular torrent client and, honestly, it worked great.&rdquo;</blockquote>
+  <figcaption>Andr&eacute;s L&oacute;pez, <a href="https://hydra-torrent.en.uptodown.com/windows">Uptodown review</a> of Hydra on Windows</figcaption>
 </figure>
 
 <ul class="proof">
@@ -232,7 +243,7 @@
 <ol class="steps">
   <li><h3>Find it</h3><p>Search through your own Jackett or Prowlarr, or add an RSS rule for a show and let new episodes come to you.</p></li>
   <li><h3>Download it</h3><p>Hydra downloads on libtorrent. Bind it to your VPN and every transfer stops in about a second if the tunnel drops.</p></li>
-  <li><h3>Watch it</h3><p>Finished downloads are sorted into your Plex or Jellyfin library, and the server is told to scan. You just open Plex.</p></li>
+  <li><h3>Watch it</h3><p>Finished downloads are sorted into your Plex or Jellyfin library, and the server is told to scan. No media server? They go to your downloads folder, like in any torrent client.</p></li>
 </ol>
 
 <figure class="shot" id="demo">
